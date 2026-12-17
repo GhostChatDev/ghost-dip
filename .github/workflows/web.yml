@@ -5,8 +5,10 @@ on:
   workflow_dispatch:
 jobs:
   browser:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The owner's own Mac while this repository is private and the variable GHOST_MAC_CHECKS is "on"; GitHub's machine otherwise.
+    runs-on: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","macOS"]') || 'ubuntu-24.04' }}
+    # On the Mac a job waits for its turn inside the job, so the limit there is long.
+    timeout-minutes: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 720 || 10 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
