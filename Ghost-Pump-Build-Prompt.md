@@ -1,5 +1,7 @@
 # Build Ghost Rotation — Pump.fun paper research bot
 
+Archived research proposal, not runtime instructions. For the Node 22 server, its $200 daily paper pause, optional paid AI and live safeguards, use [plan.md](plan.md) and [RISKS.md](RISKS.md). The Python replay and event-level research below are not implemented by this worker.
+
 Paste this brief into a new project. Build working software, not just a plan. Leave the Freqtrade fork untouched. Use Python 3.12+ for the strategy, ledger and tests. Check current official Pump program definitions before choosing a decoder or quote library. Start offline with deterministic fixtures. No paid services without approval.
 
 ## Mission
