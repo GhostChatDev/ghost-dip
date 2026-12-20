@@ -1,0 +1,77 @@
+import {createServer} from 'node:http';
+import {randomBytes} from 'node:crypto';
+import {day,valid,eligible} from './strategy.mjs';
+
+export function report(b,rows){
+  let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
+  const curve=[0],now=Date.now();
+  for(const fill of b.log){
+    fees+=fill.fee;
+    if(fill.side==='buy'){cost=fill.price*fill.qty+fill.fee;continue;}
+    const net=fill.qty*fill.price-fill.fee-cost;
+    realized+=net;closed++;curve.push(realized);
+    if(now-fill.time<7*86400000)week+=net;
+    if(now-fill.time<30*86400000)month+=net;
+    peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
+  }
+  const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
+  const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
+  return {cash:b.cash,position:b.pos,open,realized,fees,closed,week,month,drawdown,
+    today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
+    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q)}))};
+}
+
+export async function desk(port,snapshot,control){
+  const key=randomBytes(32).toString('hex');
+  const server=createServer((req,res)=>{
+    const host='127.0.0.1:'+server.address().port;
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    const deny=code=>{res.writeHead(code);res.end();};
+    if(req.headers.host!==host)return deny(403);
+    if(req.method==='GET'&&req.url==='/'){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(page);
+    }
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
+    if(!['/start','/stop','/status'].includes(req.url))return deny(404);
+    if(req.url!=='/status')control(req.url.slice(1));
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
+  });
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(port,'127.0.0.1',resolve));
+  return {server,url:'http://127.0.0.1:'+server.address().port+'/#'+key};
+}
+
+const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghost • Paper desk</title><style>
+*{box-sizing:border-box}body{background:#091119;color:#eff7ff;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1100px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:26px}h2{font-size:18px;margin:0 0 12px}small,footer{color:#a7bfd0}strong{color:#66ebbf;letter-spacing:2px;font-size:12px}
+section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
+</style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
+<section aria-live="polite" id="health">Connecting to worker…</section><div id="stats"></div>
+<main><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
+<section><h2>Open position</h2><p id="holding"></p><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
+<section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
+<footer>Delayed DEX Screener sample, not executable quotes. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
+<script>
+const el=id=>document.getElementById(id),key=location.hash.slice(1),usd=n=>n==null?'No fresh quote':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const list=(id,items,empty)=>{el(id).replaceChildren(...(items.length?items:[empty]).map(s=>{const d=document.createElement('div');d.className='row';d.textContent=s;return d}))};
+let sequence=0;
+async function load(action='status'){
+ const n=++sequence;
+ try{
+  const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
+  if(!r.ok)throw Error();const s=await r.json();if(n!==sequence)return;
+  el('start').disabled=s.running||s.busy;el('stop').disabled=!s.running;
+  el('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none');
+  el('stats').replaceChildren(...Object.entries({'Cash':s.cash,'Realized':s.realized,'Today UTC':s.today,'Open P&L':s.open,'7 days':s.week,'30 days':s.month,'Closed drawdown':s.drawdown,'Paper fees':s.fees}).map(([label,value])=>{const a=document.createElement('article'),b=document.createElement('b');a.textContent=label;b.textContent=usd(value);a.append(b);return a}));
+  const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
+  el('line').setAttribute('points',c.map((v,i)=>[300*i/Math.max(1,c.length-1),95-90*(v-lo)/range].join(',')).join(' '));
+  el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
+  el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';
+  list('scan',s.scan.map(q=>q.mint+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · '+(q.filter?'initial filter passed':'waiting or stale')),'No pairs in current sample');
+  list('journal',s.journal.map(t=>new Date(t.time).toLocaleString()+' · '+t.side+' '+t.mint+' · '+t.reason+' · '+t.qty.toPrecision(5)+' @ $'+t.price.toPrecision(5)+' · fee '+usd(t.fee)),'No simulated fills yet');
+ }catch{if(n===sequence){el('health').textContent='Disconnected — readings stale. Check the worker terminal and reopen its private link.';el('start').disabled=true;}}
+}
+el('start').onclick=()=>load('start');el('stop').onclick=()=>load('stop');load();setInterval(()=>load(),5000);
+</script></html>`;

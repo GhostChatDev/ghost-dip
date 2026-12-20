@@ -23,10 +23,15 @@ function save(){
   } catch {console.error('Cannot save. Stop and reconcile before restarting.');process.exit(1);}
 }
 save();
-const terminal=createInterface({input:process.stdin,output:process.stdout});
+const dashboard=process.argv.includes('--desk');
+const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
+let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
 let balance=null;
-const say=message=>console.log(live?'[REAL SOL]':'[PAPER USD]',message);
+const say=value=>{
+  if(typeof value==='string')message=value;
+  console.log(live?'[REAL SOL]':'[PAPER USD]',value);
+};
 function status(){
   const b=live?state.live:state.paper;
   say({running,balance:live?balance??'not refreshed':b.cash,position:b.pos?.mint??'none',
@@ -53,6 +58,7 @@ async function tick(){
       if(!b.pos&&(balance<0.01||b.entryDay===day()||b.halted)){say('Buy locked: balance, daily limit or halt');return;}
     }
     const rows=await scan(b.pos?[b.pos.mint]:[]);
+    if(dashboard){sample=rows;at=Date.now();}
     const approve=q=>!paid||review(state.ai,q,env.OPENROUTER_API_KEY,save);
     const refresh=async mint=>(await scan([mint]))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
@@ -65,8 +71,24 @@ async function tick(){
   } finally {busy=false;if(!running)live=false;}
 }
 const timer=setInterval(tick,15000);
-function shutdown(){stop();closing=true;clearInterval(timer);terminal.close();}
+function shutdown(){stop();closing=true;clearInterval(timer);terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+if(dashboard){
+  if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
+  const {desk,report}=await import('./desk.mjs');
+  const local=await desk(Number(env.PORT??3000),()=>({
+    ...report(state.paper,sample),at,message,running,busy,ai:state.ai.spent
+  }),cmd=>{
+    if(cmd==='stop'){stop();say('Paused. No liquidation.');}
+    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}
+  });
+  server=local.server;
+  if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
+  else {
+    fs.writeFileSync(join(dir,'desk.url'),local.url,{mode:0o600});
+    console.log('Private paper link in ~/.ghost-pump/desk.url');
+  }
+}else{
 terminal.on('SIGINT',shutdown);
 terminal.on('close',()=>{closing=true;stop();clearInterval(timer);});
 terminal.on('line',raw=>{
@@ -101,3 +123,4 @@ terminal.on('line',raw=>{
   say('Commands: start | status | stop | paper | ai on (paid) | ai off | live | quit');
 });
 status();say('Type start to scan. ai on enables paid OpenRouter calls. Type help for commands.');
+}
