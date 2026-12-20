@@ -1,6 +1,14 @@
 # Ghost Pump • private worker
 
-Build: Node 22, no install. Test: `node --test tests/runner.test.mjs`.
+Build: Node 22, no install. Test: `node --test tests/runner.test.mjs tests/desk.test.mjs`.
+
+## First run: private paper dashboard
+
+1. Run `node runner.mjs --desk` locally. Open the private link printed in the terminal on that computer. Do not share it. With redirected output the link is in `~/.ghost-pump/desk.url`. Each launch creates a new session. Do not expose the port publicly.
+2. Select **Start paper**. Pass if the worker runs and the last scan updates with available data. A connection error is not a successful scan. Check cash, open P&L and the journal; only closed trades count toward realized results. No fresh price means unknown open P&L.
+3. Select **Stop loop**. Pass if status changes to Stopped. Stop does not sell. Exit with Ctrl+C and restart to check that cash and fills persist. The desk shares the terminal worker's paper ledger; never run both at once.
+4. First human gate: stay in rules-only mode until you approve paid reviews and configure a provider spending limit. The desk cannot switch on AI or real orders. Use the terminal instructions below for those separate controls. Never enter secrets into the web page.
+5. Verification limits: automated tests use simulated quotes and requests. The public web check covers the static terminal, not this local dashboard. Verify the feed, costs, settlement and strategy on forward data before considering real funds. No proof of profitability.
 Style: plain JavaScript; server modules use .mjs. Browser tests live in tests/.
 Keep the existing pumpbot.html simulator independent. GitHub Pages cannot host the worker.
 Rule: never put credentials or account state in a served folder, Git or chat.
