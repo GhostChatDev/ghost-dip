@@ -3,6 +3,8 @@
 //  - Solana public RPC websocket logsSubscribe (one subscription per watched coin) + getTransaction
 // subscribeTokenTrade / subscribeAccountTrade on PumpPortal are metered and need a key and a funded wallet: NOT used.
 import {backoff,parseNewToken,parseTrade} from './feed.mjs';
+import {parseLogs} from './pumplogs.mjs';
+// Trades are read from the logsNotification itself (pumplogs.mjs): the feed never calls getTransaction, so the 429 refusals are gone.
 
 export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainnet-beta.solana.com',rpcHttp:'https://api.mainnet-beta.solana.com'};
 
@@ -35,6 +37,8 @@ export function limiter(n=30,ms=10000,now=()=>Date.now()){
   return ()=>{const x=now();while(t.length&&x-t[0]>=ms)t.shift();if(t.length>=n)return false;t.push(x);return true;};
 }
 
+// NOT USED BY THE FEED ANY MORE: tradeFromSignature, drain and limiter asked the RPC for getTransaction, which the free public RPC
+// refuses almost every time (429). They stay only because older tests import them; startFeed below does not call them.
 // A log notice (signature) becomes one stored trade. Duplicate notices cost nothing; the limiter protects the RPC.
 // Returns true (stored), false (done, nothing to store), 'limited' (over the lookup budget: nothing was claimed, try later)
 // or 'retry' (a failed lookup: the signature is released so it can be tried again).
@@ -75,14 +79,6 @@ export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
 
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
-  // The held coin has its own lookup budget, so busy new coins can never starve its exit checks. 15 + 20 stays under 40 per 10 s.
-  const takeHeld=limiter(15),takeOther=limiter(20),take=m=>m===held()?takeHeld():takeOther();
-  const queue=[];let draining=false;
-  const timer=setInterval(async()=>{
-    if(draining||!queue.length)return;
-    draining=true;
-    try{await drain({feed,onTrade,take},queue,held());}finally{draining=false;}
-  },500);
   const subs=new Map();let rpc=null,next=1;
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
@@ -123,11 +119,17 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}
       if(m.method!=='logsNotification')return;
       const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
       feed.touch();
-      if(!mint||!v||v.err||typeof v.signature!=='string')return;
-      if(queue.length>=200)queue.shift(); // full: the oldest notice is the least useful
-      if(!feed.has(v.signature)&&!queue.some(i=>i.sig===v.signature))queue.push({mint,sig:v.signature,at:Date.now(),tries:0});
+      if(!v||v.err||typeof v.signature!=='string')return;
+      // The trade is in the logs: Pump prints a TradeEvent. Only events printed by the Pump program count, the mint is the one
+      // inside the event (not the coin we subscribed to), and each event is keyed by signature + position.
+      const {trades,refused}=parseLogs(v.logs,v.signature);
+      for(const r of refused)feed.refuse?.(r);
+      for(const t of trades){
+        if(feed.ingest(t))onTrade?.(t.mint);
+        else feed.refuse?.('duplicate or out of range');
+      }
     }});
-  return {sync,stop(){clearInterval(timer);portal.close();rpc.close();}};
+  return {sync,stop(){portal.close();rpc.close();}};
 }
 
 // SOL price in USD from DEX Screener (free). The feed cannot turn SOL prices into dollars without it.
