@@ -61,7 +61,10 @@ body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppo
 body.details #svc{display:grid}
 main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
 #botlog{max-height:340px}
-@media(max-width:900px){.bal svg{width:160px;height:36px}}
+/* Desktop: title block on the left, balance block in its own column on the right (as in the reference photo).
+   Phone: one column, balance under the title. */
+@media(min-width:901px){header{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;column-gap:28px}.bal{text-align:right}.bal svg{margin-left:auto}}
+@media(max-width:900px){.bal svg{width:160px;height:36px}header{display:block}}
 </style>
 <div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
 <header>
