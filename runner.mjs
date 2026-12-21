@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {tapFeed,scanPaper,bootMarker,exitFromTrade} from './engine.mjs';
+import {tapFeed,scanPaper,bootMarker,exitFromTrade,quotesFor} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -120,7 +120,7 @@ async function tick(){
     else{
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
-      result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy});
+      result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,quotes:quotesFor(feed)});
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).

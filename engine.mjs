@@ -1,7 +1,7 @@
 // ONE decision path for the live paper run (runner.mjs) and for replay (replay.mjs).
 // Both call decide() and exitFromTrade() below, so a replay can never use different rules from the live run.
 // Nothing here reads the network or the real clock directly: the time comes from Date.now(), which replay moves with installClock().
-import {book,step,exitOnTrade,RULES} from './strategy.mjs';
+import {book,step,exitOnTrade,jupQuote,RULES} from './strategy.mjs';
 import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 
@@ -38,10 +38,10 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES}){
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[];
   const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
-  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,
+  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
   if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked},start);
   return result;
@@ -57,12 +57,19 @@ export function installClock(start){
 }
 
 // One scan decision (paper). Same code the live paper loop runs every few seconds.
-export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true}){
+// `quotes` (optional, live paper): async (row,usd) => {buy:{price},sell:{price}} or null. With it, a buy needs both quotes and fills
+// at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
+export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null}){
   const d=keepDex(dex,b.pos?.mint);
   const all=rows??rowsFor(feed,d);
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
-  return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules});
+  return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{})});
 }
+// The quote function for the live paper loop: Jupiter quotes priced with the feed's SOL/USD. No SOL price, no quote.
+export const quotesFor=(feed,api=fetch)=>(q,usd)=>{
+  const solUsd=feed?.status?.().solUsd;
+  return Number.isFinite(solUsd)&&solUsd>0?jupQuote({mint:q.mint,usd,solUsd,api}):null;
+};
 // Called on every trade of the held coin. Returns the exit reason it sold for, else null.
 export async function exitFromTrade(b,feed,mint,running=()=>true,rules=RULES){
   if(b.pos?.mint!==mint)return null;

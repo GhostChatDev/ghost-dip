@@ -120,7 +120,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   const p=s.position;
   $('poscoin').textContent=short(s.traded);
   $('pospill').textContent=p?'OPEN · STOP ARMED':'NO POSITION';$('pospill').className='pill '+(p?'ok':'');
-  const rows=p?[['size',usd(p.cost)+' · '+(p.qty>=1e6?(p.qty/1e6).toFixed(2)+'M':p.qty.toPrecision(3))+' units'],['entry','$'+p.price.toPrecision(4)],['stop','−'+s.rules.stopLossPct+'% · before entry'],['take profit','+'+s.rules.takeProfitPct+'% over entry']]:[['size','-'],['entry','-'],['stop','−'+s.rules.stopLossPct+'%'],['take profit','+'+s.rules.takeProfitPct+'%']];
+  const rows=p?[['size',usd(p.cost)+' · '+(p.qty>=1e6?(p.qty/1e6).toFixed(2)+'M':p.qty.toPrecision(3))+' units'],['entry','$'+p.price.toPrecision(4)],['buy quote',p.quotes?'$'+p.quotes.buy.price.toPrecision(4)+(p.quotes.buy.router?' · '+p.quotes.buy.router:''):'-'],['sell quote',p.quotes?'$'+p.quotes.sell.price.toPrecision(4)+(p.quotes.sell.router?' · '+p.quotes.sell.router:''):'-'],['stop','−'+s.rules.stopLossPct+'% · before entry'],['take profit','+'+s.rules.takeProfitPct+'% over entry']]:[['size','-'],['entry','-'],['buy quote','-'],['sell quote','-'],['stop','−'+s.rules.stopLossPct+'%'],['take profit','+'+s.rules.takeProfitPct+'%']];
   $('pos').replaceChildren(...rows.map(([k,v])=>{const tr=el('tr');tr.append(el('td','sub',k),el('td','num',v));return tr;}));
   $('move').textContent=p&&s.move!=null?pct(s.move):'-';$('move').className='move'+(s.move>0?' up':'');
   const chart=$('chart');chart.replaceChildren();
