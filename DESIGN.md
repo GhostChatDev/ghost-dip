@@ -2,6 +2,9 @@
 
 The reference is `design/reference.jpg` (the "AI Trading Desk" screenshot the owner sent). The desk is built to match it.
 
+## Name and logo
+The app is **Ghost Dip**. Its logo is `assets/ghost-dip-fused.jpg`: one figure that fuses the whale and the ghost into a single character, with the words GHOST DIP under it. The first try (two pictures side by side, `assets/ghost-dip-logo.png`) was rejected by the owner and is removed. The logo is not shown on the desk yet.
+
 ## Colours
 | Token | Hex | Used for |
 |---|---|---|
