@@ -20,6 +20,14 @@ Each buy passes five DeepSeek steps (research, decision, risk, execution, exit p
 - Plan only this round: no code changes, no pull request
 - The exact DeepSeek model id is checked, not guessed
 
+## Lessons (2026-12-21)
+- Run every test: `node --test tests/*.test.mjs` (128 pass, 0 fail).
+- The desk page is `deskpage.mjs`; `desk.mjs` only serves it and builds the data. Change the page there.
+- A Jev step is a role with `jev:true` in `roles.mjs`; it calls `jev(ai,q,key,save,api)` in `strategy.mjs` (Decisions API `/api/v1/decisions`, not chat).
+- The five steps: DeepSeek research, Jev decision, DeepSeek risk, execution, exit. A no at any step stops the rest.
+- To see the desk: `node runner.mjs --desk` on your Mac. In the sandbox, a throwaway script in `ghost-scratch/` starts it with made-up data.
+- Existing test files are locked: add new test files, never weaken an old one.
+
 ## Files touched
 - AI-BOT-PLAN.md
 - DESIGN.md
