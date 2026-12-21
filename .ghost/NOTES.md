@@ -48,6 +48,7 @@ the router bug in the before-signing check has a test that failed before and pas
 - tests/hostile3.test.mjs
 - tests/hostile4.test.mjs
 - tests/hostile5.test.mjs
+- tests/irisrefuse.test.mjs
 - tests/motion.test.mjs
 - tests/router.test.mjs
 - tests/startowner.test.mjs

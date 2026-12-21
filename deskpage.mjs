@@ -277,6 +277,8 @@ function drawBot(s){
   $('botfunds').textContent=(b.address?'Bot wallet '+short(b.address)+' · ':'Bot wallet: not set · ')+(b.funds?usdc(b.funds.usdc)+' · '+b.funds.sol.toFixed(4)+' SOL for fees':'balance not read yet')+(b.funds&&b.funds.usdc<1?' · too low to buy':'');
   $('botday').textContent='Today '+usdc(b.daily)+' · spent '+usdc(b.spent)+' · '+b.closed+' closed · '+b.wins+' W · '+b.losses+' L · net '+usdc(b.net)+(b.halted?' · HALTED: no new buys today':'')+(b.pos?' · open: '+short(b.pos.mint)+' cost '+usdc(b.pos.cost):'')+(b.pending?' · order waiting for the chain':'')+(b.gate?' · gate: '+b.gate.reason:'');
   $('botbooks').textContent=s.botBooks||'Books: -';
+  // The bot's last answer (including "refused: ..." with the reason) is shown here, so the owner never has to guess why no order was sent.
+  $('botmsg').textContent=s.message||'-';
   $('botsw').textContent=on?'Bot on · switch to paper':'Bot off · switch on';
   $('botsw').disabled=s.viewer==='public'||s.running;
   $('botkill').textContent=b.kill?'Kill switch ON · release':'Kill switch';
