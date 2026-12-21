@@ -149,7 +149,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
           else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
           else if(e.type==='tick'){
             running=true;
-            const gate=approveFor(name,d,books,b);
+            const gate=approveFor(name,d,books,b,out.tapeHasAi);
             await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:gate});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
@@ -162,7 +162,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
 }
 // Rules book: a recorded block stays blocked. Rules+AI book: the recorded answer is used, never a network call.
 // Old ticks have no recorded answers: both books follow the recorded block, so old replays stay the same.
-function approveFor(name,d,books,b){
+function approveFor(name,d,books,b,tapeHasAi=false){
   const blocked=new Set(d?.blocked??[]);
   const rows=Array.isArray(d?.ai)?d.ai:[];
   // Rules book: a block that has a recorded AI answer was the AI's own block, so it does not apply here. A block with no
@@ -182,7 +182,9 @@ function approveFor(name,d,books,b){
     const cost=Number(row.cost);
     if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
   }
-  if(!Array.isArray(d?.ai))return async q=>!blocked.has(q?.mint);
+  // A tape with no AI answer anywhere (AI off, or never asked) has nothing to approve with: a scan's empty ai list means
+  // "the AI was not running", not "the AI said no". Both books then follow the recorded blocks.
+  if(!tapeHasAi||!Array.isArray(d?.ai))return async q=>!blocked.has(q?.mint);
   return async q=>byMint.get(q?.mint)?.pass===true;
 }
 const aiSpent=new Map();

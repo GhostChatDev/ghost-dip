@@ -56,7 +56,16 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
 // `traders` = followed wallets from ~/.ghost-pump/traders.json: a name is shown only when that wallet bought the coin.
 // `rec` = recorder info {bytes,cap,files,errors} or null: shown on the desk as the record size.
-export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[]){
+// Closed trades, wins, losses and net after fees of one paper book (the shadow rules-only book on the desk).
+function bookStats(b){
+  let cost=0,net=0,closed=0,wins=0,losses=0;
+  for(const f of b.log){
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
+    const n=f.qty*f.price-f.fee-cost;net+=n;closed++;if(n>0)wins++;else if(n<0)losses++;
+  }
+  return {closed,wins,losses,net:Number(net.toFixed(6))};
+}
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
   // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
@@ -83,13 +92,17 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
   const start=b.cash-realized+(b.pos?b.pos.cost:0);
   const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);
+  // AI on = the AI has answered. Then the live book is the AI-gated one (Rules+AI) and the rules-only book is the shadow book the
+  // runner keeps on the same scans and quotes. Without a shadow book (an older saved state) the desk does not guess one.
+  // AI off: the live book IS the rules book, and there is no AI book to show (never a fake book with 0 trades).
+  const aiOn=aiLog.some(x=>x&&x.mint);
+  const rs=aiOn&&rulesBook?bookStats(rulesBook):null;
   const books={
-    // Once the AI has answered, the live book is gated by the AI, so it is not a rules-only book. The desk does not guess one:
-    // rules is null and the page says to run replay, which holds both books on one tape.
-    rules:aiLog.some(x=>x&&x.mint)?null:{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))},
-    ai:{name:'Rules+AI',cash:start,closed:aiClosed,wins:aiWins,losses:aiLosses,
+    rules:!aiOn?{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))}
+      :rs?{name:'Rules',cash:rulesBook.cash+(rulesBook.pos?rulesBook.pos.cost:0)-rs.net,...rs,aiCost:0,netAfterAi:rs.net}:null,
+    ai:aiOn?{name:'Rules+AI',cash:start,closed:aiClosed,wins:aiWins,losses:aiLosses,
       net:Number(aiNet.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
-      netAfterAi:Number((aiNet-aiCost).toFixed(6))}
+      netAfterAi:Number((aiNet-aiCost).toFixed(6))}:null
   };
   // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
   const traded=b.pos?.mint??b.log.at(-1)?.mint??null;
