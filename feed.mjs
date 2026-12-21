@@ -155,6 +155,8 @@ export function createFeed({max=FEED}={}){
           volSol:t.reduce((a,x)=>a+x.sol,0),           // SOL traded in the 5 minute window
           // The three biggest buyers with their full wallet addresses (SOL bought in the 5 minute window).
           topBuyers:[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([wallet,sol])=>({wallet,sol})),
+          // Every wallet that bought in the 5 minute window, so a small or older buy by a followed wallet is not missed.
+          buyers:[...by.keys()],
           // Price points (oldest first) and the last trades (newest first) for the detail view.
           spark:t.slice(-40).map(x=>({t:x.time,p:x.price})),
           tape:[...t].reverse().slice(0,12).map(x=>({time:x.time,side:x.side,sol:x.sol,wallet:x.wallet})),

@@ -55,7 +55,8 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
   ```
 
   Use public addresses only. Never put a private key or a seed phrase in this file. At most 20; an address that is not a valid Solana address, a duplicate, or an entry without a name is skipped, never corrected. The file is read when the bot starts: edit it, then stop and restart the desk.
-- A followed wallet is named on a coin only when that wallet **bought** it in the last 5 minutes. With no file the bot says `No followed wallets: no traders.json yet`. I never add a wallet myself and never guess an address.
+- A followed wallet is named on a coin only when that wallet **bought** it in the last 5 minutes, however small or old that buy was. With no file the bot says `No followed wallets: no traders.json yet`. I never add a wallet myself and never guess an address.
+- **Limit of wallet watching (not built yet):** followed wallets are named only on the coins the bot already watches (12 at most). The bot does not yet ask the free Solana stream to follow a wallet's own trades, so a buy on a coin outside the watched coins is not seen. The desk says so under the buy-zone list.
 - What this does not do yet: it does not buy when a followed wallet buys, does not sell when one sells, and does not score wallets. No "smart wallet" or "KOL" list is built in, because such a list would have to come from a paid or private source.
 
 ## Not built yet

@@ -78,3 +78,23 @@ test('Z6. a buy-zone coin keeps a watch slot ahead of busier coins outside the z
   assert.ok(subs.includes(mine),'zone coin keeps a slot while 29 coins outside the zone fill the rest');
   assert.equal(f.coins().find(c=>c.mint===coin(60)).zone,false,'a coin with no trades is not in the zone');
 });
+
+test('Z7. a followed wallet that made a small, older buy is still named (not only the top 3 or the last trades)',()=>{
+  const f=createFeed(),m=coin(1),whale=coin(77);f.setSolUsd(100);f.addToken({mint:m,curve:'D'.repeat(44),creator:null});
+  let k=0;const buy=(w,sol,age)=>f.ingest({sig:String(++k).padStart(88,'S'),mint:m,wallet:w,side:'buy',sol,tokens:sol*1e7,price:1e-7,time:now-age});
+  buy(whale,0.01,290000);                                   // the smallest buy, and the oldest one, 4 min 50 s ago
+  for(let i=0;i<20;i++)buy(coin(100+i),5,280000-i*1000);    // 20 bigger, newer buys from other wallets
+  const c=f.coins().find(x=>x.mint===m);
+  assert.ok(!c.topBuyers.some(b=>b.wallet===whale),'not one of the top 3 buyers');
+  assert.ok(!c.tape.some(x=>x.wallet===whale),'not among the last trades shown');
+  assert.deepEqual(followed(c,[{name:'Whale',address:whale}]),['Whale'],'still named: it bought inside the 5 minute window');
+  assert.ok(c.buyers.includes(whale));
+});
+
+test('Z8. the page says the zone starts at $7k but the bot buys only from $8k, and where followed wallets are seen',async t=>{
+  const {desk}=await import('../desk.mjs');
+  const {server,url}=await desk(0,()=>({cash:55}),()=>{});t.after(()=>server.close());
+  const html=await (await fetch(new URL('/',url).href)).text();
+  assert.match(html,/buys only from \$8k/,'the gap between the list and the real entry rule is on the page');
+  assert.match(html,/only on the coins the bot already watches/,'the limit of wallet watching is on the page');
+});

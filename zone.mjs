@@ -33,6 +33,7 @@ export function loadTraders(text){
 // Followed wallets that BOUGHT this coin (top buyers and the last trades seen). A seller is not named.
 export function followed(c,traders){
   if(!c||!traders?.length)return [];
-  const buyers=new Set([...(c.topBuyers||[]).map(b=>b.wallet),...(c.tape||[]).filter(x=>x.side==='buy').map(x=>x.wallet)]);
+  // c.buyers = every wallet that bought in the window; older data without it falls back to the top buyers and the last trades.
+  const buyers=new Set(c.buyers??[...(c.topBuyers||[]).map(b=>b.wallet),...(c.tape||[]).filter(x=>x.side==='buy').map(x=>x.wallet)]);
   return traders.filter(t=>buyers.has(t.address)).map(t=>t.name);
 }

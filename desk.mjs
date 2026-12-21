@@ -149,7 +149,7 @@ async function load(action='status'){
   const live=s.live||[];
   el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
   const zone=s.zone||[];
-  el('zonesum').textContent=zone.length+' coin(s) in the buy zone · following '+s.traders+' wallet(s) · a named wallet bought this coin in the last 5 minutes';
+  el('zonesum').textContent=zone.length+' coin(s) in the buy zone · the list starts at $7k but the bot buys only from $8k · following '+s.traders+' wallet(s) · a named wallet bought this coin in the last 5 minutes, seen only on the coins the bot already watches';
   list('zone',zone.map(c=>c.mint+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')),'Nothing in the buy zone right now');
   // Each coin: full address, data, a Copy button. Click the row to open its detail view.
   el('live').replaceChildren(...live.map(c=>{
