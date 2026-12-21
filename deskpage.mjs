@@ -1,7 +1,7 @@
 // The desk page. Built to match design/reference.jpg (see DESIGN.md). All values come from the worker snapshot;
 // a missing value shows "-". Scanned coins are hidden until the person presses "Show scanned coins".
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ghost Pump · Paper desk</title><style>
+<title>Ghost Dip · Paper desk</title><style>
 :root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
 *{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px}
 b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
@@ -32,10 +32,10 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
 @media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 </style>
-<div class="top"><span class="cap">ghost pump · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
+<div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
 <header>
  <div class="id"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Pump Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Jev 1.16 decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Jev 1.16 decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
