@@ -9,9 +9,11 @@ Each buy passes five DeepSeek steps (research, decision, risk, execution, exit p
 - (none)
 
 ## Left
-- strategy.mjs: five DeepSeek roles (research, decision, risk, execution check, exit review) (in progress)
-- desk.mjs: new trading-desk screen like the photo; traded coin only, scan list hidden behind a button
-- Tests for the five roles and the hidden scan list; run all tests and GitHub checks
+- roles.mjs + strategy.mjs: Jev 1.16 decides (Decisions API), DeepSeek V4.1 Flash executes and does research, risk, exit (in progress)
+- tests/roles.test.mjs, tests/gate.test.mjs, tests/jev.test.mjs: check the new split; run every test
+- deskpage.mjs: name the two models truthfully and show Jev's probability
+- tests/deskpage.test.mjs: traded coin only, scanned coins hidden until the button; commit; check_ci
+- Look at the desk in a browser against the photo and fix what is visibly wrong
 
 ## Decisions
 - Model access goes through an OpenAI-compatible gateway with keys on the server

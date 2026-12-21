@@ -9,6 +9,7 @@ export const MODEL='deepseek/deepseek-v4.1-flash-1214';
 export const ORDER=['research','decision','risk','execution','exit'];
 export const ROLES=[
   {id:'research',web:true,word:'CLEAR',job:'Research this Solana coin on the web. Answer CLEAR when you find no sign of a scam, rug pull, honeypot or fake team, and no serious red flag. Answer RISK when you find one or cannot tell.',send:'text'},
+  {id:'decision',jev:true,word:'BUY',job:'TypeSafe Jev 1.16 decides on a Pump.fun momentum entry from the numbers alone: sustained broad demand is BUY, anything else is WAIT.',send:'numbers'},
   {id:'risk',word:'OK',job:'You are the risk check. The trade uses a $5 stake at most, an 8% stop loss and a $2 daily loss limit. Given the numbers, answer OK when the entry fits these limits, otherwise DENY.',send:'numbers'},
   {id:'execution',word:'GO',job:'You are the last check before the code places a paper order. Answer GO to place it, NO to skip. Every earlier step passed.',send:'numbers'},
   {id:'exit',word:'ARMED',job:'You check the exit plan: take profit at +20% over entry, stop loss at -8%, sell after 10 minutes. Answer ARMED when all three are set for this trade, otherwise HOLD.',send:'numbers'}
@@ -41,13 +42,16 @@ export async function ask(ai,id,input,key,save,api=fetch){
   return pass;
 }
 
-// All five roles in order for one candidate. Stops at the first role that does not pass, so a no costs nothing more.
-// Returns {pass, steps:[{role,pass,said}]}. A role that could not be asked (no key, cap reached) is a fail, never a pass.
+// All five steps in order for one candidate: DeepSeek research, Jev decision, then DeepSeek risk, execution and exit.
+// Stops at the first step that does not pass, so a no costs nothing more. Returns {pass, steps:[{role,pass,said}]}.
+// A step that could not be asked (no key, cap reached) is a fail, never a pass.
 export async function pipeline(ai,q,key,save,api=fetch){
   const steps=[];
   for(const r of ROLES){
     let pass=false,said='';
-    try{pass=await ask(ai,r.id,q,key,save,api)===true;}catch(e){said=String(e.message||e).slice(0,40);if(ai.pending)throw e;}
+    try{pass=await (r.jev?jev(ai,q,key,save,api):ask(ai,r.id,q,key,save,api))===true;}
+    catch(e){said=String(e.message||e).slice(0,40);if(ai.pending)throw e;}
+    if(r.jev){const l=ai.log.at(-1);said=Number.isFinite(l?.p)?'p='+l.p.toFixed(2):'no answer';}
     steps.push({role:r.id,pass,said:said||(pass?r.word:'no')});
     if(!pass)return {pass:false,steps};
   }

@@ -67,7 +67,7 @@ export const JEV_MODEL='typesafe/jev-1.16', JEV_MIN=0.7;
 export async function jev(ai,q,key,save,api=fetch){
   if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||ai.spent+0.01>0.10)return false;
   const {cap,buys,sells,change,volume}=q;
-  ai.pending={at:Date.now(),mint:q.mint,model:JEV_MODEL};save();
+  ai.pending={at:Date.now(),mint:q.mint,model:JEV_MODEL,role:'decision'};save();
   const data=await request('https://openrouter.ai/api/v1/decisions',{
     method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
     body:JSON.stringify({model:JEV_MODEL,state:{usd_market_cap:cap,buys_5m:buys,sells_5m:sells,price_change_pct_5m:change,usd_volume_5m:volume},
@@ -79,7 +79,7 @@ export async function jev(ai,q,key,save,api=fetch){
   ai.spent+=cost;
   const p=data.answers?.buy?.noul;
   const pass=Number.isFinite(p)&&p>=JEV_MIN&&ai.spent<=0.1;
-  ai.log.push({...ai.pending,cost,p:Number.isFinite(p)?p:null,pass});
+  ai.log.push({...ai.pending,cost,p:Number.isFinite(p)?p:null,said:Number.isFinite(p)?'p='+p.toFixed(2):'no answer',pass});
   ai.pending=null;save();return pass;
 }
 // Before a paper or live buy: five DeepSeek roles in order (research, decision, risk, execution, exit) in roles.mjs.

@@ -27,10 +27,11 @@ test('jev says no under the threshold and locks an unknown charge',async()=>{
   assert.ok(lost.pending,'unknown charge kept for review');
 });
 
-test('the buy path is DeepSeek only: the Decisions API (Jev) is never called',async()=>{
-  const ai={spent:0,log:[]};const urls=[];
-  const g=gate(ai,'key',()=>{},()=>true,async url=>{urls.push(url);return dsReply('CLEAR');});
-  assert.equal(await g(quote()),false,'one word alone is not a buy: research passes, decision needs BUY');
-  assert.equal(urls.length,2);assert.ok(urls.every(u=>u.endsWith('/chat/completions')));
-  assert.equal(urls.some(u=>u.endsWith('/decisions')),false);
+test('the buy path uses the Decisions API (Jev) for the decision only; DeepSeek gives the execution go',async()=>{
+  const ai={spent:0,log:[]};const urls=[];const chats=['CLEAR','OK','GO','ARMED'];
+  const g=gate(ai,'key',()=>{},()=>true,async url=>{urls.push(url);return url.endsWith('/decisions')?jevReply(0.9):dsReply(chats[urls.filter(u=>u.endsWith('/chat/completions')).length-1]??'x');});
+  assert.equal(await g(quote()),true);
+  assert.deepEqual(urls.map(u=>u.endsWith('/decisions')?'jev':'deepseek'),['deepseek','jev','deepseek','deepseek','deepseek']);
+  assert.deepEqual(ai.log.map(l=>l.model),['deepseek/deepseek-v4.1-flash-1214','typesafe/jev-1.16','deepseek/deepseek-v4.1-flash-1214','deepseek/deepseek-v4.1-flash-1214','deepseek/deepseek-v4.1-flash-1214']);
+  assert.equal(ai.log.find(l=>l.role==='execution').said,'GO','DeepSeek V4.1 Flash 1214 executes the trade');
 });
