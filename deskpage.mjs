@@ -32,6 +32,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 .scroll{max-height:260px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:7px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
 .tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
+.in{font:14px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;min-width:0;flex:1 1 220px}
 @media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 /* Professional look: framed app shell, sticky status bar, calm cards. Look only: no ids or texts changed. */
 body{max-width:1320px;margin:0 auto;padding:0 20px 28px;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg)}
@@ -56,7 +57,7 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div>
-  <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
+  <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
@@ -67,6 +68,10 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
  <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
  <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
+ <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
+<div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
+<div class="flow" style="margin-top:8px"><label class="sub" for="usdcmint">Coin address</label><input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"> <label class="sub" for="usdcusd">USDC</label><input id="usdcusd" class="in" style="max-width:110px" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"> <button type="button" id="usdcgo">Prepare swap</button> <button type="button" id="usdcdrop" hidden>Drop order</button></div>
+<div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
@@ -76,6 +81,14 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
 <footer class="sub" id="foot">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
+<section class="card" id="legal" style="margin-top:14px"><div class="cap">Privacy · disclaimer · terms of use</div>
+<p class="sub"><b>Experimental project.</b> Ghost Dip is an experiment that shows Ghost Code can build this kind of project. It is not a finished product, it comes with no promise, and it may stop or change at any time.</p>
+<p class="sub"><b>Risk.</b> Trading crypto can lose all the money you put in. Paper results and past results do not predict real ones. Bugs, fees, slippage, outages and scams (rug pulls, honeypot coins) lose money. Keys kept on a server can be stolen.</p>
+<p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
+<p class="sub"><b>Privacy.</b> The page keeps only your sign-in token in this browser tab, and it is gone when you close it. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the chain reads go to a Solana node.</p>
+<p class="sub"><b>Terms of use.</b> Use it at your own risk, only if it is legal where you are, and only with money you can afford to lose. No refund, no guarantee, no support promise. The owner may stop the service at any time.</p></section>
+<script src="/vendor/solana-web3.min.js"></script>
+<script src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
 const $=id=>document.getElementById(id);let key=location.hash.slice(1);
@@ -140,6 +153,7 @@ function draw(s){
   $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   $('spark').setAttribute('points',c.map((v,i)=>[120*i/Math.max(1,c.length-1),24-22*(v-lo)/range].join(',')).join(' '));
+  drawUsdc(s.usdc);
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -233,19 +247,30 @@ const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58(bytes){let n=0n;for(const x of bytes)n=n*256n+BigInt(x);let s='';while(n>0n){s=B58[Number(n%58n)]+s;n/=58n;}for(const x of bytes){if(x===0)s='1'+s;else break;}return s;}
 const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(8000)});
 // Wallet sign-in: a browser wallet (Phantom, Solflare) signs a one-time message. No private key and no payment leaves the wallet.
+// One sign-in for every wallet: a browser wallet (Phantom, Solflare) or a WalletConnect wallet on a phone.
+let wallet=null,wcAdapter=null;
+async function loginWith(w){
+  const conn=await w.connect(),address=conn.publicKey.toString();
+  const c=await (await post('/auth/challenge')).json();
+  const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
+  const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
+  if(!r.ok){$('who').textContent='this wallet is not the owner';return;}
+  key=(await r.json()).token;wallet=w;
+  $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
+  $('aikey').disabled=false;$('aisave').disabled=false;load();
+}
 $('signin').onclick=async()=>{
   const w=window.solana||window.phantom&&window.phantom.solana;
-  if(!w||!w.signMessage){$('who').textContent='no Solana wallet in this browser. On a phone, open this page inside the browser of your wallet app (Phantom or Solflare). WalletConnect is not built yet.';return;}
+  if(!w||!w.signMessage){$('who').textContent='no Solana wallet in this browser. On a phone, open this page inside the browser of your wallet app (Phantom or Solflare), or use WalletConnect.';return;}
+  try{await loginWith(w);}catch{$('who').textContent='sign-in cancelled';}
+};
+$('signinwc').onclick=async()=>{
   try{
-    const conn=await w.connect(),address=conn.publicKey.toString();
-    const c=await (await post('/auth/challenge')).json();
-    const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
-    const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
-    if(!r.ok){$('who').textContent='this wallet is not the owner';return;}
-    key=(await r.json()).token;
-    $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
-    $('aikey').disabled=false;$('aisave').disabled=false;load();
-  }catch{$('who').textContent='sign-in cancelled';}
+    const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
+    if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
+    if(!wcAdapter)wcAdapter=new WC({network:'solana:mainnet',options:{projectId:last.wc}});
+    await loginWith(wcAdapter);
+  }catch{$('who').textContent='WalletConnect sign-in cancelled';}
 };
 $('aisave').onclick=async()=>{
   const r=await post('/aikey',{key:$('aikey').value},key);
@@ -253,6 +278,35 @@ $('aisave').onclick=async()=>{
   $('who').textContent=r.ok?'AI key accepted (kept in server memory only)':'AI key refused';
   load();
 };
+// USDC buy. The page only asks; the swap is signed in your own wallet and counts only from the chain's receipt.
+const b64=b=>{let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
+function drawUsdc(u){
+  const c=$('usdccard');if(!u){c.hidden=true;return;}
+  c.hidden=false;$('signinwc').hidden=!last.wc;
+  $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time · spent today '+u.spent+' USDC';
+  $('usdcpill').textContent=u.open?(u.open.signature?'sent · waiting for the chain':'prepared · not sent'):'no open order';
+  $('usdcpill').className='pill '+(u.open?'bad':'ok');
+  $('usdcgo').disabled=!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||!!u.open.signature;
+  if(!u.owner)$('usdcmsg').textContent='Set OWNER_WALLET on the server first: that wallet is the only one that can buy.';
+  else if(!u.jupiter)$('usdcmsg').textContent='Set JUPITER_API_KEY on the server first: it is needed to ask Jupiter for a swap.';
+  $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
+}
+$('usdcgo').onclick=async()=>{
+  $('usdcmsg').textContent='Asking Jupiter for a swap…';
+  try{
+    const r=await post('/usdc/start',{mint:$('usdcmint').value.trim(),usd:Number($('usdcusd').value)},key),j=await r.json();
+    if(!j.ok){$('usdcmsg').textContent=j.why||'refused';return;}
+    const o=j.order;$('usdcmsg').textContent='Jupiter: '+o.usdc+' USDC → '+o.tokens.toPrecision(6)+' tokens · slippage up to '+o.slippageBps/100+'% · now confirm in your wallet.';
+    if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent+=' Sign in with a wallet first, then press Prepare swap again.';return;}
+    const W=window.solanaWeb3,tx=W.VersionedTransaction.deserialize(Uint8Array.from(atob(o.transaction),c=>c.charCodeAt(0)));
+    const signed=await wallet.signTransaction(tx);
+    const s=await post('/usdc/submit',{requestId:o.requestId,signed:b64(signed.serialize())},key),sj=await s.json();
+    $('usdcmsg').textContent=sj.ok?'Sent to the chain. Waiting for the receipt…':(sj.why||'not sent');
+    if(sj.ok){for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,3000));const c=await post('/usdc/confirm',{},key),cj=await c.json();if(cj.state==='done'){$('usdcmsg').textContent='Confirmed on chain: '+cj.receipt.usdc+' USDC → '+cj.receipt.qty.toPrecision(6)+' tokens.';load();return;}if(cj.state==='failed'){$('usdcmsg').textContent=cj.why;load();return;}}}
+    load();
+  }catch{$('usdcmsg').textContent='cancelled or failed: nothing was sent by this page. Check your wallet activity.';}
+};
+$('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
 $('real').onclick=()=>load('mode');
 load();setInterval(()=>load(),5000);
