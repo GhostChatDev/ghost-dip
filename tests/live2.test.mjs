@@ -27,8 +27,8 @@ test('F1. a coin whose paid check keeps failing cannot starve the others; it is 
   assert.equal(f.coins().find(c=>c.mint===busy).paid,'unknown');
   assert.equal(calls.filter(u=>u.endsWith(busy)).length,1,'the failing coin was asked once, not four times');
   assert.ok(f.coins().find(c=>c.mint===busy).paidAt>0);
-  assert.equal(await refreshPaid(f,[busy,other],{fetchFn,now:()=>t+62000}),1,'asked again after a minute');
-  assert.equal(calls.filter(u=>u.endsWith(busy)).length,2);
+  await refreshPaid(f,[busy,other],{fetchFn,now:()=>t+62000});
+  assert.equal(calls.filter(u=>u.endsWith(busy)).length,2,'asked again after a minute');
 });
 
 test('F2. the live list shows the top buyers of each coin with their full wallet addresses',()=>{
@@ -39,14 +39,24 @@ test('F2. the live list shows the top buyers of each coin with their full wallet
   const tops=f.coins()[0].topBuyers;
   assert.deepEqual(tops.map(b=>b.wallet),[w2,w1,w3]);
   assert.ok(Math.abs(tops[0].sol-5)<1e-9&&Math.abs(tops[1].sol-3)<1e-9);
-  assert.deepEqual(f.coins().find(c=>c.mint===coin(5)&&false).topBuyers??f.coins()[0].topBuyers.length,3);
+  assert.equal(tops.length,3);
+});
+
+test('F6. each coin carries its recent price points and its last trades for the detail view',()=>{
+  const f=createFeed(),m=coin(1),idle=coin(2);f.setSolUsd(100);
+  f.addToken({mint:m,curve,creator:null});f.addToken({mint:idle,curve,creator:null});
+  trade(f,m,coin(20),'buy',1,4000);trade(f,m,coin(21),'sell',2,2000);
+  const c=f.coins().find(x=>x.mint===m),none=f.coins().find(x=>x.mint===idle);
+  assert.equal(c.spark.length,2);assert.ok(c.spark[0].t<c.spark[1].t,'oldest first');
+  assert.equal(c.tape.length,2);assert.deepEqual(c.tape.map(x=>x.side),['sell','buy'],'newest trade first');
+  assert.deepEqual(none.spark,[]);assert.deepEqual(none.tape,[]);
 });
 
 test('F3. the page has Copy on every coin row and a Copy all addresses button; its script is valid',async t=>{
   const {server,url}=await desk(0,()=>({cash:55}),()=>{});t.after(()=>server.close());
   const html=await (await fetch(new URL('/',url).href)).text();
   assert.match(html,/id="copyall"/);assert.match(html,/Copy all addresses/);
-  assert.match(html,/aria-label','Copy address of '/,'each row button names the address it copies');
+  assert.match(html,/setAttribute\('aria-label','Copy address of '/,'each row button names the address it copies');
   assert.match(html,/navigator\.clipboard\.writeText/);
   const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const file='ghost-scratch/page-script.js';fs.mkdirSync('ghost-scratch',{recursive:true});fs.writeFileSync(file,script);
@@ -65,13 +75,13 @@ test('F4. report carries every address for Copy all while the visible rows stay 
 test('F5. a socket that goes silent is closed so it reconnects; a live one is left alone',()=>{
   const socks=[];let ping=null;
   class Fake{constructor(u){this.url=u;this.readyState=1;socks.push(this);}send(){}close(){this.readyState=3;this.onclose?.();}}
-  const socket=connect({url:'wss://example.invalid',WS:Fake,idleMs:60000,now:()=>clock,every:fn=>{ping=fn;return null;}});
+  const socket=connect({url:'wss://example.invalid',WS:Fake,wait:()=>null,idleMs:60000,now:()=>clock,every:fn=>{ping=fn;return null;}});
   socket.send({x:1});
   ping();assert.equal(socks[0].readyState,1,'fresh socket: not closed');
   clock+=61000;ping();assert.equal(socks[0].readyState,3,'silent for 61 s: closed');
-  const second=connect({url:'wss://example.invalid',WS:Fake,idleMs:60000,now:()=>clock,every:fn=>{ping=fn;return null;}});
-  second.send({x:1});socks[1].onmessage({data:'{}'});
-  clock+=61000;ping();assert.equal(socks[1].readyState,1,'a message resets the clock: not closed');
+  const second=connect({url:'wss://example.invalid',WS:Fake,wait:()=>null,idleMs:60000,now:()=>clock,every:fn=>{ping=fn;return null;}});
+  clock+=50000;second.send({x:1});socks[1].onmessage({data:'{}'});   // a message arrives 50 s in
+  clock+=30000;ping();assert.equal(socks[1].readyState,1,'a message resets the clock: not closed 30 s after it');
   socket.close();second.close();
 });
 let clock=1000;

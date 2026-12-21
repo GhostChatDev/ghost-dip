@@ -64,7 +64,7 @@ export function report(b,rows,feed=null,decision=null,live=[]){
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
-    feedText:feedLine(feed),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,
+    feedText:feedLine(feed),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
@@ -94,22 +94,49 @@ const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 <title>Ghost • Paper desk</title><style>
 *{box-sizing:border-box}body{background:#091119;color:#eff7ff;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1100px}
 header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:26px}h2{font-size:18px;margin:0 0 12px}small,footer{color:#a7bfd0}strong{color:#66ebbf;letter-spacing:2px;font-size:12px}
-section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}.wide{grid-column:1/-1}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
+section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}.wide{grid-column:1/-1}
+#live .row,#detail .row{display:flex;align-items:center;justify-content:space-between;gap:10px}#copyall{margin:8px 0}#detail [role=img]{width:100%;height:140px;display:block;margin:10px 0}
+section{transition:border-color .2s}section:hover{border-color:#3f6a86}@keyframes pulse{50%{opacity:.55}}@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}#health:empty{animation:pulse 1.2s infinite}#detail polyline{stroke-dasharray:600;animation:draw .9s ease-out}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
 <section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
-<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><div id="live"></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
+<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><div id="live"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
 <footer>Live feed prices carry the time of the last trade we saw; DEX Screener gives no trade time: price age unknown, never bought on. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
 <script>
 const el=id=>document.getElementById(id),key=location.hash.slice(1),usd=n=>n==null?'No quote':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const list=(id,items,empty)=>{el(id).replaceChildren(...(items.length?items:[empty]).map(s=>{const d=document.createElement('div');d.className='row';d.textContent=s;return d}))};
-let sequence=0;
+let sequence=0,last=null,open=null;
+const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
+// Detail view of the clicked coin: address, trading data, top buyers, last trades and a line of the prices we saw.
+const draw=()=>{
+  const d=el('detail'),c=last&&last.live.find(x=>x.mint===open);
+  d.hidden=!c;if(!c)return;
+  d.replaceChildren();
+  const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;d.append(e);return e;};
+  const p=add('p',c.mint+' · '+(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells);
+  const b=add('button','Copy address');b.setAttribute('aria-label','Copy address of '+c.mint);b.onclick=()=>copy(c.mint);p.append(b);
+  add('p','Buyers in the last 30 s: '+c.buyers30+' · Top buyer: '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · Creator sold: '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid: '+c.paid);
+  add('small','Top buyers (full wallet address):');
+  for(const x of c.topBuyers)add('div',x.sol.toFixed(2)+' SOL bought · '+x.wallet).className='row';
+  add('small','Last trades this bot saw:');
+  for(const x of c.tape)add('div',new Date(x.time).toLocaleTimeString()+' · '+x.side+' '+x.sol.toFixed(3)+' SOL · '+x.wallet).className='row';
+  const sp=c.spark;if(sp.length<2)return;
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),line=document.createElementNS(NS,'polyline');
+  const ps=sp.map(x=>x.p),lo=Math.min(...ps),r=Math.max(...ps)-lo||1;
+  line.setAttribute('points',ps.map((v,i)=>[300*i/(ps.length-1),95-90*(v-lo)/r].join(',')).join(' '));
+  for(const [k,v] of [['fill','none'],['stroke','#64eabe'],['stroke-width','2']])line.setAttribute(k,v);
+  svg.setAttribute('viewBox','0 0 300 100');svg.setAttribute('role','img');svg.setAttribute('aria-label','Price of the last trades this bot saw');
+  svg.append(line);d.append(svg);
+  add('small','Line: price of the last '+sp.length+' trades this bot saw. It is not a full market chart.');
+};
+el('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
 async function load(action='status'){
  const n=++sequence;
  try{
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
-  if(!r.ok)throw Error();const s=await r.json();if(n!==sequence)return;
+  if(!r.ok)throw Error();const s=await r.json();if(n!==sequence)return;last=s;
   el('start').disabled=s.running||s.busy;el('stop').disabled=!s.running;
   el('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none');
   el('stats').replaceChildren(...Object.entries({'Cash':s.cash,'Realized':s.realized,'Today UTC':s.today,'Open P&L':s.open,'7 days':s.week,'30 days':s.month,'Closed drawdown':s.drawdown,'Paper fees':s.fees}).map(([label,value])=>{const a=document.createElement('article'),b=document.createElement('b');a.textContent=label;b.textContent=usd(value);a.append(b);return a}));
@@ -118,7 +145,16 @@ async function load(action='status'){
   el('feed').textContent=s.feedText;el('picks').textContent=s.picksText||'';
   const live=s.live||[];
   el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
-  list('live',live.map(c=>c.mint+' · '+(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells+' · buyers in last 30 s: '+c.buyers30+' · top buyer: '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · creator sold: '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid: '+c.paid+' · '+(c.lastTrade?'last trade '+Math.max(0,Math.round((Date.now()-c.lastTrade)/1000))+' s ago':'no trades seen yet')),'No coins seen yet');
+  // Each coin: full address, data, a Copy button. Click the row to open its detail view.
+  el('live').replaceChildren(...live.map(c=>{
+    const d=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
+    d.className='row';
+    t.textContent=c.mint+' · '+(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+' · top buyer '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · creator sold '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid '+c.paid;
+    b.textContent='Copy';b.setAttribute('aria-label','Copy address of '+c.mint);b.onclick=e=>{e.stopPropagation();copy(c.mint)};
+    d.append(t,b);d.onclick=()=>{open=c.mint;draw()};return d;
+  }));
+  if(open&&!live.some(c=>c.mint===open))open=null;
+  draw();
   el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
   el('alert').textContent=s.stuck?'STUCK POSITION: no price for '+s.stuck.mint+'. Check it by hand. ':'';
   el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';

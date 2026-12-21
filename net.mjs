@@ -7,13 +7,17 @@ import {backoff,parseNewToken,parseTrade} from './feed.mjs';
 export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainnet-beta.solana.com',rpcHttp:'https://api.mainnet-beta.solana.com'};
 
 // One socket that reconnects forever with growing waits. Waits reset after a good open.
-export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d),rand=Math.random,onOpen,onMessage,onState}){
-  let fails=0,sock=null,closed=false;
+export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d),rand=Math.random,onOpen,onMessage,onState,
+  idleMs=0,now=()=>Date.now(),every=(fn,ms)=>setInterval(fn,ms)}){
+  let fails=0,sock=null,closed=false,lastAt=0;
+  // A socket that sends nothing for idleMs is closed, so the normal reconnect code starts a new one.
+  const timer=idleMs>0?every(()=>{if(sock&&sock.readyState===1&&now()-lastAt>idleMs){try{sock.close();}catch{}}},10000):null;
   const open=()=>{
     if(closed)return;
+    lastAt=now();
     sock=new WS(url);
-    sock.onopen=()=>{fails=0;onState?.(true,'open');onOpen?.(sock);};
-    sock.onmessage=e=>{try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
+    sock.onopen=()=>{fails=0;lastAt=now();onState?.(true,'open');onOpen?.(sock);};
+    sock.onmessage=e=>{lastAt=now();try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
     sock.onerror=()=>{};
     sock.onclose=()=>{
       onState?.(false,'closed, retry '+(fails+1));
@@ -22,7 +26,7 @@ export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d)
     };
   };
   open();
-  return {send:m=>{try{if(sock?.readyState===1)sock.send(JSON.stringify(m));}catch{}},close(){closed=true;try{sock?.close();}catch{}}};
+  return {send:m=>{try{if(sock?.readyState===1)sock.send(JSON.stringify(m));}catch{}},close(){closed=true;if(timer)clearInterval(timer);try{sock?.close();}catch{}}};
 }
 
 // At most n calls per ms window (public RPC allows 40 per 10 s for one method; we stay below).
@@ -81,7 +85,8 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}
   },500);
   const subs=new Map();let rpc=null,next=1;
   let rpcUp=false;
-  const portal=connect({url:urls.portal,WS,wait,rand,onState:(up,why)=>feed.setLink('portal',up,why),
+  // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
+  const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,onState:(up,why)=>feed.setLink('portal',up,why),
     onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
     onMessage:raw=>{
       const t=parseNewToken(JSON.parse(raw));
@@ -148,14 +153,17 @@ export function paidStatus(list){
 // Check the paid status of coins that are unknown or were checked more than 10 minutes ago. At most `limit` per call:
 // the runner calls this once every 3 s (20 a minute), well under DEX Screener's 60 a minute.
 export async function refreshPaid(feed,mints,{fetchFn=fetch,limit=1,now=()=>Date.now()}={}){
-  const todo=feed.coins(now()).filter(c=>mints.includes(c.mint)&&c.paid==='unknown').slice(0,limit);
+  // Unknown coins, oldest check first, and not again within a minute: one failing coin cannot starve the others.
+  const todo=feed.coins(now()).filter(c=>mints.includes(c.mint)&&c.paid==='unknown'&&now()-c.paidAt>=60000)
+    .sort((a,b)=>a.paidAt-b.paidAt).slice(0,limit);
   let done=0;
   for(const c of todo){
+    feed.setPaid(c.mint,'unknown');                 // marks the attempt, so a failure waits a minute too
     try{
       const res=await fetchFn('https://api.dexscreener.com/orders/v1/solana/'+c.mint,{signal:AbortSignal.timeout(8000)});
       if(!res.ok)continue;
       feed.setPaid(c.mint,paidStatus(await res.json()));done++;
-    }catch{/* stays unknown and is tried again later */}
+    }catch{/* stays unknown and is tried again in a minute */}
   }
   return done;
 }

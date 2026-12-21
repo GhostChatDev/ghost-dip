@@ -63,7 +63,8 @@ test('L3. paid is checked once per coin with a fake fetch; failures stay unknown
   assert.equal(f.coins().find(c=>c.mint===m3).paid,'unknown');
   await refreshPaid(f,[m3],{fetchFn:async()=>({ok:false,json:async()=>[]})});
   assert.equal(f.coins().find(c=>c.mint===m3).paid,'unknown','an HTTP error is unknown, never "no"');
-  assert.equal(await refreshPaid(f,[m3],{fetchFn:good}),1,'tried again after the failure');
+  assert.equal(await refreshPaid(f,[m3],{fetchFn:good}),0,'a failed check is not asked again at once');
+  assert.equal(await refreshPaid(f,[m3],{fetchFn:good,now:()=>Date.now()+61000}),1,'tried again a minute after the failure');
   assert.equal(f.coins().find(c=>c.mint===m3).paid,'yes');
 });
 

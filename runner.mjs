@@ -29,7 +29,7 @@ const dashboard=process.argv.includes('--desk');
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
-let balance=null,lastDecision=null;
+let balance=null,lastDecision=null,lastSaid=null;
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(live?'[REAL SOL]':'[PAPER USD]',value);
@@ -57,6 +57,9 @@ async function onTrade(mint){
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
   feed=createFeed();
+  // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
+  const setLink=feed.setLink;
+  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{onTrade,held:()=>state.paper.pos?.mint??null});
   void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
@@ -67,6 +70,8 @@ async function tick(){
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
+  // A limit or a blocked buy is the cause, not an error: do not print it as a failure.
+  const expected=/^(Limit reached|Feed down|Feed off|Data unavailable|No candidate)/;
   let canBuy=true;
   try {
     if(live){
@@ -93,7 +98,9 @@ async function tick(){
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     const opts=entryOpts(live,feed?.status());
     const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
-    save();lastDecision={text:result,at:Date.now()};say(b.pending?'Submitted, awaiting confirmation':result);
+    save();lastDecision={text:result,at:Date.now()};
+    // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
+    if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
@@ -101,7 +108,9 @@ async function tick(){
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
   } finally {busy=false;if(!running)live=false;}
 }
-const timer=setInterval(tick,15000);
+// Scan every SCAN_MS (default 5 s, was 15 s). The buy rules, stake, daily limits and live gate are unchanged.
+const SCAN_MS=positive(Number(env.SCAN_MS))?Number(env.SCAN_MS):5000;
+const timer=setInterval(tick,SCAN_MS);
 function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){

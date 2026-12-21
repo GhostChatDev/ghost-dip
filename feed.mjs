@@ -138,7 +138,7 @@ export function createFeed({max=FEED}={}){
     },
     quotes(now=Date.now()){return [...mints.keys()].map(m=>this.quote(m,now)).filter(Boolean);},
     // Remember what DEX Screener answered about paid orders. Only 'yes' and 'no' are stored; a failed check stays unknown.
-    setPaid(mint,status){if(mint&&['yes','no'].includes(status))paid.set(mint,{status,at:Date.now()});},
+    setPaid(mint,status){if(mint&&['yes','no','unknown'].includes(status))paid.set(mint,{status,at:Date.now()});},
     // Every coin in memory, newest trade first: full address, who is buying, and the creator. Never shortened.
     // topShare = the biggest single buyer's share of the buying; creatorSold null = creator unknown (never "no").
     coins(now=Date.now()){
@@ -149,9 +149,16 @@ export function createFeed({max=FEED}={}){
         return {mint:s.mint,creator:s.creator,created:s.created,lastTrade:s.lastTrade,trades:t.length,buys:buys.length,sells:t.length-buys.length,
           buyers30:new Set(buys.filter(x=>now-x.time<=30000).map(x=>x.wallet)).size,
           topShare:total>0?Math.max(...by.values())/total:null,
+          // The three biggest buyers with their full wallet addresses (SOL bought in the 5 minute window).
+          topBuyers:[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([wallet,sol])=>({wallet,sol})),
+          // Price points (oldest first) and the last trades (newest first) for the detail view.
+          spark:t.slice(-40).map(x=>({t:x.time,p:x.price})),
+          tape:[...t].reverse().slice(0,12).map(x=>({time:x.time,side:x.side,sol:x.sol,wallet:x.wallet})),
           creatorSold:s.creator===null?null:s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator),
           cap:this.quote(s.mint,now)?.cap??null,
-          paid:p&&now-p.at<max.paidMs?p.status:'unknown'};
+          // paidAt = when we last asked DEX Screener (also when the answer failed), so a failing coin is not asked again at once.
+          paidAt:p?.at??0,
+          paid:p&&p.status!=='unknown'&&now-p.at<max.paidMs?p.status:'unknown'};
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },
     setLink(name,up,why=''){link[name]={up,why};},
