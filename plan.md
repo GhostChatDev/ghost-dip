@@ -73,6 +73,14 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - **Live mode is unchanged.** Live still calls `step()` itself, with the default rules. Stakes, daily limits and the live gate are not touched.
 - **One small change for old data:** `strategy.mjs` now reads its entry and exit numbers from `RULES` (same values as before). `day()` uses `Date.now()` so replay can move the day.
 
+## AI models and exit rules (added 2026-12-21)
+
+- **Decision:** `typesafe/jev-1.16` on the OpenRouter Decisions API (`/api/v1/decisions`). It gets numbers only (cap, buys, sells, change, volume) and answers one yes/no question. A buy needs a yes probability of at least 0.7.
+- **Final go:** `deepseek/deepseek-v4.1-flash-1214` must then answer PASS. Jev says no: DeepSeek is not called. Code, not a model, sizes and places every order.
+- Both real costs (`usage.cost`) count in the same $0.10 AI allowance. A timeout or unknown charge turns AI off and rules-only carries on.
+- **Exits:** strict stop at 8% under entry; take profit when the net gain after fees is 20% of the buy cost (price must rise about 25%); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
+- Not checked against the live services: tests use mocked replies. Not built yet: DeepSeek or Grok research from the web or X.
+
 ## Not built yet
 
 - Upgrades 2 to 8 of the list (random-buyer book, honest fills, rug checks, smarter exits, no-trade times, daily report, loss reasons). Each comes as its own pull request.
