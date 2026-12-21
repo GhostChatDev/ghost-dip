@@ -6,12 +6,12 @@ Written by Ghost Code from the task's records after each save.
 old AI log entries draw without crashing; no entry is made without the five AI steps; the fused logo is shown on the desk; the decision-model question is put to you
 
 ## Done
-- Old saved AI answers (no role field) must not crash the desk
-- No new entry without the five AI steps when the allowance is used up
-- Show the fused Ghost Dip logo on the desk
+- (none)
 
 ## Left
-- Decision step: Jev 1.16 or DeepSeek? (your call)
+- index.html: fused picture inside the drawn logo mark on the terminal page (in progress)
+- index.html: phone header no longer wraps
+- Run the checks, commit, look at the pictures
 
 ## Decisions
 - Model access goes through an OpenAI-compatible gateway with keys on the server
@@ -20,6 +20,7 @@ old AI log entries draw without crashing; no entry is made without the five AI s
 - The exact DeepSeek model id is checked, not guessed
 
 ## Files touched
+- .github/workflows/ghost-screenshots.yml
 - AI-BOT-PLAN.md
 - DESIGN.md
 - assets/ghost-dip-fused.jpg

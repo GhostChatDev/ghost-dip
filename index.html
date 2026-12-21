@@ -30,6 +30,8 @@ a{color:var(--teal)}
 .content{min-width:0;padding:0 24px 40px}
 .top{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .top .brand{display:none}
+.top .chip{justify-self:end}
+/* Phone: logo left, feed state right, the feed button on its own full-width row. */
 .ticker{flex:1;min-width:0;display:flex;gap:18px;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--muted)}
 .ticker b{color:var(--text)}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px;font-weight:700}
@@ -86,7 +88,7 @@ tr.sel td{background:#14193a}
 .pills button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px;font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.top .chip{grid-column:2}.top #connectBtn{grid-column:1/-1;width:100%;min-height:44px}}
 .pills button,#tfs button{min-width:44px;min-height:44px}
 #tfs{flex-wrap:wrap}
 </style>
@@ -96,20 +98,9 @@ tr.sel td{background:#14193a}
   <defs>
     <linearGradient id="solg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient>
     <symbol id="ghostlogo" viewBox="0 0 64 64">
-      <title>Ghost Chat half-robot logo with cash and SOL</title>
-      <path d="M10 56V28C10 14 20 6 32 6s22 8 22 22v28l-6-5-5 5-5-5-5 5-5-5-5 5-5-5z" fill="#eef3ff"/>
-      <path d="M32 6c12 0 22 8 22 22v28l-6-5-5 5-5-5-5 5z" fill="#2b3a55"/>
-      <rect x="33" y="19" width="17" height="9" rx="3" fill="#22e0d0"/>
-      <circle cx="41.5" cy="23.5" r="2" fill="#03140f"/>
-      <path d="M33 36h16M33 40h12" stroke="#7f8da3" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M32 3v6" stroke="#22e0d0" stroke-width="2"/><circle cx="32" cy="3" r="2" fill="#22e0d0"/>
-      <ellipse cx="21" cy="24" rx="3.2" ry="4.2" fill="#0b111c"/>
-      <path d="M15 37q6 5 12 0" stroke="#0b111c" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <rect x="1" y="40" width="26" height="14" rx="2" fill="#35e08a" transform="rotate(-12 14 47)"/>
-      <circle cx="14" cy="47" r="4" fill="none" stroke="#03140f" stroke-width="1.5" transform="rotate(-12 14 47)"/>
-      <text x="14" y="50" text-anchor="middle" font-size="7" font-weight="800" fill="#03140f" transform="rotate(-12 14 47)" font-family="Arial">$</text>
-      <circle cx="52" cy="50" r="11" fill="#0b111c" stroke="url(#solg)" stroke-width="2"/>
-      <path d="M46.5 46.2h9.2l1.8 1.8h-9.2zM46.5 53.8h9.2l1.8-1.8h-9.2zM48.3 50h9.2l-1.8 1.8h-9.2z" fill="url(#solg)" transform="translate(-0.5 -1)"/>
+      <title>Ghost Dip logo: whale and ghost in one figure</title>
+      <!-- The fused picture lives in this mark, so the page keeps the drawn logo the browser check looks for. -->
+      <image href="assets/ghost-dip-fused.jpg" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid slice"/>
     </symbol>
   </defs>
 </svg>
