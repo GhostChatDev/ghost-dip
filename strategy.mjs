@@ -155,7 +155,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
       b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
       return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
     }
-    const reason=exitReason(b,q,!!liveOrder,r);
+    const reason=exitReason(b,q,!!liveOrder&&!opts.usd,r); // opts.usd: the USDC bot book (costs are in USD, not SOL)
     if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
     b.stuck=null;return 'Holding';
   }
@@ -165,7 +165,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
     return 'Feed down: no new buys. Exits keep running.';
   }
-  if(liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-2&&b.daily<200))return 'Limit reached';
+  if(opts.usd?b.halted||b.kill:liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-2&&b.daily<200))return 'Limit reached';
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));

@@ -68,6 +68,17 @@ export async function swap(b,o,ctx){
   catch{b.pending.unsure=true;save();} // the answer was lost: the order may still land. The chain decides in settle().
   return {ok:true,order:{...b.pending}};
 }
+// The bot wallet's own balances: SOL (for network fees) and USDC. null when the node cannot be read: no new buys then.
+export async function botFunds(address,api=fetch){
+  try{
+    const sol=await rpc('getBalance',[address,{commitment:'finalized'}],api);
+    const tok=await rpc('getTokenAccountsByOwner',[address,{mint:USDC},{encoding:'jsonParsed',commitment:'finalized'}],api);
+    if(!Number.isSafeInteger(sol?.value)||!Array.isArray(tok?.value))return null;
+    const usdc=tok.value.reduce((s,a)=>s+(Number(a.account?.data?.parsed?.info?.tokenAmount?.uiAmount)||0),0);
+    return {sol:sol.value/1e9,usdc};
+  }catch{return null;}
+}
+export const canBuyWith=f=>!!f&&f.sol>=BOT_LIMITS.minSol&&f.usdc>=BOT_LIMITS.perTrade;
 const held=(rows,owner,mint)=>rows.filter(t=>t.owner===owner&&t.mint===mint);
 const num=(rows,owner,mint)=>held(rows,owner,mint).reduce((s,t)=>s+(Number(t.uiTokenAmount?.uiAmount)||0),0);
 const rawSum=(rows,owner,mint)=>held(rows,owner,mint).reduce((s,t)=>s+BigInt(/^\d+$/.test(t.uiTokenAmount?.amount??'')?t.uiTokenAmount.amount:'0'),0n);

@@ -6,15 +6,14 @@ Written by Ghost Code from the task's records after each save.
 Paper/Bot switch works and stays off unless server TRADING_MODE=live + owner wallet sign-in + risk tick; bot limits (per trade, open positions, daily loss, kill switch) are enforced before every order and tested with a fake network; paper and bot balances/logs are separate and labelled; no animation
 
 ## Done
-- (none)
+- usdcbot.mjs + botkey.mjs: bot engine, limits, kill switch, send once, settle (11 tests pass, committed)
 
 ## Left
-- usdcbot.mjs: server-only USDC bot engine (sign Jupiter swap with bot key via node crypto, limits, kill switch, send once, settle from chain receipt, trade log w
-- runner.mjs + desk.mjs: separate bot book, Paper/Bot toggle rules (TRADING_MODE=live, owner wallet session, risk tick, paper gate), kill-switch endpoint, never m
-- deskpage.mjs: Paper/Bot switch, bot panel (USDC balance, limits, kill switch, receipts, risk tick), PAPER/BOT label on every number; remove all motion except gr
-- Books check: compare cash, open position and closed trades with the trade log, red on the desk if they differ (audit.mjs + new test)
-- RISKS.md, .env.example, render.yaml updated for the bot wallet and USDC limits; README live-test steps
-- Run related tests + check_app + check_ci; look at desktop and phone screenshots
+- strategy.mjs/mode.mjs/audit.mjs: USDC option in step, nextBot rules, books check + tests (in progress)
+- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check
+- deskpage.mjs: Paper/Bot switch, bot panel; remove all motion except graphs; update motion test
+- RISKS.md, .env.example, render.yaml, README live-test steps
+- Run related tests + check_app + check_ci; look at screenshots
 
 ## Decisions
 - Bot = autonomous USDC trading from a separate server-side bot wallet (BOT_WALLET_SECRET in env, never in the repo). Today the server holds no key and the owner
@@ -23,7 +22,11 @@ Paper/Bot switch works and stays off unless server TRADING_MODE=live + owner wal
 - WalletConnect (or Phantom/Solflare) sign-in with OWNER_WALLET is the 'oauth': only that wallet can arm the bot. It stays off unless TRADING_MODE=live on the ser
 
 ## Files touched
+- books.mjs
 - botkey.mjs
+- botmode.mjs
+- strategy.mjs
 - tests/botkey.test.mjs
+- tests/botmode.test.mjs
 - tests/usdcbot.test.mjs
 - usdcbot.mjs
