@@ -49,6 +49,7 @@ Real trading works for the signed-in owner on the hosted site under the same loc
 - tests/hostedlock.test.mjs
 - tests/mode.test.mjs
 - tests/review2.test.mjs
+- tests/review3.test.mjs
 - tests/rules.test.mjs
 - tests/smart.test.mjs
 - tests/traders.test.mjs
