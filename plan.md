@@ -16,9 +16,11 @@ Build: Node 22, no install (Node 22 has a built-in WebSocket). Test: `node --tes
 | PumpPortal `subscribeTokenTrade`, `subscribeAccountTrade` (same page) | **Paid**: 0.01 SOL per 10,000 events, needs an API key and a wallet with 0.02 SOL | same | **Yes. NOT used.** |
 | Solana public RPC `logsSubscribe` + `getTransaction` ([docs](https://solana.com/docs/references/clusters)) | Free | 100 requests per 10 s per IP, 40 per 10 s for one method (from the docs' search summary; I could not open the page itself, it returned 429) | No |
 | DEX Screener ([docs](https://docs.dexscreener.com/api/reference)) | Free | 60 requests/min for profiles, 300/min for pairs and tokens | No |
+| DEX Screener paid orders `GET /orders/v1/solana/{tokenAddress}` (same page) | Free | 60 requests/min. The desk checks one coin every 3 seconds (20 a minute) | No |
 
 Plain words: the free PumpPortal stream tells us about **new coins** only. Their trade streams cost money, so I do not use them. The free way to get every trade of a coin is the public Solana RPC: we subscribe to the logs of each coin we watch, and read each trade from its transaction (wallet, side, size, time). That costs RPC requests, so the code limits itself to 30 lookups per 10 seconds and watches at most 12 coins (the coin we hold first). It is slower and sees fewer coins than a paid stream. The public RPC is shared and can drop us; the desk shows when it does. DEX Screener stays as the backup for prices of held coins; its prices have no trade time, so the bot never buys on them.
 PumpPortal's trade messages are not tested live here: my sandbox could not reach the internet, so the websocket code is tested only with fake sockets. **Not checked against the live services.** The first real run is the first live test.
+**DEX paid** in the desk's live coin list means DEX Screener has a paid order for the coin (token profile, ad, boost): status approved, processing or on-hold. It is **yes / no / unknown**. A failed or missing answer is shown as `unknown`, never as "no" and never as "safe". A coin with no paid order is not a good coin: paid is a promotion, not a safety check. Read-only: it never changes a buy. The orders page itself was not reachable from my sandbox, so this is **not checked against the live service**.
 Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) will use public wallet addresses you give me, read from the same free RPC.
 
 ## PR 1 behaviour (live feed)
@@ -33,6 +35,14 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - Lookups: the held coin has its own budget (15 per 10 s); other coins share 20 per 10 s. Waiting or failed lookups are queued and retried (3 tries, 30 s at most). Slots: a quarter of the watch slots are kept for brand-new coins; coins that traded in the last 2 minutes keep theirs.
 - Trade size: when the coin's curve account is known, SOL size is that account's balance change, so rent and tips are not counted. If not, it is the trader's own SOL change and is flagged `approx`.
 - Numbers like 30 lookups per 10 s, 12 coins and the 600 s memory window are my guesses, not tested values.
+- The desk's **Live coins** list shows every coin the feed has in memory (newest trade first, 60 rows at most) with its full address, market cap, buys and sells, different buyer wallets in the last 30 seconds, the top buyer's share of the buying, whether the creator has sold and DEX paid. This list is a view only: nothing in it changes a buy.
+
+## Not built yet
+
+- Faster scan: the loop still runs every 15 seconds. The limit is how fast the free Solana lookup delivers trades, not the loop, so a faster loop is not done until that is measured.
+- PR 2 precise entries (buyer counts, creator sold, top holders, simulated buy and sell).
+- PR 3 follow traders, whales and smart wallets. You add wallets to `~/.ghost-pump/traders.json`; no address is ever guessed.
+- The four paper books A to D, once the rules behind them exist.
 
 ## First run: private paper dashboard
 
