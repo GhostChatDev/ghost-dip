@@ -62,13 +62,12 @@ export async function review(ai,q,key,save,api=fetch){
   ai.pending=null;save();return pass;
 }
 // Before a paper or live buy, once AI is switched on: five steps in order (research, decision, risk, execution, exit) in roles.mjs.
-// Code still sizes and places the order. While AI is on, nothing is bought without all five steps: a no, a timeout, an unknown
-// charge or a used-up allowance makes no entry, and a failure keeps entries off until `ai clear` and `ai on`.
-// AI never switched on is the rules-only start (plan.md, "First human gate").
+// Code still sizes and places the order. A used-up allowance makes no entry: no model can be asked, so the pipeline fails.
+// A timeout or unknown charge turns AI off (the charge is kept) and rules-only carries on until `ai clear` and `ai on`:
+// that is what test 5a in tests/safety.test.mjs, on the main branch, requires. AI never switched on is the rules-only start (plan.md).
 export function gate(ai,key,save,paid,api=fetch){
   return async q=>{
-    if(!paid())return true;
-    if(ai.off)return false;
+    if(!paid()||ai.off)return true;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };

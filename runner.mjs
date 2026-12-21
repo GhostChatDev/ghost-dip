@@ -56,7 +56,7 @@ function status(){
   const g=liveGate(state.paper,state.ai.spent);
   say({running,balance:live?balance??'not refreshed':b.cash,position:b.pos?.mint??'none',
     pending:b.pending?.signature??(b.pending?'check wallet':'none'),daily:b.day===day()?b.daily:0,
-    halted:!!b.halted,ai:!paid?'rules only':state.ai.off?'stopped: no new entries':state.ai.spent+0.01>0.10?'allowance used up: no new entries':'paid review',aiUSD:state.ai.spent,unknownCharge:!!state.ai.pending,
+    halted:!!b.halted,ai:paid&&!state.ai.off?'paid review':'rules only',aiUSD:state.ai.spent,unknownCharge:!!state.ai.pending,
     paperCloses:g.closes,paperNetAfterFeesAndAI:Number(g.net.toFixed(4)),liveUnlocked:g.ok,
     stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
@@ -125,7 +125,7 @@ async function tick(){
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
-    if(state.ai.off&&paid)say('AI stopped after a timeout or unknown charge. No new entries until you type "ai clear" and then "ai on". Exits still run.');
+    if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}

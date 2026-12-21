@@ -28,6 +28,7 @@ terminal page shows the fused Ghost Dip logo inside the drawn mark and the logo 
 - desk.mjs
 - deskpage.mjs
 - index.html
+- plan.md
 - roles.mjs
 - runner.mjs
 - strategy.mjs

@@ -44,16 +44,17 @@ test('gate: research, decision, risk, execution and exit must all pass; a no sto
   assert.equal(risky.pass,false);assert.equal(risky.calls.length,1,'a research no stops everything');
 });
 
-test('gate: while AI is on, a failure stops entries until the owner clears it',async()=>{
+test('gate: an unknown charge or a timeout turns AI off for this entry, then rules-only until the owner turns AI back on',async()=>{
   const ai={spent:0,log:[]};let calls=0;
   const g=gate(ai,'key',()=>{},()=>true,async()=>{calls++;if(calls===2)return ok({choices:[]});return chat('CLEAR');});
   assert.equal(await g(quote()),false,'an unknown charge is never a buy');
   assert.equal(ai.off,true);assert.ok(ai.pending);
-  assert.equal(await g(quote()),false,'no entry without the five steps');assert.equal(calls,2,'the models are not asked again');
+  assert.equal(await g(quote()),true,'rules only from now on');assert.equal(calls,2,'the models are not asked again');
   assert.ok(ai.pending,'the unknown charge is still kept for review');
   const slow={spent:0,log:[]};let tries=0;
   const t=gate(slow,'key',()=>{},()=>true,async()=>{tries++;throw Error('timeout');});
   assert.equal(await t(quote()),false,'a timeout is never a buy');assert.equal(slow.off,true);assert.equal(tries,1);
+  assert.equal(await t(quote()),true,'rules only after a timeout');
 });
 
 test('gate: AI never switched on is the rules-only start (no call, no charge)',async()=>{

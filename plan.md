@@ -75,11 +75,11 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 
 ## AI models and exit rules (added 2026-12-21)
 
-- **Decision:** `typesafe/jev-1.16` on the OpenRouter Decisions API (`/api/v1/decisions`). It gets numbers only (cap, buys, sells, change, volume) and answers one yes/no question. A buy needs a yes probability of at least 0.7.
-- **Final go:** `deepseek/deepseek-v4.1-flash-1214` must then answer PASS. Jev says no: DeepSeek is not called. Code, not a model, sizes and places every order.
-- Both real costs (`usage.cost`) count in the same $0.10 AI allowance. A timeout or unknown charge turns AI off and rules-only carries on.
+- **Research and decision:** `x-ai/grok-4.7` (Grok 4.7) on OpenRouter's normal chat endpoint. Research searches the web and is the only step that sees the coin's name and address. The decision gets numbers only (cap, buys, sells, change, volume) and must answer BUY.
+- **Final go:** `deepseek/deepseek-v4.1-flash-1214` must then answer OK, GO and ARMED for risk, execution and exit. Grok says no: DeepSeek is not called. Code, not a model, sizes and places every order.
+- Both real costs (`usage.cost`) count in the same $0.10 AI allowance. When the allowance is used up no entry is made. A timeout or unknown charge turns AI off and rules-only carries on until `ai clear` and `ai on`.
 - **Exits:** strict stop at 8% under entry; take profit when the price is 20% over the entry price (fees still come off that gain); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
-- Not checked against the live services: tests use mocked replies. Not built yet: DeepSeek or Grok research from the web or X.
+- Not checked against the live services: tests use mocked replies. Grok's X search is not used (web search only).
 
 ## Not built yet
 
