@@ -30,10 +30,11 @@ test('R2. a stale coin that passes the filter beats one that fails the filter',(
 
 test('R3. a passing coin is never explained by a guess: the desk quotes the bot\'s real last decision',()=>{
   const now=Date.now(),r=row(coin(1),9000,{priceAt:now-500});
-  const p=report(book(55),[r],up,'Quote changed').picks;
-  assert.match(p.why,/last decision: Quote changed/i);
+  const p=report(book(55),[r],up,{text:'Quote changed',at:now-4000}).picks;
   assert.doesNotMatch(p.why,/waiting for its price to rise/i);
-  assert.match(report(book(55),[r],up).picks.why,/no decision yet/i);
+  assert.doesNotMatch(p.why,/Quote changed/,'the coin line never claims the last loop answer is about this coin');
+  assert.match(p.text,/Last loop \(any coin, 4 s ago\): Quote changed/,'the last loop answer is shown on its own, with its age');
+  assert.match(report(book(55),[r],up,null).picks.text,/Last loop: none since start/,'after Stop the old answer is gone');
 });
 
 test('R5. yesterday\'s daily loss is not a reason today: the limit counts only the current UTC day',()=>{

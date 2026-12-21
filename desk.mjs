@@ -18,7 +18,7 @@ function failReason(q){
   return 'does not pass the filter';
 }
 // Counts for the desk: how many coins have a fresh (5 s) price, how many sit in $8k–15k, and why the best one was not bought.
-// `decision` is the bot's own last answer from step() (for example "Quote changed"): shown as it is, never guessed.
+// `decision` = {text,at}: the bot's own last answer from step() (for example "Quote changed"), shown as it is, never guessed.
 export function picks(b,rows,feed,now=Date.now(),decision=null){
   const age=q=>Number.isFinite(q.priceAt)?now-q.priceAt:null;
   const isFresh=q=>age(q)!==null&&age(q)>=-1000&&age(q)<=5000;
@@ -39,10 +39,12 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
   else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
   else if(!isFresh(best))why=tag+'price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
-  else why=tag+'passes the entry rules; last decision: '+(decision||'no decision yet');
+  else why=tag+'passes the entry rules and has a fresh price; the bot buys only when its price is above the last scan and the re-check holds';
   const fresh=rows.filter(isFresh).length;
   return {total:rows.length,fresh,inRange:range.length,mint:best?.mint??null,why,
-    text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'.'};
+    // The bot's last loop answer is shown on its own, with its age: it may be about another coin.
+    text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'. · '+
+      (decision?.text?'Last loop (any coin, '+Math.max(0,Math.round((now-decision.at)/1000))+' s ago): '+decision.text:'Last loop: none since start')};
 }
 export function report(b,rows,feed=null,decision=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;

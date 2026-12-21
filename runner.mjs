@@ -44,7 +44,7 @@ function status(){
     stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
-function stop(){running=false;confirming=false;}
+function stop(){running=false;confirming=false;lastDecision=null;}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
 let feed=null,feedLink=null,solTimer=null;
 async function onTrade(mint){
@@ -91,7 +91,7 @@ async function tick(){
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     const opts=entryOpts(live,feed?.status());
     const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
-    save();lastDecision=result;say(b.pending?'Submitted, awaiting confirmation':result);
+    save();lastDecision={text:result,at:Date.now()};say(b.pending?'Submitted, awaiting confirmation':result);
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
