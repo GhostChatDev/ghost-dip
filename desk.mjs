@@ -77,8 +77,11 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     fees+=fill.fee;
     if(fill.side==='buy'){
       cost=fill.price*fill.qty+fill.fee;
+      // The live book is the AI-gated book: it bought, so the AI did not stop it. Only a "no" from the AI just before this buy
+      // (within 60 s, the window replay uses) takes the trade out of Rules+AI. No answer, or an old one, means the AI was not
+      // asked on that scan (allowance used up, AI off), so the trade stays, exactly as the paper balance shows.
       const a=aiLog.filter(x=>x&&x.mint===fill.mint&&!(x.at>fill.time)).at(-1);
-      aiOk=a?.pass===true;continue;
+      aiOk=!(a?.pass===false&&fill.time-a.at<=60000);continue;
     }
     const net=fill.qty*fill.price-fill.fee-cost;
     realized+=net;closed++;curve.push(realized);if(net>0)wins++;else if(net<0)losses++;

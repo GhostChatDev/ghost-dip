@@ -200,8 +200,10 @@ function approveFor(name,d,books,b,tapeHasAi=false,aiSpent=new Map()){
   // Rules book: a block that has a recorded AI answer was the AI's own block, so it does not apply here. A block with no
   // AI answer (an old tape, or a rule) stays blocked in both books. Old ticks have no ai field: nothing changes for them.
   if(!books||name!=='Rules+AI'){
-    const asked=new Set(books?rows.map(x=>x?.mint):[]);
-    return async q=>!blocked.has(q?.mint)||asked.has(q?.mint);
+    // Once the tape holds any AI answer, every recorded block came from the AI gate (the only thing that blocks a buy in the live
+    // loop), also a block that left no answer row (allowance used up). Rules only ignores all of them.
+    if(books&&tapeHasAi)return async()=>true;
+    return async q=>!blocked.has(q?.mint);
   }
   // Rules+AI book: every answer recorded on THIS scan costs its real cost, and only an answer from this same scan can approve a
   // buy. An answer is never carried to a later scan: the live loop asked the AI then, and a real AI book must ask (and pay) again.
