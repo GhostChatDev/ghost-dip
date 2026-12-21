@@ -24,3 +24,4 @@ robust.mjs has one pure function that reads the paper log and returns {closes, t
 - desk.mjs
 - deskpage.mjs
 - robust.mjs
+- tests/robust.test.mjs

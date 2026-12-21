@@ -101,14 +101,18 @@ test('8. a sell with no open buy is not a close (the same rule as liveGate)',()=
 });
 
 test('9. real money in cents: a fee is taken off each side, and float money never decides',()=>{
-  // buy 10 @ 0.1 = $1.00 + $0.10 fee; sell 10 @ 0.2 = $2.00 - $0.10 fee -> net $1.00 = 100 cents
+  // buy 10 @ $0.10 = $1.00 + $0.10 fee = $1.10; sell 10 @ $0.20 = $2.00 - $0.10 fee = $1.90 -> net $0.80 = 80 cents
   const r=robust([{time:1,mode:'paper',side:'buy',qty:10,price:0.1,fee:0.1},{time:2,mode:'paper',side:'sell',qty:10,price:0.2,fee:0.1}]);
   assert.equal(r.closes,1);
-  assert.equal(r.holdout.mean,100);
-  assert.equal(fmtUsd(r.holdout.mean),'$1.00');
+  assert.equal(r.holdout.mean,80);
+  assert.equal(fmtUsd(r.holdout.mean),'$0.80');
   // 0.1 + 0.2 in floats is 0.30000000000000004: whole cents keep the sum exact
   const three=robust(log([10,20,30]));
-  assert.equal(three.tune.mean+three.holdout.mean*0,20);
+  assert.equal(three.closes,3);
+  assert.equal(three.tune.n,2);
+  assert.equal(three.tune.mean,15);
+  assert.equal(three.holdout.mean,30);
+  assert.equal(fmtUsd(three.tune.mean+three.holdout.mean),'$0.45');
 });
 
 test('10. the split is 70/30 and the bar is written down for the desk',()=>{
