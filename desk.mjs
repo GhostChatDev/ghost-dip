@@ -162,7 +162,10 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):deny(403);}
     // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
     // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
-    if(hosted?(!session||req.headers.origin!=='https://'+req.headers.host):!(session||(key&&sameKey(tok,key))))return deny(403);
+    // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).
+    const origin=req.headers.origin;
+    if(origin&&origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
+    if(hosted?!session:!(session||(key&&sameKey(tok,key))))return deny(403);
     const k=typeof body.key==='string'?body.key.trim():'';
     if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
     control('aikey',{key:k});
