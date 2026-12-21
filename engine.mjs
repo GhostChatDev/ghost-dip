@@ -85,7 +85,7 @@ export function loadRules(text,name='default'){
     if(!RULE_KEYS.includes(k))return {sets:{},error:'unknown rule "'+k+'" in set "'+n+'". Allowed: '+RULE_KEYS.join(', ')};
     if(typeof v!=='number'||!Number.isFinite(v)||v<0)return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be a number, 0 or more'};
     if(v===0&&['stake','stakePct','exitCap','timeMs','profitUsd'].includes(k))return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be above 0'};
-    if(k==='stopPct'&&v>=100||k==='stakePct'&&v>1)return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
+    if((k==='stopPct'||k==='stopLossPct')&&v>=100||k==='stakePct'&&v>1)return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
   }
   return {sets,error:null};
 }
