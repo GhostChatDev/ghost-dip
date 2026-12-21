@@ -42,7 +42,7 @@ export function createFeed({max=FEED}={}){
   };
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
-    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;this.touch();},
+    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;if(t.prio)s.prio=Date.now();this.touch();},
     ingest(t){
       const now=Date.now();
       if(!t||!address(t.mint)||!(t.sol>0)||!(t.price>0)||!(t.tokens>0)||!['buy','sell'].includes(t.side)||
@@ -58,7 +58,8 @@ export function createFeed({max=FEED}={}){
     trades(m){return [...(mints.get(m)?.trades||[])];},
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     subs(held=null){
-      const rest=[...mints.values()].filter(s=>s.mint!==held).sort((a,b)=>(b.lastTrade-a.lastTrade)||(b.created-a.created));
+      const rank=s=>Math.max(s.lastTrade,s.created,s.prio||0);
+      const rest=[...mints.values()].filter(s=>s.mint!==held).sort((a,b)=>rank(b)-rank(a));
       return [...(held&&mints.has(held)?[held]:[]),...rest.map(s=>s.mint)].slice(0,max.maxSubs);
     },
     setSolUsd(v){if(Number.isFinite(v)&&v>0)solUsd=v;},

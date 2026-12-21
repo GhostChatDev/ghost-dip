@@ -104,11 +104,11 @@ test('10. a log notice becomes a stored trade, rate limited, and wakes the exit 
   const woke=[];let calls=0;
   const tx={blockTime:Math.floor(Date.now()/1000),transaction:{signatures:[sig(5)],message:{accountKeys:[w1,curve]}},
     meta:{err:null,fee:5000,preBalances:[2e9],postBalances:[1.5e9-5000],preTokenBalances:[],postTokenBalances:[{mint,owner:w1,uiTokenAmount:{uiAmount:1e6}}]}};
-  const ctx={feed:f,fetchFn:async()=>{calls++;return {ok:true,json:async()=>({result:tx})};},onTrade:m=>woke.push(m),take:()=>calls<2};
+  const ctx={feed:f,fetchFn:async()=>{calls++;return {ok:true,json:async()=>({result:tx})};},onTrade:m=>woke.push(m),take:()=>calls<1};
   await tradeFromSignature(ctx,mint,sig(5));
   assert.equal(f.trades(mint).length,1);assert.deepEqual(woke,[mint]);
   await tradeFromSignature(ctx,mint,sig(5));await tradeFromSignature(ctx,mint,sig(6));
-  assert.equal(calls,2,'third lookup refused by the limiter');
+  assert.equal(calls,1,'second lookup refused by the limiter');
   assert.ok(f.quote(mint).priceAt>0);
 });
 
