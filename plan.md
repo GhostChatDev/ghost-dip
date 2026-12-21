@@ -1,12 +1,35 @@
 # Ghost Pump • private worker
 
-Build: Node 22, no install. Test: `node --test tests/runner.test.mjs tests/desk.test.mjs`.
+Build: Node 22, no install (Node 22 has a built-in WebSocket). Test: `node --test tests/*.test.mjs`. Start: `node runner.mjs --desk`, open the private link, press Start paper.
 
 **Plain truth: a $5 stake cannot make $50 on one trade.** Going from a $10k to a $35k market cap is 3.5x at most, so $5 gains about $12.50 before fees, slippage and cost. The $50 trigger is a ceiling that this stake will almost never reach. We do not raise the stake to chase it.
 
 **Price age is unknown.** DEX Screener gives no trade time. The time on a quote is when we fetched it, not when the price was true. Nothing here is a fresh or executable quote.
 
 **Live unlock:** 200 paper closes AND a net profit after trade fees and paid AI cost. Status shows `paperCloses` and `paperNetAfterFeesAndAI`.
+
+## Data sources: what is free, the limits, what needs a key (read 2026-12-21)
+
+| Source | Free? | Limits | Needs a key? |
+|---|---|---|---|
+| PumpPortal `subscribeNewToken`, `subscribeMigration` ([docs](https://pumpportal.fun/data-api/real-time/)) | Free | One websocket connection at a time; many connections can get a one-hour ban | No |
+| PumpPortal `subscribeTokenTrade`, `subscribeAccountTrade` (same page) | **Paid**: 0.01 SOL per 10,000 events, needs an API key and a wallet with 0.02 SOL | same | **Yes. NOT used.** |
+| Solana public RPC `logsSubscribe` + `getTransaction` ([docs](https://solana.com/docs/references/clusters)) | Free | 100 requests per 10 s per IP, 40 per 10 s for one method (from the docs' search summary; I could not open the page itself, it returned 429) | No |
+| DEX Screener ([docs](https://docs.dexscreener.com/api/reference)) | Free | 60 requests/min for profiles, 300/min for pairs and tokens | No |
+
+Plain words: the free PumpPortal stream tells us about **new coins** only. Their trade streams cost money, so I do not use them. The free way to get every trade of a coin is the public Solana RPC: we subscribe to the logs of each coin we watch, and read each trade from its transaction (wallet, side, size, time). That costs RPC requests, so the code limits itself to 30 lookups per 10 seconds and watches at most 12 coins (the coin we hold first). It is slower and sees fewer coins than a paid stream. The public RPC is shared and can drop us; the desk shows when it does. DEX Screener stays as the backup for prices of held coins; its prices have no trade time, so the bot never buys on them.
+PumpPortal's trade messages are not tested live here: my sandbox could not reach the internet, so the websocket code is tested only with fake sockets. **Not checked against the live services.** The first real run is the first live test.
+Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) will use public wallet addresses you give me, read from the same free RPC.
+
+## PR 1 behaviour (live feed)
+
+- Every trade is stored with time, wallet, side and SOL size. Duplicates (same signature) are dropped. Memory is capped (5,000 signatures, 300 trades per coin, 200 coins, 12 subscriptions).
+- The desk shows each price's real age. **A buy needs a price at most 5 seconds old.** An unknown age (DEX Screener) never buys.
+- Reconnect waits grow 1, 2, 4 ... 30 seconds and reset after a good connection.
+- If the feed is down: no new buys, exits keep running, and the desk says `FEED DOWN`.
+- While we hold a coin, the exit rules run on every trade of that coin, not only every 15 seconds.
+- Set `GHOST_FEED=off` to go back to the old DEX Screener-only loop. `state.json` is not changed in format.
+- Numbers like 30 lookups per 10 s, 12 coins and the 600 s memory window are my guesses, not tested values.
 
 ## First run: private paper dashboard
 

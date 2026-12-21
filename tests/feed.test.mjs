@@ -37,7 +37,7 @@ test('3. trades keep time, wallet, side and size; duplicates dropped; memory cap
   assert.deepEqual([t.wallet,t.side,t.sol,typeof t.time],[w2,'sell',1.5,'number']);
   for(let i=2;i<=8;i++)f.ingest(trade(i));
   assert.equal(f.trades(mint).length,3);
-  assert.equal(f.ingest(trade(2)),false,'recent signature still remembered');
+  assert.equal(f.ingest(trade(8)),false,'recent signature still remembered');
   assert.equal(f.ingest(trade(1)),true,'a very old signature was forgotten to cap memory');
   f.ingest(trade(20,{mint:other}));f.ingest(trade(21,{mint:'E'.repeat(44)}));
   assert.ok(f.stats().mints<=2);

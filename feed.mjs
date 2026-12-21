@@ -75,6 +75,7 @@ export function createFeed({max=FEED}={}){
     quotes(now=Date.now()){return [...mints.keys()].map(m=>this.quote(m,now)).filter(Boolean);},
     setLink(name,up,why=''){link[name]={up,why};},
     touch(){lastMsgAt=Date.now();},
+    stats(){return {mints:mints.size,sigs:sigs.size};},
     status(now=Date.now()){
       const up=link.portal.up&&link.rpc.up&&now-lastMsgAt<max.liveMs;
       return {up,portal:link.portal,rpc:link.rpc,lastMsgAt,lastTradeAt,mints:mints.size,sigs:sigs.size,solUsd};

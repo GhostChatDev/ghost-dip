@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
+import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
+import {createFeed} from './feed.mjs';
+import {startFeed,refreshSolUsd} from './net.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
@@ -43,6 +45,21 @@ function status(){
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
 function stop(){running=false;confirming=false;}
+// Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
+let feed=null,feedLink=null,solTimer=null;
+async function onTrade(mint){
+  const b=state.paper;
+  if(live||!running||b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
+  const q=feed.quote(mint);
+  if(!q)return;
+  try{const why=await exitOnTrade(b,q,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
+}
+function ensureFeed(){
+  if(feed||live||env.GHOST_FEED==='off')return;
+  feed=createFeed();
+  feedLink=startFeed(feed,{onTrade,held:()=>state.paper.pos?.mint??null});
+  void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
+}
 async function tick(){
   if(!running||busy)return;
   busy=true;
@@ -60,12 +77,19 @@ async function tick(){
       balance=f.balance;canBuy=f.canBuy;
       if(!running)return;
     }
-    const rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);
+    if(!live)ensureFeed();
+    let rows=[];
+    try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;} // DEX Screener is the backup for prices
+    if(feed&&!live){
+      const fq=feed.quotes(),got=new Set(fq.map(q=>q.mint));
+      rows=[...fq,...rows.filter(r=>!got.has(r.mint))];feedLink.sync();
+    }
     if(dashboard){sample=rows;at=Date.now();}
     const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
-    const refresh=async mint=>(await scan([mint],fetch,!!b.pos))[0];
+    const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
-    const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy);
+    const opts=live||!feed?{}:{fresh:true,feedDown:!feed.status().up};
+    const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
     save();say(b.pending?'Submitted, awaiting confirmation':result);
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
@@ -75,13 +99,13 @@ async function tick(){
   } finally {busy=false;if(!running)live=false;}
 }
 const timer=setInterval(tick,15000);
-function shutdown(){stop();closing=true;clearInterval(timer);terminal?.close();server?.close();}
+function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}

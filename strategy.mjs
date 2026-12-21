@@ -92,7 +92,24 @@ function paper(b,q,side,reason){
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
 }
-export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=true){
+// A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
+export const MAX_PRICE_AGE_MS=5000;
+export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.priceAt<=now+1000&&now-q.priceAt<=MAX_PRICE_AGE_MS;
+// Why a held coin should be sold at this quote, or null. Same rules for the 15 s loop and for every trade.
+export function exitReason(b,q,live=false){
+  const p=b.pos;
+  const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
+  return q.cap>=35000?'market cap':net>=50?'profit':q.price<=p.price*0.88?'stop':Date.now()-p.time>=600000?'time':null;
+}
+// Called on every trade of the held coin (paper only). Returns the exit reason it sold for, else null.
+export async function exitOnTrade(b,q,running){
+  if(!b.pos||b.pending||!running()||q?.mint!==b.pos.mint||!valid(q))return null;
+  const reason=exitReason(b,q);
+  if(!reason)return null;
+  await paper(b,q,'sell',reason);b.stuck=null;return reason;
+}
+// opts.fresh: buys need a price at most 5 s old (live feed). opts.feedDown: no new buys; exits still run.
+export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=true,opts={}){
   rollover(b);
   if(!running()||b.pending)return 'Stopped or pending';
   const order=(q,side,reason)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason);
@@ -102,19 +119,21 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
       b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
       return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
     }
-    const net=liveOrder?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
-    const reason=q.cap>=35000?'market cap':net>=50?'profit':q.price<=p.price*0.88?'stop':Date.now()-p.time>=600000?'time':null;
+    const reason=exitReason(b,q,!!liveOrder);
     if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
     b.stuck=null;return 'Holding';
   }
   if(!canBuy)return 'Buys blocked: balance unknown or too low. Exits still run.';
+  if(opts.feedDown)return 'Feed down: no new buys. Exits keep running.';
   if(liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-2&&b.daily<200))return 'Limit reached';
   const candidates=rows.filter(q=>eligible(q)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
-  const q=candidates[0];if(!q)return `Watching ${rows.length} pairs`;
+  const q=candidates.find(c=>!opts.fresh||freshPrice(c));
+  if(!q)return candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
   if(!running()||!eligible(next)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
+  if(opts.fresh&&!freshPrice(next))return 'Price too old or age unknown: no buy';
   await order(next,'buy','rising momentum');return 'Buy: rising momentum';
 }
