@@ -4,7 +4,8 @@ import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
-import {startFeed,refreshSolUsd} from './net.mjs';
+import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
+import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
@@ -29,7 +30,7 @@ const dashboard=process.argv.includes('--desk');
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
-let balance=null,lastDecision=null;
+let balance=null,lastDecision=null,lastSaid=null,timer=null;
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(live?'[REAL SOL]':'[PAPER USD]',value);
@@ -44,9 +45,10 @@ function status(){
     stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
-function stop(){running=false;confirming=false;lastDecision=null;}
+// Stop forgets the last printed answer, so the first scan after Start updates the status line again.
+function stop(){running=false;confirming=false;lastDecision=null;lastSaid=null;}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
-let feed=null,feedLink=null,solTimer=null;
+let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||!running||b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
@@ -57,14 +59,20 @@ async function onTrade(mint){
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
   feed=createFeed();
+  // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
+  const setLink=feed.setLink;
+  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{onTrade,held:()=>state.paper.pos?.mint??null});
   void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
+  // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
+  paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
 async function tick(){
   if(!running||busy)return;
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
+
   let canBuy=true;
   try {
     if(live){
@@ -91,7 +99,9 @@ async function tick(){
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     const opts=entryOpts(live,feed?.status());
     const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
-    save();lastDecision={text:result,at:Date.now()};say(b.pending?'Submitted, awaiting confirmation':result);
+    save();lastDecision={text:result,at:Date.now()};
+    // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
+    if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
@@ -99,14 +109,20 @@ async function tick(){
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
   } finally {busy=false;if(!running)live=false;}
 }
-const timer=setInterval(tick,15000);
-function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);feedLink?.stop();terminal?.close();server?.close();}
+// Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
+const paperMs=paperScanMs(env.SCAN_MS);
+function schedule(){
+  clearTimeout(timer);
+  timer=setTimeout(async()=>{try{await tick();}finally{schedule();}},nextScanMs(live,paperMs));
+}
+schedule();
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[]),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}
