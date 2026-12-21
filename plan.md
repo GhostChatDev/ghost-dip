@@ -37,6 +37,13 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - Numbers like 30 lookups per 10 s, 12 coins and the 600 s memory window are my guesses, not tested values.
 - The desk's **Live coins** list shows every coin the feed has in memory (newest trade first, 60 rows at most) with its full address, market cap, buys and sells, different buyer wallets in the last 30 seconds, the top buyer's share of the buying, whether the creator has sold and DEX paid. This list is a view only: nothing in it changes a buy.
 
+## When the desk says "Feed down" (read 2026-12-21)
+
+- The Terminal now prints the cause once per change, for example `Feed link portal: DOWN (closed, retry 2)` or `Feed link rpc: DOWN (...)`. `portal` is the PumpPortal new-coin stream, `rpc` is the public Solana stream that gives the trades.
+- A connection that sends nothing for 60 seconds is closed and reopened, because a silent socket looks open but delivers nothing.
+- A real connection attempt from the build sandbox failed with `fetch failed`: the sandbox has no internet. So **the live feed is not verified**. The first run on your Mac is the first real test. Copy the Terminal line and the desk line if it stays down.
+- Scan loop: every 5 seconds (`SCAN_MS`, was 15). A faster loop does not make the free Solana lookup answer faster.
+
 ## Not built yet
 
 - Faster scan: the loop still runs every 15 seconds. The limit is how fast the free Solana lookup delivers trades, not the loop, so a faster loop is not done until that is measured.
