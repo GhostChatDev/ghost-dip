@@ -27,18 +27,10 @@ test('jev says no under the threshold and locks an unknown charge',async()=>{
   assert.ok(lost.pending,'unknown charge kept for review');
 });
 
-test('gate: Jev decides first, DeepSeek gives the final go, both are needed',async()=>{
-  const run=async(p,word)=>{
-    const ai={spent:0,log:[]};const urls=[];
-    const g=gate(ai,'key',()=>{},()=>true,async url=>{urls.push(url);return url.endsWith('/decisions')?jevReply(p):dsReply(word);});
-    return {pass:await g(quote()),urls,ai};
-  };
-  const yes=await run(0.9,'PASS');
-  assert.equal(yes.pass,true);assert.equal(yes.urls.length,2);
-  assert.ok(yes.urls[0].endsWith('/decisions'));assert.ok(yes.urls[1].endsWith('/chat/completions'));
-  assert.ok(Math.abs(yes.ai.spent-0.0003)<1e-12,'both real costs counted');
-  const jevNo=await run(0.2,'PASS');
-  assert.equal(jevNo.pass,false);assert.equal(jevNo.urls.length,1,'DeepSeek is not called when Jev says no');
-  const dsNo=await run(0.9,'SKIP');
-  assert.equal(dsNo.pass,false);
+test('the buy path is DeepSeek only: the Decisions API (Jev) is never called',async()=>{
+  const ai={spent:0,log:[]};const urls=[];
+  const g=gate(ai,'key',()=>{},()=>true,async url=>{urls.push(url);return dsReply('CLEAR');});
+  assert.equal(await g(quote()),false,'one word alone is not a buy: research passes, decision needs BUY');
+  assert.equal(urls.length,2);assert.ok(urls.every(u=>u.endsWith('/chat/completions')));
+  assert.equal(urls.some(u=>u.endsWith('/decisions')),false);
 });

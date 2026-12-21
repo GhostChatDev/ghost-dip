@@ -1,3 +1,4 @@
+import {pipeline} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
@@ -81,12 +82,12 @@ export async function jev(ai,q,key,save,api=fetch){
   ai.log.push({...ai.pending,cost,p:Number.isFinite(p)?p:null,pass});
   ai.pending=null;save();return pass;
 }
-// Two AI steps before a paper or live buy: Jev decides, then DeepSeek (review) gives the final go.
+// Before a paper or live buy: five DeepSeek roles in order (research, decision, risk, execution, exit) in roles.mjs.
 // Code still sizes and places the order. A timeout or unknown charge turns AI off (charge kept) and rules-only carries on.
 export function gate(ai,key,save,paid,api=fetch){
   return async q=>{
     if(!paid()||ai.off)return true;
-    try{return await jev(ai,q,key,save,api)&&await review(ai,q,key,save,api);}
+    try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };
 }
