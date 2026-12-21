@@ -7,7 +7,7 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 
 ## Done
 - 8. Redesign the desk page as a professional trading site (look only, ids and texts kept)
-- Check: tests, check_app, CI, one look at the screenshots
+- Check: tests, check_app, CI
 
 ## Left
 - 6 and 7: not built, need the owner's go (money, sign-in)
@@ -23,6 +23,7 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 - desk.mjs
 - deskpage.mjs
 - engine.mjs
+- mode.mjs
 - plan.md
 - render.yaml
 - replay.mjs
@@ -33,5 +34,6 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 - tests/fills.test.mjs
 - tests/hosted.test.mjs
 - tests/hostedlock.test.mjs
+- tests/mode.test.mjs
 - tests/smart.test.mjs
 - zone.mjs

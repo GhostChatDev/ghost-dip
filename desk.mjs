@@ -152,7 +152,7 @@ export async function desk(port,snapshot,control,opts={}){
       if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
       const auth=String(req.headers.authorization??'');
       const isAdmin=!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin);
-      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1));}
+      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});}
       res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public'}));
     }
     if(req.headers.host!==host)return deny(403);
@@ -164,7 +164,7 @@ export async function desk(port,snapshot,control,opts={}){
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
     if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
-    if(req.url!=='/status')control(req.url.slice(1));
+    if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
