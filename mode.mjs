@@ -20,7 +20,9 @@ export function portfolio(b){
 // and the person ticked that they read the risks (RISKS.md). On the hosted site it also needs the owner to be signed in with
 // their wallet (owner:true, sent by the server only for a real session); a visitor can never switch it. Without that flag the
 // hosted site stays paper only, as before. Switching back to paper is always allowed. The result says what to do and what to tell the person.
-export function nextMode({live,armedOk,gate,hosted,ack,owner}){
+export function nextMode({live,armedOk,gate,hosted,ack,owner,open}){
+  // A real position or order is open: real stays on, so the desk never shows paper numbers over real money.
+  if(live&&open)return {live:true,say:'Real stays on: a real position or order is open. It is managed until it is closed.'};
   if(live)return {live:false,say:'Paper mode. No real order is sent.'};
   if(!armedOk)return {live:false,say:'Real stays off: TRADING_MODE is not live, or the wallet key is missing. No order sent.'};
   if(!gate?.ok)return {live:false,say:'Real stays off: '+(gate?.reason??'the paper gate is closed')+'. No order sent.'};

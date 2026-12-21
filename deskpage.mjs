@@ -250,7 +250,10 @@ const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'
 // One sign-in for every wallet: a browser wallet (Phantom, Solflare) or a WalletConnect wallet on a phone.
 let wallet=null,wcAdapter=null;
 async function loginWith(w){
-  const conn=await w.connect(),address=conn.publicKey.toString();
+  // Browser wallets answer connect() with {publicKey}; the WalletConnect adapter answers nothing and sets w.publicKey.
+  const conn=await w.connect(),pk=(conn&&conn.publicKey)||w.publicKey;
+  if(!pk)throw Error('no address');
+  const address=pk.toString();
   const c=await (await post('/auth/challenge')).json();
   const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
   const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
@@ -268,7 +271,8 @@ $('signinwc').onclick=async()=>{
   try{
     const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
     if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
-    if(!wcAdapter)wcAdapter=new WC({network:'solana:mainnet',options:{projectId:last.wc}});
+    // 'mainnet-beta' is the value the adapter checks for mainnet; anything else opens a Devnet session.
+    if(!wcAdapter)wcAdapter=new WC({network:'mainnet-beta',options:{projectId:last.wc}});
     await loginWith(wcAdapter);
   }catch{$('who').textContent='WalletConnect sign-in cancelled';}
 };

@@ -160,7 +160,7 @@ async function tick(){
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
-  } finally {busy=false;if(!running)live=false;}
+  } finally {busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);
@@ -172,7 +172,15 @@ schedule();
 function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
-  if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
+  // A real position or order in the saved state. On your own machine the desk still refuses: reconcile in the terminal first.
+  // On the hosted site the desk must come back after a restart, in real mode, so the owner can manage (or exit) the position.
+  const realOpen=!!(state.live.pos||state.live.pending);
+  if(realOpen&&env.GHOST_HOSTED!=='on')throw Error('Reconcile real wallet before running the paper desk');
+  if(realOpen){
+    if(!armed(env))throw Error('A real position or order is saved, but the server is not armed: add TRADING_MODE=live and the wallet keys, then start again');
+    live=true;
+    console.log('[REAL SOL] A real position or order was open when the server stopped. Real mode is on, not running: press Start to manage it.');
+  }
   const {desk,report}=await import('./desk.mjs');
   // GHOST_HOSTED=on: public website (anyone watches, GHOST_ADMIN_KEY starts/stops). Paper only: live is never armed here.
   const hosted=env.GHOST_HOSTED==='on';
@@ -193,7 +201,7 @@ if(dashboard){
     else if(cmd==='mode'&&!closing&&!busy&&!running){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
       // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
-      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true});
+      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
       live=m.live;say(m.say);
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET}),

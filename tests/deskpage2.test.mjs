@@ -24,7 +24,9 @@ test('the USDC card: limits shown, owner signs, the receipt decides, nothing is 
 
 test('WalletConnect is offered only when the server has a project id, and the old message is gone',()=>{
   assert.match(deskPage,/\$\('signinwc'\)\.hidden=!last\.wc/);
-  assert.match(deskPage,/new WC\(\{network:'solana:mainnet',options:\{projectId:last\.wc\}\}\)/);
+  // 'mainnet-beta' is the only value the adapter treats as mainnet; 'solana:mainnet' would open a Devnet session.
+  assert.match(deskPage,/new WC\(\{network:'mainnet-beta',options:\{projectId:last\.wc\}\}\)/);
+  assert.ok(!deskPage.includes("network:'solana:mainnet'"));
   assert.match(deskPage,/id="signinwc" hidden/);
   assert.ok(!deskPage.includes('WalletConnect is not built yet'));
 });
