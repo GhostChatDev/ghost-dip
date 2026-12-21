@@ -1,7 +1,10 @@
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
-export const day=()=>new Date().toISOString().slice(0,10);
+export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now so a replay's clock moves the day too
+// Named settings for the entry and the exits. Live and paper use these defaults, unchanged from before.
+// A replay may try other values per rule set (replay.mjs --rules file); the running bot never changes them by itself.
+export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1};
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
 export function rollover(b){if(b.day!==day()){b.day=day();b.daily=0;}}
 export async function request(url,options={},api=fetch){
@@ -33,7 +36,7 @@ export async function scan(mints=[],api=fetch,held=false){
 }
 export function valid(q){return address(q?.mint)&&positive(q.price)&&positive(q.cap)&&
   positive(q.at)&&Date.now()>=q.at&&Date.now()-q.at<12000;}
-export function eligible(q){return valid(q)&&q.cap>=8000&&q.cap<=15000&&Number.isInteger(q.buys)&&q.buys>=15&&
+export function eligible(q,r=RULES){return valid(q)&&q.cap>=r.capMin&&q.cap<=r.capMax&&Number.isInteger(q.buys)&&q.buys>=15&&
   Number.isInteger(q.sells)&&q.sells>=0&&q.buys>=2*q.sells&&positive(q.change)&&q.change<=60&&positive(q.volume)&&q.volume>=500;}
 
 export async function review(ai,q,key,save,api=fetch){
@@ -82,9 +85,9 @@ export function liveGate(b,aiSpent=0){
   const reason=closes<200?`Need 200 paper closes (have ${closes})`:net>0?'ok':`Paper net after fees and AI cost is $${net.toFixed(2)}, must be above $0`;
   return {ok,closes,net,reason};
 }
-function paper(b,q,side,reason){
+function paper(b,q,side,reason,r=RULES){
   const buy=side==='buy',price=q.price*(buy?1.01:0.99);
-  const gross=buy?Math.min(5,b.cash*0.1):price*b.pos.qty;
+  const gross=buy?Math.min(r.stake,b.cash*r.stakePct):price*b.pos.qty;
   const fee=gross*0.0225+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
   if(!positive(qty)||!positive(gross))throw Error('Invalid fill');
   const time=Date.now();
@@ -96,44 +99,49 @@ function paper(b,q,side,reason){
 export const MAX_PRICE_AGE_MS=5000;
 export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.priceAt<=now+1000&&now-q.priceAt<=MAX_PRICE_AGE_MS;
 // Why a held coin should be sold at this quote, or null. Same rules for the 15 s loop and for every trade.
-export function exitReason(b,q,live=false){
+export function exitReason(b,q,live=false,r=RULES){
   const p=b.pos;
   const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
-  return q.cap>=35000?'market cap':net>=50?'profit':q.price<=p.price*0.88?'stop':Date.now()-p.time>=600000?'time':null;
+  return q.cap>=r.exitCap?'market cap':net>=r.profitUsd?'profit':q.price<=p.price*((100-r.stopPct)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
 // Called on every trade of the held coin (paper only). Returns the exit reason it sold for, else null.
-export async function exitOnTrade(b,q,running){
+export async function exitOnTrade(b,q,running,r=RULES){
   if(!b.pos||b.pending||!running()||q?.mint!==b.pos.mint||!valid(q))return null;
-  const reason=exitReason(b,q);
+  const reason=exitReason(b,q,false,r);
   if(!reason)return null;
-  await paper(b,q,'sell',reason);b.stuck=null;return reason;
+  await paper(b,q,'sell',reason,r);b.stuck=null;return reason;
 }
 // opts.fresh: buys need a price at most 5 s old (live feed). opts.feedDown: no new buys; exits still run.
 export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=true,opts={}){
   rollover(b);
   if(!running()||b.pending)return 'Stopped or pending';
-  const order=(q,side,reason)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason);
+  const r=opts.rules??RULES; // live never passes rules: it always uses the defaults
+  const order=(q,side,reason)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason,r);
   if(b.pos){
     const p=b.pos,q=rows.find(x=>x.mint===p.mint&&valid(x));
     if(!q){
       b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
       return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
     }
-    const reason=exitReason(b,q,!!liveOrder);
+    const reason=exitReason(b,q,!!liveOrder,r);
     if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
     b.stuck=null;return 'Holding';
   }
   if(!canBuy)return 'Buys blocked: balance unknown or too low. Exits still run.';
-  if(opts.feedDown)return 'Feed down: no new buys. Exits keep running.';
+  if(opts.feedDown){
+    // No buy, but the first look at each coin is still remembered, so the "price is rising" check works the moment trades flow.
+    b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
+    return 'Feed down: no new buys. Exits keep running.';
+  }
   if(liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-2&&b.daily<200))return 'Limit reached';
-  const candidates=rows.filter(q=>eligible(q)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
+  const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
   const q=candidates.find(c=>!opts.fresh||freshPrice(c));
   if(!q)return candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
-  if(!running()||!eligible(next)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
+  if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
   if(opts.fresh&&!freshPrice(next))return 'Price too old or age unknown: no buy';
   await order(next,'buy','rising momentum');return 'Buy: rising momentum';
 }

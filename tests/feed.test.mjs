@@ -119,6 +119,8 @@ test('11. the desk shows the real price age and says when the feed is down',()=>
   assert.ok(r.scan[0].priceAge>=3000&&r.scan[0].priceAge<6000);
   assert.match(r.feedText,/FEED DOWN.*no new buys.*exits/i);
   f.setLink('portal',true,'ok');f.setLink('rpc',true,'ok');f.touch();
+  assert.match(report(book(55),[],f.status()).feedText,/FEED BLIND/,'links up but no stored trade: blind, not live');
+  f.ingest({sig:'t'.repeat(60),mint,wallet:w1,side:'buy',sol:0.5,tokens:1e6,price:5e-7,time:Date.now()-500});
   assert.match(report(book(55),[],f.status()).feedText,/Feed live/);
   assert.ok(valid(quote()));
 });

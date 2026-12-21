@@ -56,6 +56,7 @@ export function mergeRows(feedQuotes,dexRows,now=Date.now(),maxAge=5000){
 export function createFeed({max=FEED}={}){
   const sigs=new Set(),noticed=new Set(),mints=new Map(),paid=new Map();
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
+  const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
   let heldMint=null;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
@@ -169,11 +170,16 @@ export function createFeed({max=FEED}={}){
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },
     setLink(name,up,why=''){link[name]={up,why};},
+    refuse(why){refusals.set(why,(refusals.get(why)||0)+1);},
+    refusals(){return Object.fromEntries(refusals);},
     touch(){lastMsgAt=Date.now();},
     stats(){return {mints:mints.size,sigs:sigs.size};},
     status(now=Date.now()){
-      const up=link.portal.up&&link.rpc.up&&now-lastMsgAt<max.liveMs;
-      return {up,portal:link.portal,rpc:link.rpc,lastMsgAt,lastTradeAt,mints:mints.size,sigs:sigs.size,solUsd};
+      // "Live" needs a STORED TRADE in the last 30 s, not just open links and messages: the new-coin stream alone kept the old
+      // check green while no trade had arrived for minutes. Open links with no recent trade are BLIND: no new buys.
+      const linked=link.portal.up&&link.rpc.up&&now-lastMsgAt<max.liveMs;
+      const tradeAge=lastTradeAt?Math.max(0,now-lastTradeAt):null,fresh=tradeAge!==null&&tradeAge<=max.liveMs;
+      return {up:linked&&fresh,blind:linked&&!fresh,tradeAge,portal:link.portal,rpc:link.rpc,lastMsgAt,lastTradeAt,mints:mints.size,sigs:sigs.size,solUsd};
     }
   };
 }

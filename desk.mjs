@@ -2,11 +2,13 @@ import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {day,valid,eligible} from './strategy.mjs';
 import {sortZone,followed} from './zone.mjs';
+import {recLine} from './record.mjs';
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
+  if(f.blind)return 'FEED BLIND: connected, but no trades (last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'): no new buys. Exits keep running on DEX Screener prices.';
   if(!f.up)return 'FEED DOWN ('+(f.portal.up?'':'PumpPortal: '+f.portal.why+'. ')+(f.rpc.up?'':'Solana RPC: '+f.rpc.why+'. ')+'): no new buys. Exits keep running on DEX Screener prices.';
-  return 'Feed live: '+f.mints+' coins watched, last trade '+(f.lastTradeAt?Math.round((Date.now()-f.lastTradeAt)/1000)+' s ago':'none yet')+'.';
+  return 'Feed live: '+f.mints+' coins watched, last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'.';
 }
 // Why the first filter fails, in plain words (same numbers as eligible() in strategy.mjs).
 function failReason(q){
@@ -49,7 +51,8 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 }
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
 // `traders` = followed wallets from ~/.ghost-pump/traders.json: a name is shown only when that wallet bought the coin.
-export function report(b,rows,feed=null,decision=null,live=[],traders=[]){
+// `rec` = recorder info {bytes,cap,files,errors} or null: shown on the desk as the record size.
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
@@ -66,7 +69,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[]){
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
-    feedText:feedLine(feed),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
+    feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
@@ -102,7 +105,7 @@ section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-
 section{transition:border-color .2s}section:hover{border-color:#3f6a86}@keyframes pulse{50%{opacity:.55}}@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}#health:empty{animation:pulse 1.2s infinite}#detail polyline{stroke-dasharray:600;animation:draw .9s ease-out}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
-<section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
+<section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="record"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
 <main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><h2>Buy zone · $7k–15k, moving, with volume</h2><small id="zonesum"></small><div id="zone"></div><h2>All live coins · what the free feed sees</h2><div id="live"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
@@ -145,7 +148,7 @@ async function load(action='status'){
   el('stats').replaceChildren(...Object.entries({'Cash':s.cash,'Realized':s.realized,'Today UTC':s.today,'Open P&L':s.open,'7 days':s.week,'30 days':s.month,'Closed drawdown':s.drawdown,'Paper fees':s.fees}).map(([label,value])=>{const a=document.createElement('article'),b=document.createElement('b');a.textContent=label;b.textContent=usd(value);a.append(b);return a}));
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   el('line').setAttribute('points',c.map((v,i)=>[300*i/Math.max(1,c.length-1),95-90*(v-lo)/range].join(',')).join(' '));
-  el('feed').textContent=s.feedText;el('picks').textContent=s.picksText||'';
+  el('feed').textContent=s.feedText;el('record').textContent=s.recordText||'';el('picks').textContent=s.picksText||'';
   const live=s.live||[];
   el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
   const zone=s.zone||[];

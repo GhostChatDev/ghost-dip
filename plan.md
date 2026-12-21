@@ -59,7 +59,23 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - **Limit of wallet watching (not built yet):** followed wallets are named only on the coins the bot already watches (12 at most). The bot does not yet ask the free Solana stream to follow a wallet's own trades, so a buy on a coin outside the watched coins is not seen. The desk says so under the buy-zone list.
 - What this does not do yet: it does not buy when a followed wallet buys, does not sell when one sells, and does not score wallets. No "smart wallet" or "KOL" list is built in, because such a list would have to come from a paid or private source.
 
+## Upgrade 1: record and replay (added 2026-12-21)
+
+**What it does, in plain words.** While the paper desk runs, it writes down everything it sees: new coins, trades, the SOL price, and each scan (the DEX Screener rows), each with the time we received it. Later `replay.mjs` plays that tape back through the same buy and sell code, in the order it arrived, and prints the result. Paper only. It never touches `state.json`, never uses the network, never sends an order.
+
+- **Files:** `~/.ghost-pump/record/YYYY-MM-DD.jsonl` (one per UTC day). Finished days are compressed to `.jsonl.gz`. Today's file is never compressed or deleted.
+- **Disk cap:** `GHOST_RECORD_CAP_BYTES` (default 2,000,000,000 = 2 GB). Over the cap, the oldest days are deleted first. The desk shows `Recording: X of Y cap`. `GHOST_RECORD=off` turns recording off. A write error is counted and shown, and never stops the bot.
+- **Replay:** `node replay.mjs --from 2026-12-19 --to 2026-12-21 --rules rules.json [--cash 55]`. Without `--rules` it runs today's rules as one set called `default`.
+- **Rules file:** either one set, `{"exitCap":30000}`, or named sets, `{"today":{},"early":{"exitCap":20000}}`. Allowed names (all named settings in `strategy.mjs` `RULES`): `capMin` 8000, `capMax` 15000, `exitCap` 35000, `profitUsd` 50, `stopPct` 12, `timeMs` 600000, `stake` 5, `stakePct` 0.1. Any other name or a bad number is refused with a message; nothing is guessed. The running bot never reads this file and never changes its own settings.
+- **One decision path:** the live paper loop and replay both call `decide()` and `exitFromTrade()` in `engine.mjs`. Test P1 records a pretend live session and shows the replay makes the same trades (same time, size, price, fee, reason). Test P2 shows a recording cut short gives a prefix of the full trades, so replay cannot see the future (the clock is set to each event's received time before it is handled).
+- **Output:** per rule set: closed trades, wins, net after fees, fees, worst drawdown, cash (the same numbers as the desk, from the desk's own `report()`), plus how many days and coins it covered.
+- **Limits, said plainly:** replay cannot show how our own trades would have moved the price (it uses recorded prices as they were). It only has the coins the bot was watching (12 at most) and the DEX Screener rows it saw, so it is a sample, not the whole market. Old days with no recording cannot be replayed. A result is a guess, never a promise of profit.
+- **Live mode is unchanged.** Live still calls `step()` itself, with the default rules. Stakes, daily limits and the live gate are not touched.
+- **One small change for old data:** `strategy.mjs` now reads its entry and exit numbers from `RULES` (same values as before). `day()` uses `Date.now()` so replay can move the day.
+
 ## Not built yet
+
+- Upgrades 2 to 8 of the list (random-buyer book, honest fills, rug checks, smarter exits, no-trade times, daily report, loss reasons). Each comes as its own pull request.
 
 - Getting fresher prices: the paper loop is faster (5 s), but the limit is how fast the free Solana lookup delivers trades. Not measured yet, so real speed is not proven.
 - PR 2 precise entries (buyer counts, creator sold, top holders, simulated buy and sell).
@@ -87,3 +103,8 @@ Rule: never put credentials or account state in a served folder, Git or chat.
 6. **Human gate before live:** independently review code and at least 200 paper closes, verify market freshness, key-to-wallet pairing, fees, failure recovery and local rules. Read RISKS.md. Only after review configure the dedicated PumpPortal Lightning wallet on a private server. Not a browser wallet connection. Server TRADING_MODE=live alone does not trade. Start in paper, stop, type `live`, then explicitly acknowledge the displayed risks and start. Re-arm each restart. Never fund a primary wallet for this experiment.
 
 References: https://docs.dexscreener.com/api/reference • https://pumpportal.fun/trading-api/ • https://pumpportal.fun/fees/ • https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214 • https://openrouter.ai/docs/cookbook/administration/usage-accounting
+
+## Feed fix: trades from the logs, FEED BLIND (2026-12-21)
+- The feed no longer calls `getTransaction` (the free Solana RPC answered 429 almost every time). Each trade is read from the `logsNotification` itself: lines starting `Program data: ` are base64 Pump TradeEvents (`pumplogs.mjs`). Only events printed by the Pump program count, the mint is the one inside the event, and each trade is keyed by signature + position.
+- "Feed live" needs a stored trade in the last 30 s. Otherwise the desk says `FEED BLIND: connected, but no trades` and the bot makes no buys. Exits keep running.
+- `node feed-check.mjs` watches the real feed for 60 s (`--seconds N` to change). It trades nothing and saves nothing. It prints trades stored, refusals, price ages and coins in the $8k–15k range. Run it and read the verdict line before trusting the feed.
