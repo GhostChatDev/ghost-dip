@@ -134,6 +134,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     // Was the paper book real, or luck? Pure code on the paper journal: it shows only, it gates nothing.
     proof:robustLine(robust(b.log)),proofOf:robust(b.log).verdict,
+    // The reviewer seat reads the paper book only. In real mode `b` is the live book, so a real position is never
+    // judged against the paper journal. When the caller passes the paper book, it is audited too.
     // The reviewer seat reads the paper book only. In real mode `b` is the live book, so the paper journal and the
     // paper position come from the caller (paperLog, paperPos). A real position is never judged against the paper journal.
     audit:auditLine(audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos)),

@@ -71,14 +71,6 @@ test('9. a real fill in the same journal is ignored (the auditor reads the paper
   assert.equal(a.ok,true);
 });
 
-test('11. a real position is never judged against the paper journal',()=>{
-  // In real mode the desk passes the live book. A real position with a flat paper book is not a problem.
-  const real={mode:'live',log:[{time:1,mode:'live',side:'buy',mint,qty:1,price:1,fee:0,reason:'live'}],pos:{mint,qty:1,price:1},paperLog:[]};
-  const a=audit(real.mode==='live'?(real.paperLog??[]):real.log,real.mode==='live'?null:real.pos);
-  assert.equal(a.ok,true);
-  assert.equal(auditLine(a),'Audit: - (no journal yet)');
-});
-
 test('10. mutating the journal after the audit does not change the result (the auditor never edits)',()=>{
   const log=[buy(1),sell(2)];
   const before=JSON.stringify(log);
@@ -90,9 +82,14 @@ test('10. mutating the journal after the audit does not change the result (the a
 });
 
 test('11. a real position is never judged against the paper journal',()=>{
-  // In real mode the desk passes the live book. A real position with a flat paper book is not a problem.
-  const real={mode:'live',log:[{time:1,mode:'live',side:'buy',mint,qty:1,price:1,fee:0,reason:'live'}],pos:{mint,qty:1,price:1},paperLog:[]};
-  const a=audit(real.mode==='live'?(real.paperLog??[]):real.log,real.mode==='live'?null:real.pos);
+  // In real mode the desk passes the live book, and the paper book comes in separately.
+  // A real position with a flat paper book is not a problem.
+  const flat={mode:'live',paperLog:[],paperPos:null};
+  const a=audit(flat.mode==='live'?(flat.paperLog??[]):flat.log,flat.mode==='live'?(flat.paperPos??null):flat.pos);
   assert.equal(a.ok,true);
   assert.equal(auditLine(a),'Audit: - (no journal yet)');
+  // An open paper trade, while the desk is in real mode, is still fine: the paper position is passed too.
+  const open={mode:'live',paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}};
+  const b=audit(open.mode==='live'?(open.paperLog??[]):open.log,open.mode==='live'?(open.paperPos??null):open.pos);
+  assert.equal(b.ok,true,'an open paper trade must not be reported as a problem in real mode');
 });
