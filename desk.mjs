@@ -65,7 +65,7 @@ function bookStats(b){
   }
   return {closed,wins,losses,net:Number(net.toFixed(6))};
 }
-export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null){
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null,aiActive=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
   // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
@@ -97,12 +97,15 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // AI on = the AI has answered. Then the live book is the AI-gated one (Rules+AI) and the rules-only book is the shadow book the
   // runner keeps on the same scans and quotes. Without a shadow book (an older saved state) the desk does not guess one.
   // AI off: the live book IS the rules book, and there is no AI book to show (never a fake book with 0 trades).
-  const aiOn=aiLog.some(x=>x&&x.mint);
+  // aiActive comes from the runner: the AI review is switched on right now. An old answer in the log does not keep the desk in AI
+  // mode after the AI is switched off. Without the flag (a caller that does not know) the log decides, as before.
+  const aiOn=aiActive??aiLog.some(x=>x&&x.mint);
+  const bookStart=rulesBook?.startCash??start;
   const rs=aiOn&&rulesBook?bookStats(rulesBook):null;
   const books={
     rules:!aiOn?{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))}
-      :rs?{name:'Rules',cash:rulesBook.cash+(rulesBook.pos?rulesBook.pos.cost:0)-rs.net,...rs,aiCost:0,netAfterAi:rs.net}:null,
-    ai:aiOn?{name:'Rules+AI',cash:start,closed:aiClosed,wins:aiWins,losses:aiLosses,
+      :rs?{name:'Rules',cash:bookStart,...rs,aiCost:0,netAfterAi:rs.net}:null,
+    ai:aiOn?{name:'Rules+AI',cash:bookStart,closed:aiClosed,wins:aiWins,losses:aiLosses,
       net:Number(aiNet.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
       netAfterAi:Number((aiNet-aiCost).toFixed(6))}:null
   };

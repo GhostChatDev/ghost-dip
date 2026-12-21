@@ -116,7 +116,21 @@ export function loadRules(text,name='default'){
 // we received it, so nothing in the code can see a later event: no knowledge of the future.
 // Order inside one event stream: token/sol/trade feed the coin memory (a trade on the held coin runs the exit check),
 // tick = one scan with the recorded DEX Screener rows (the 5 s loop), run = ignored.
-export async function replayRun(events,{sets={default:{}},cash=55,books=false}={}){
+// Replays share the global clock (Date.now), so two at once would break each other. They are queued: one runs, then the next.
+let replayChain=Promise.resolve();
+export function replayRun(events,opts={}){
+  const run=replayChain.then(()=>replayNow(events,opts));
+  replayChain=run.catch(()=>{});
+  return run;
+}
+// The rules-only shadow book of the desk: it starts from the paper book's own cash (plus an open position's cost), so the two books
+// begin with the same money, and it remembers when it began.
+export function shadowBook(paper,since=Date.now()){
+  const start=paper.cash+(paper.pos?.cost??0),s=book(start);
+  s.since=since;s.startCash=start;
+  return s;
+}
+async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
   const list=[...events],days=new Set(),coins=new Set();
   for(const e of list){
     days.add(new Date(e.t).toISOString().slice(0,10));
@@ -130,7 +144,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
   const ordered=list.map((e,i)=>[e,i]).sort((a,c)=>a[0].t-c[0].t||a[1]-c[1]).map(x=>x[0]);
   const clock=installClock(ordered[0]?.t??0);
   try{
-    aiSpent.clear();
+    const aiSpent=new Map(); // AI cost of THIS replay only
     const run=books?{...sets,Rules:sets.Rules??sets.default??{},'Rules+AI':sets['Rules+AI']??sets.default??{}}:sets;
     for(const [name,over] of Object.entries(run)){
       const rules={...RULES,...over},b=book(cash),feed=createFeed(),startCash=b.cash;
@@ -149,7 +163,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
           else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
           else if(e.type==='tick'){
             running=true;
-            const gate=approveFor(name,d,books,b,out.tapeHasAi);
+            const gate=approveFor(name,d,books,b,out.tapeHasAi,aiSpent);
             await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:gate});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
@@ -162,7 +176,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
 }
 // Rules book: a recorded block stays blocked. Rules+AI book: the recorded answer is used, never a network call.
 // Old ticks have no recorded answers: both books follow the recorded block, so old replays stay the same.
-function approveFor(name,d,books,b,tapeHasAi=false){
+function approveFor(name,d,books,b,tapeHasAi=false,aiSpent=new Map()){
   const blocked=new Set(d?.blocked??[]);
   const rows=Array.isArray(d?.ai)?d.ai:[];
   // Rules book: a block that has a recorded AI answer was the AI's own block, so it does not apply here. A block with no
@@ -187,7 +201,6 @@ function approveFor(name,d,books,b,tapeHasAi=false){
   if(!tapeHasAi||!Array.isArray(d?.ai))return async q=>!blocked.has(q?.mint);
   return async q=>byMint.get(q?.mint)?.pass===true;
 }
-const aiSpent=new Map();
 function pairBooks(out,events,cash){
   const rules=out.sets.Rules,ai=out.sets['Rules+AI'];
   if(!rules||!ai)return null;

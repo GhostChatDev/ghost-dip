@@ -32,7 +32,7 @@ test('U1. the desk counts a trade the real roles.ask approved (its own log rows 
 
 test('U2. an older saved state gets a shadow book at start, and the AI book counts only from then',()=>{
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
-  assert.match(src,/if\(!state\.rules\)\{state\.rules=book\(initial\);state\.rules\.since=Date\.now\(\);\}/,'migration at start, also for an existing state.json');
+  assert.match(src,/if\(!state\.rules\)state\.rules=shadowBook\(state\.paper\);/,'migration at start, also for an existing state.json');
   const live=book(55),shadow=book(55),t=Date.now()-10000;
   shadow.since=t+5000;
   live.log.push({time:t,mode:'paper',side:'buy',mint,qty:10,price:1,fee:0.1,reason:'x'},{time:t+1000,mode:'paper',side:'sell',mint,qty:10,price:2,fee:0.1,reason:'x'});
