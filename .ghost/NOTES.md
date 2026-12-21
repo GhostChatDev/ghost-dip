@@ -34,6 +34,7 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - runner.mjs
 - strategy.mjs
 - tests/auth.test.mjs
+- tests/auth2.test.mjs
 - tests/books.test.mjs
 - tests/fills.test.mjs
 - tests/hosted.test.mjs

@@ -196,7 +196,7 @@ const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'
 // Wallet sign-in: a browser wallet (Phantom, Solflare) signs a one-time message. No private key and no payment leaves the wallet.
 $('signin').onclick=async()=>{
   const w=window.solana||window.phantom&&window.phantom.solana;
-  if(!w||!w.signMessage){$('who').textContent='no Solana wallet in this browser. On a phone, open this page inside your wallet app\'s own browser (Phantom or Solflare). WalletConnect is not built yet.';return;}
+  if(!w||!w.signMessage){$('who').textContent='no Solana wallet in this browser. On a phone, open this page inside the browser of your wallet app (Phantom or Solflare). WalletConnect is not built yet.';return;}
   try{
     const conn=await w.connect(),address=conn.publicKey.toString();
     const c=await (await post('/auth/challenge')).json();
