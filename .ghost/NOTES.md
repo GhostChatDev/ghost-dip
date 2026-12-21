@@ -29,6 +29,7 @@ Each buy passes five DeepSeek steps (research, decision, risk, execution, exit p
 - roles.mjs
 - runner.mjs
 - strategy.mjs
+- tests/deskpage.test.mjs
 - tests/gate.test.mjs
 - tests/jev.test.mjs
 - tests/roles.test.mjs
