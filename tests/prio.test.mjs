@@ -6,7 +6,8 @@ import {report} from '../desk.mjs';
 
 // Fake data only. No network.
 const w='W'.repeat(44),curve='D'.repeat(44);
-const coin=i=>String(i).padStart(2,'0').repeat(22);              // valid 44-char fake mints
+const B58='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789';
+const coin=i=>(B58[i%57]+B58[Math.floor(i/57)%57]).repeat(22);   // valid base58 44-char fake mints
 const dexRow=(m,cap,extra={})=>({mint:m,cap,price:cap/1e9,native:cap/1e9/100,at:Date.now(),fetchedAt:Date.now(),priceAge:'unknown',
   dex:'pumpfun',liq:9000,buys:22,sells:5,change:5,volume:800,...extra});
 const flood=(f,n,from=50)=>{const t=Date.now();while(Date.now()===t);for(let i=0;i<n;i++)f.addToken({mint:coin(from+i),curve,creator:w});}; // brand-new coins, no trades
@@ -50,6 +51,7 @@ test('P4. a priority coin is not forgotten when memory is full of newer coins',(
 test('P5. a DEX coin gets a fresh feed price and can then be bought (5 s rule kept)',async()=>{
   const f=createFeed(),m=coin(1);
   f.setSolUsd(100);f.setLink('portal',true);f.setLink('rpc',true);
+  f.touch();
   const dex=dexRow(m,9900);
   const b=book(55);
   // first scan: DEX row only, the coin is seen at a lower price

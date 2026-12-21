@@ -81,6 +81,8 @@ async function tick(){
     let rows=[];
     try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;} // DEX Screener is the backup for prices
     if(feed&&!live){
+      // DEX Screener coins priced $6k-15k join the feed with priority, so they get watch slots and fresh prices.
+      feed.addDex(rows);
       rows=mergeRows(feed.quotes(),rows);feedLink.sync();
     }
     if(dashboard){sample=rows;at=Date.now();}
