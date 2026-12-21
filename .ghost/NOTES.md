@@ -11,7 +11,8 @@ terminal page shows the fused Ghost Dip logo inside the drawn mark and the logo 
 - Run the checks, commit, look at the pictures
 
 ## Left
-- (none)
+- plan.md: correct the live wording, record the model-id check, commit, run the checks (in progress)
+- Answer you: what to build next (live bot, token, fees) with real numbers
 
 ## Decisions
 - Model access goes through an OpenAI-compatible gateway with keys on the server
