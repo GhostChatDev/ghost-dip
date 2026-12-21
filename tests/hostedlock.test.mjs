@@ -9,9 +9,9 @@ import {join} from 'node:path';
 test('HL1. hosted runner starts even when a stale worker.lock sits in the data folder',async t=>{
   const data=mkdtempSync(join(tmpdir(),'gd-data-'));
   writeFileSync(join(data,'worker.lock'),'1'); // left behind by a crashed worker
-  rmSync(join(tmpdir(),'ghost-dip-worker.lock'),{force:true});
   const child=spawn(process.execPath,['runner.mjs','--desk'],{cwd:new URL('..',import.meta.url),
-    env:{...process.env,GHOST_HOSTED:'on',GHOST_DATA_DIR:data,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'off'}});
+    // The test's own lock file: it never touches the lock of a real worker running on the same machine.
+    env:{...process.env,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(data,'test-host.lock'),GHOST_DATA_DIR:data,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'off'}});
   t.after(()=>{child.kill('SIGKILL');rmSync(data,{recursive:true,force:true});});
   let out='';
   const ok=await new Promise(resolve=>{

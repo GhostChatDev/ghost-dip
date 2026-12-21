@@ -7,7 +7,7 @@ export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now
 // A replay may try other values per rule set (replay.mjs --rules file); the running bot never changes them by itself.
 // takeProfitPct: sell when the price is 20% over the entry price (fees still come off). stopLossPct: sell when the price is 8% under
 // the entry price (strict: checked on every trade and every scan, before the time rule). stopPct 12 stays as an outer backstop.
-export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,takeProfitMaxPct:80,stopLossPct:8};
+export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,stopLossPct:8};
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
 export function rollover(b){if(b.day!==day()){b.day=day();b.daily=0;}}
 export async function request(url,options={},api=fetch){

@@ -16,7 +16,7 @@ const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
 // Hosted (GHOST_HOSTED=on): the lock lives in the container's own temp folder, not on the persistent disk, so a lock left by a
 // crash is gone when the host restarts the container. One worker per disk is kept by the host (render.yaml: one instance, a disk
 // attaches to one instance only). Local runs keep the lock next to state.json, as before.
-const file=join(dir,'state.json'), lock=env.GHOST_HOSTED==='on'?join(tmpdir(),'ghost-dip-worker.lock'):join(dir,'worker.lock');
+const file=join(dir,'state.json'), lock=env.GHOST_LOCK_FILE?env.GHOST_LOCK_FILE:env.GHOST_HOSTED==='on'?join(tmpdir(),'ghost-dip-worker.lock'):join(dir,'worker.lock');
 process.umask(0o077);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
 try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
@@ -179,6 +179,7 @@ if(dashboard){
       if(live){live=false;say('Paper mode. No real order is sent.');}
       else if(!armed(env))say('Real stays off: TRADING_MODE is not live, or the wallet key is missing. No order sent.');
       else if(!g.ok)say('Real stays off: '+g.reason+'. No order sent.');
+      else if(hosted)say('Real stays off on the hosted site: it is paper only. Run the worker on your own private server to arm real. No order sent.');
       else say('Real is ready on the server, but this desk will not arm it. Type live in the terminal and accept the risks there. No order sent.');
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY});

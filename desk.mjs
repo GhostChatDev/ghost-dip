@@ -4,6 +4,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {day,valid,eligible,RULES} from './strategy.mjs';
 import {sortZone,followed} from './zone.mjs';
 import {recLine} from './record.mjs';
+import {MODEL} from './roles.mjs';
 import {deskPage} from './deskpage.mjs';
 // The Ghost Dip logo (assets/ghost-dip-fused.jpg), served from this worker only.
 const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url));
@@ -120,7 +121,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
-    roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:'deepseek/deepseek-v4.1-flash-1214',
+    roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
