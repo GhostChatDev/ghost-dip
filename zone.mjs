@@ -46,3 +46,25 @@ export function followed(c,traders){
   const buyers=new Set(c.buyers??[...(c.topBuyers||[]).map(b=>b.wallet),...(c.tape||[]).filter(x=>x.side==='buy').map(x=>x.wallet)]);
   return traders.filter(t=>buyers.has(t.address)).map(t=>t.name);
 }
+
+// Trader scan from the feed's own buyer lists: a view only, nothing here places a trade.
+// FOMO trader = a wallet that bought 3 or more different coins in the 5 minute window (chasing launches).
+// Pump.fun trader = a wallet ranked by SOL bought in the window on the coins the Pump.fun feed carries.
+// A wallet is counted only when it really bought (it is in a coin's `buyers` list). Missing buyer data gives empty lists.
+export function traderScan(coins=[],limit=10){
+  const by=new Map();
+  for(const c of coins){
+    for(const w of c?.buyers??[]){
+      if(typeof w!=='string'||!address(w))continue;
+      const t=by.get(w)??{wallet:w,coins:new Set(),sol:0};
+      t.coins.add(c.mint);by.set(w,t);
+    }
+    for(const b of c?.topBuyers??[]){const t=by.get(b.wallet);if(t&&Number.isFinite(b.sol))t.sol+=b.sol;}
+  }
+  const all=[...by.values()].map(t=>({wallet:t.wallet,coins:t.coins.size,sol:Number(t.sol.toFixed(4))}));
+  return {
+    fomo:all.filter(t=>t.coins>=3).sort((a,b)=>b.coins-a.coins||b.sol-a.sol).slice(0,limit),
+    pump:all.filter(t=>t.sol>0).sort((a,b)=>b.sol-a.sol||b.coins-a.coins).slice(0,limit),
+    wallets:all.length
+  };
+}

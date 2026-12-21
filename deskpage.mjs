@@ -71,6 +71,7 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
 <div id="scans" hidden><p class="sub">Buy zone · the list starts at $7k but the bot buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
+<div class="cap" style="margin-top:12px">Traders in the last 5 minutes · view only, nothing here places a trade</div><div class="scroll" id="traders"></div>
 <div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
@@ -203,6 +204,15 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   const calls=(s.roles||[]).map(r=>line(new Date(r.at).toLocaleTimeString(),(r.role??'review').toUpperCase(),r.pass?'ok':'bad',short(r.mint)+' · said '+(r.said??'-')+' · cost $'+(r.cost??0).toFixed(6)));
   $('log').replaceChildren(...(calls.length||fills.length?[...calls,...fills]:[el('p','sub','No AI calls or paper fills yet.')]));
   $('scan').replaceChildren(...(s.scan.length?s.scan.map(q=>el('div','row',short(q.mint)+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+(typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s':'unknown')+' · '+(q.filter?'passed the rules':'waiting'))):[el('p','sub','No pairs in the current scan.')]));
+  // Trader scan (hidden with the scanned coins): wallets the feed really saw buying, nothing invented.
+  const ts=s.traderScan;
+  const trow=(t,what)=>{const r=el('div','row');r.append(el('span',null,short(t.wallet)+' · '+what));const b=el('button',null,'Copy');b.type='button';b.setAttribute('aria-label','Copy address of '+t.wallet);b.onclick=()=>copy(t.wallet);r.append(b);return r;};
+  $('traders').replaceChildren(...(ts&&ts.wallets?[
+    el('p','sub','FOMO traders · bought 3 or more different coins in 5 minutes · '+ts.fomo.length),
+    ...(ts.fomo.length?ts.fomo.map(t=>trow(t,t.coins+' coins · '+t.sol.toFixed(3)+' SOL')):[el('p','sub','None right now.')]),
+    el('p','sub','Pump.fun traders · most SOL bought in 5 minutes · '+ts.pump.length),
+    ...(ts.pump.length?ts.pump.map(t=>trow(t,t.sol.toFixed(3)+' SOL · '+t.coins+' coin(s)')):[el('p','sub','None right now.')])
+  ]:[el('p','sub','No buyer data from the feed yet.')]));
   // Buy zone (hidden with the scanned coins): each coin with a Copy button, plus one button for every address.
   const zone=s.zone||[];
   $('zonesum').textContent=zone.length+' coin(s) in the buy zone · following '+s.traders+' wallet(s)';

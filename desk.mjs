@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {day,valid,eligible,RULES} from './strategy.mjs';
-import {sortZone,followed} from './zone.mjs';
+import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
 import {deskPage} from './deskpage.mjs';
@@ -124,7 +124,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
-    zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
+    zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),smart:Number.isInteger(q.smart)?q.smart:null,
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }

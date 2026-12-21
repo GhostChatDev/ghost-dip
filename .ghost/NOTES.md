@@ -43,4 +43,5 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - tests/mode.test.mjs
 - tests/rules.test.mjs
 - tests/smart.test.mjs
+- tests/traders.test.mjs
 - zone.mjs
