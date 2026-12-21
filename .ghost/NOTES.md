@@ -26,6 +26,7 @@ old AI log entries draw without crashing; no entry is made without the five AI s
 - design/reference.jpg
 - desk.mjs
 - deskpage.mjs
+- index.html
 - roles.mjs
 - runner.mjs
 - strategy.mjs
