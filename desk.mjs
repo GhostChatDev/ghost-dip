@@ -224,7 +224,12 @@ export async function desk(port,snapshot,control,opts={}){
       const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
-      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
+      // The bot's real-money details (wallet address, balance, open position, trade log with signatures, balance history) go
+      // only to the owner's wallet session. A visitor and the shared admin link get the paper numbers: `bot` is dropped, and the
+      // page then hides the bot panel.
+      const snap=snapshot();
+      const body=session?snap:{...snap,bot:null,botWallet:null,botBooks:null};
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...body,viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
     }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){

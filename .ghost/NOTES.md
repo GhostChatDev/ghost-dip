@@ -38,6 +38,7 @@ Visitors on a hosted desk get no bot data (test); the bot signs only a transacti
 - runner.mjs
 - tests/audit.test.mjs
 - tests/botkey.test.mjs
+- tests/botprivacy.test.mjs
 - tests/botroutes.test.mjs
 - tests/motion.test.mjs
 - tests/txcheck.test.mjs
