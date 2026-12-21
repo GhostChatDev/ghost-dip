@@ -33,7 +33,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
   else if(!feed.up)why='feed is down: no new buys';
   else if(!(b.cash>=10))why='cash is below $10: no new buys';
-  else if(!(b.daily>-2))why='daily limit reached: no new buys today';
+  else if(b.day===day()&&!(b.daily>-2))why='daily limit reached: no new buys today';
   else if(!best)why='no coin in the $8k–15k range right now';
   else if(!eligible(best))why=tag+failReason(best);
   else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';

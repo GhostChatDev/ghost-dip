@@ -36,6 +36,16 @@ test('R3. a passing coin is never explained by a guess: the desk quotes the bot\
   assert.match(report(book(55),[r],up).picks.why,/no decision yet/i);
 });
 
+test('R5. yesterday\'s daily loss is not a reason today: the limit counts only the current UTC day',()=>{
+  const r=row(coin(1),9000,{priceAt:Date.now()-500});
+  const old=book(55);old.daily=-2;old.day='2020-01-01';              // lost $2 on an earlier day
+  const p=report(old,[r],up);
+  assert.equal(p.today,0);
+  assert.doesNotMatch(p.picks.why,/daily limit/i);
+  const now=book(55);now.daily=-2;                                    // lost $2 today
+  assert.match(report(now,[r],up).picks.why,/daily limit/i);
+});
+
 test('R4. known blockers are named: last sold coin, cash below $10, daily loss limit',()=>{
   const now=Date.now(),r=row(coin(1),9000,{priceAt:now-500});
   const sold=book(55);sold.last=r.mint;
