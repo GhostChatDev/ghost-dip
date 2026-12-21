@@ -3,14 +3,13 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-robust.mjs has one pure function that reads the paper log and returns {closes, tune, holdout, score, verdict, missing}; it uses whole cents and never guesses; tests/robust.test.mjs passes on exact numbers (0 closes, 1 close, luck-only scores under 3.0, a real edge scores over 3.0, holdout worse than
+The logo shows in the desk header; profit, loss, scanning and button presses each have a small motion; motion uses only transform and opacity, stops for reduced-motion and hidden tabs; tests pass; check_ci green on the last commit.
 
 ## Done
-- robust.mjs: pair buys with sells (same as liveGate), split 70/30, whole cents, mean + standard error + t, verdict real/luck/failed/not enough, missing-journal-l
-- desk.mjs + deskpage.mjs: put robust on the status and print one line with '-' when there are no closes
-- tests/robust.test.mjs: exact numbers for the six cases, plus taking the formula out makes the real-edge case fail
-- Sandbox: run tests/robust.test.mjs, tests/safety.test.mjs, tests/desk.test.mjs, then check_app
-- Commit to the ghost-code branch, run check_ci, fix what it names
+- Read the desk page: logo, styles, where profit/loss/scan state is set
+- Add the CSS motion and the small state hooks in deskpage.mjs
+- New test file for the motion rules, run related tests and check_app
+- Commit and check_ci
 
 ## Left
 - (none)
@@ -22,7 +21,13 @@ robust.mjs has one pure function that reads the paper log and returns {closes, t
 - X blocks robots (403), so I could not read the exact post: I will use the same author's desk rules found in search results (six separated seats, never approve y
 
 ## Files touched
+- audit.mjs
 - desk.mjs
 - deskpage.mjs
-- robust.mjs
-- tests/robust.test.mjs
+- ghost-scratch/hostile-1.test.mjs
+- ghost-scratch/hostile-2.test.mjs
+- ghost-scratch/hostile-3.test.mjs
+- ghost-scratch/hostile-4.test.mjs
+- ghost-scratch/hostile-5.test.mjs
+- tests/audit.test.mjs
+- tests/motion.test.mjs
