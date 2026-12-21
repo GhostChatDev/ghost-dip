@@ -47,7 +47,10 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
  <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
- <section class="card wide"><div class="flow"><span class="cap">Scanned coins</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div><div id="scans" hidden><div class="scroll" id="scan"></div></div></section>
+ <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
+<div id="scans" hidden><p class="sub">Buy zone · the list starts at $7k but the bot buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
+<div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
+<div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
 <footer class="sub">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
 <script>
@@ -119,7 +122,7 @@ function draw(s){
     const mark=(label,v,cls)=>{const t=el('span',null,label);t.style.top=(y(v)/130*100)+'%';if(cls)t.style.color=cls;chart.append(t);};
     mark('entry',p.price,'#2DE0A5');mark('stop −'+s.rules.stopLossPct+'%',p.price*(1-s.rules.stopLossPct/100),'#FF3B6B');
   }else chart.append(el('p','sub',p?'Waiting for the first trades of this coin to draw a line.':'No open position, so no price line.'));
-  $('stats').replaceChildren(...[['pairs scanned',s.picks.total,Math.max(1,s.picks.total)],['in the $8k–15k range',s.picks.inRange,Math.max(1,s.picks.total)],['fresh price',s.picks.fresh,Math.max(1,s.picks.total)],['closed trades',s.closed,Math.max(1,s.closed)]].map(([l,v,m])=>bar(l,v,m)));
+  $('stats').replaceChildren(...[['pairs scanned',s.picks.total,Math.max(1,s.picks.total)],['in the $8k–15k range',s.picks.inRange,Math.max(1,s.picks.total)],['passed the entry rules',s.scan.filter(q=>q.filter).length,Math.max(1,s.picks.total)],['closed trades',s.closed,Math.max(1,s.closed)]].map(([l,v,m])=>bar(l,v,m)));
   $('aicost').textContent='AI spent '+usd(s.ai);
   // Log: every AI role answer (newest first), then every paper fill.
   const tag=t=>el('span','tag '+(t==='BUY'||t==='ENTER'||t==='WIN'||t==='PASS'?'ok':t==='SELL'||t==='LOSS'||t==='SKIP'||t==='NO'?'bad':'ai'),t);
@@ -128,7 +131,14 @@ function draw(s){
   const calls=(s.roles||[]).map(r=>line(new Date(r.at).toLocaleTimeString(),r.role.toUpperCase(),r.pass?'ok':'bad',short(r.mint)+' · said '+(r.said??'-')+' · cost $'+(r.cost??0).toFixed(6)));
   $('log').replaceChildren(...(calls.length||fills.length?[...calls,...fills]:[el('p','sub','No AI calls or paper fills yet.')]));
   $('scan').replaceChildren(...(s.scan.length?s.scan.map(q=>el('div','row',short(q.mint)+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+(typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s':'unknown')+' · '+(q.filter?'passed the rules':'waiting'))):[el('p','sub','No pairs in the current scan.')]));
+  // Buy zone (hidden with the scanned coins): each coin with a Copy button, plus one button for every address.
+  const zone=s.zone||[];
+  $('zonesum').textContent=zone.length+' coin(s) in the buy zone · following '+s.traders+' wallet(s)';
+  const zrow=c=>{const r=el('div','row');r.append(el('span',null,short(c.mint)+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')));const b=el('button',null,'Copy');b.type='button';b.setAttribute('aria-label','Copy address of '+c.mint);b.onclick=()=>copy(c.mint);r.append(b);return r;};
+  $('zone').replaceChildren(...(zone.length?zone.map(zrow):[el('p','sub','Nothing in the buy zone right now.')]));
 }
+const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
+$('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 async function load(action='status'){
   const n=++seq;

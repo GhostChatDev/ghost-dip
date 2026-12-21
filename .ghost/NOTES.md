@@ -23,6 +23,7 @@ Each buy passes five DeepSeek steps (research, decision, risk, execution, exit p
 - AI-BOT-PLAN.md
 - DESIGN.md
 - desk.mjs
+- deskpage.mjs
 - roles.mjs
 - runner.mjs
 - strategy.mjs
