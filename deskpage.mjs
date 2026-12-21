@@ -129,7 +129,7 @@ function draw(s){
   $('proof').textContent=s.proof||'Proof: -';
   $('proof').className='sub'+(s.proofOf==='real'?' ok':s.proofOf==='luck possible'||s.proofOf==='failed on new data'?' bad':'');
   $('audit').textContent=s.audit||'Audit: -';
-  $('audit').className='sub'+(s.auditOk?' ok':'');
+  $('audit').className='sub'+(s.auditOk?' ok':''); // green only for a clean journal, never for "no journal yet"
   // Live portfolio: shown in real mode or once a real trade exists. Real mode hides the scanning panels: only receipts show.
   const pf=s.portfolio,showPf=!!pf&&(real||pf.receipts.length>0);
   if(document.body)document.body.classList.toggle('real',real);

@@ -84,12 +84,50 @@ test('10. mutating the journal after the audit does not change the result (the a
 test('11. a real position is never judged against the paper journal',()=>{
   // In real mode the desk passes the live book, and the paper book comes in separately.
   // A real position with a flat paper book is not a problem.
-  const flat={mode:'live',paperLog:[],paperPos:null};
+  const flat={mode:'live',log:[buy(1,{mode:'live'})],pos:{mint,qty:10,price:1},paperLog:[],paperPos:null};
   const a=audit(flat.mode==='live'?(flat.paperLog??[]):flat.log,flat.mode==='live'?(flat.paperPos??null):flat.pos);
   assert.equal(a.ok,true);
   assert.equal(auditLine(a),'Audit: - (no journal yet)');
   // An open paper trade, while the desk is in real mode, is still fine: the paper position is passed too.
-  const open={mode:'live',paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}};
+  const open={mode:'live',log:[],pos:null,paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}};
   const b=audit(open.mode==='live'?(open.paperLog??[]):open.log,open.mode==='live'?(open.paperPos??null):open.pos);
   assert.equal(b.ok,true,'an open paper trade must not be reported as a problem in real mode');
+});
+
+test('12. one bad line is one problem, and the check stops there',()=>{
+  const bad=buy(1);delete bad.reason;
+  const a=audit([bad,sell(2)],null);
+  assert.equal(a.problems.length,1,'one fault, one problem');
+  assert.match(a.problems[0].why,/full journal line/);
+});
+
+test('13. the desk audits the paper book in real mode, and green means a real check',async()=>{
+  const {report}=await import('../desk.mjs');
+  const live={mode:'live',log:[buy(1,{mode:'live'})],pos:{mint,qty:10,price:1},cash:0,day:'',daily:0,
+    paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}};
+  const r=report(live,[]);
+  assert.equal(r.auditOk,true);
+  assert.match(r.audit,/clean/);
+  const broken={...live,paperPos:null};
+  const bad=report(broken,[]);
+  assert.equal(bad.auditOk,false);
+  assert.match(bad.audit,/no position is open/);
+  const fresh=report({mode:'paper',log:[],pos:null,cash:55,day:'',daily:0},[]);
+  assert.equal(fresh.auditOk,false,'no journal yet is not a pass');
+});
+
+test('14. a fill the bot really writes passes the audit',async()=>{
+  const {book,paper}=await import('../strategy.mjs');
+  const mintA='MintA111111111111111111111111111111111111';
+  const b=book(55);
+  const q={mint:mintA,price:1,cap:10000};
+  paper(b,q,'buy','entry');
+  const held=audit(b.log,b.pos);
+  assert.equal(held.ok,true,'a real paper buy with its position must pass');
+  paper(b,q,'sell','profit');
+  const flat=audit(b.log,b.pos);
+  assert.equal(flat.ok,true,'a real paper buy and its whole-position sell must pass');
+  assert.equal(b.log[0].mode,'paper');
+  assert.equal(typeof b.log[0].time,'number');
+  assert.equal(typeof b.log[0].reason,'string');
 });
