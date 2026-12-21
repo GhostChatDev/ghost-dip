@@ -22,5 +22,8 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+      # Your PUBLIC Solana address (not a key). Only this wallet can sign in to send its own AI key. Set it in the dashboard.
+      - key: OWNER_WALLET
+        sync: false
       - key: GHOST_AI
         value: "off"
