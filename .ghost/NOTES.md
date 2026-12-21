@@ -6,11 +6,10 @@ Written by Ghost Code from the task's records after each save.
 Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE=live + owner sign-in + risk tick; /bot and /kill are owner only and tested with a fake network; bot limits checked before every order; no animation except graphs; RISKS.md, .env.example, render.yaml, README updated; rel
 
 ## Done
-- (none)
+- Check the branch: run the bot tests again, see if runner.mjs and desk.mjs edits survived
 
 ## Left
-- Check the branch: run the bot tests again, see if runner.mjs and desk.mjs edits survived (in progress)
-- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check; commit with tests
+- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check; commit with tests (in progress)
 - deskpage.mjs: Paper/Bot switch, bot panel with limits, kill switch and risk tick, labelled USDC
 - Remove all motion except graphs; new test file for it; handle locked tests/motion.test.mjs
 - RISKS.md, .env.example, render.yaml, README: bot settings and a small live-test guide
@@ -33,7 +32,9 @@ Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE
 - ghost-scratch/hostile-3.test.mjs
 - ghost-scratch/hostile-4.test.mjs
 - ghost-scratch/hostile-5.test.mjs
+- runner.mjs
 - tests/audit.test.mjs
 - tests/botkey.test.mjs
+- tests/botroutes.test.mjs
 - tests/motion.test.mjs
 - usdcbot.mjs

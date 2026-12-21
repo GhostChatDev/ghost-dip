@@ -144,6 +144,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 
+// The bot's own routes. They move real USDC, so only the owner's wallet session may call them.
+const BOT_ROUTES=['/bot','/kill','/unkill'];
 // Same length check without leaking the key through timing.
 const sameKey=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y);};
 // Hosted mode (opts.hosted): a public website. Anyone may load the page and read /status (paper numbers only, no keys).
@@ -215,7 +217,9 @@ export async function desk(port,snapshot,control,opts={}){
       if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
       if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
       if(req.method!=='POST')return deny(405);
-      if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
+      if(!['/start','/stop','/status','/mode',...BOT_ROUTES].includes(req.url))return deny(404);
+      // Bot routes: only a wallet session (the owner signed in with OWNER_WALLET), same origin. The admin key alone never reaches them.
+      if(BOT_ROUTES.includes(req.url)&&(!session||req.headers.origin!=='https://'+req.headers.host))return deny(403);
       const auth=String(req.headers.authorization??'');
       const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
@@ -231,8 +235,9 @@ export async function desk(port,snapshot,control,opts={}){
     }
     if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||!(req.headers.authorization==='Bearer '+key||session))return deny(403);
-    if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
-    if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
+    if(!['/start','/stop','/status','/mode',...BOT_ROUTES].includes(req.url))return deny(404);
+    if(BOT_ROUTES.includes(req.url)&&!session)return deny(403); // the private link alone is not the owner: sign in with the owner wallet
+    if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
