@@ -6,14 +6,14 @@ Written by Ghost Code from the task's records after each save.
 the router bug in the before-signing check has a test that failed before and passes after; hostile cases 2 to 5 all run and pass; the new desk page is seen in a real browser picture; the desk design matches the reference photo's look; the checks pass on the last commit
 
 ## Done
-- (none)
+- usdcbot.mjs + tests/router.test.mjs: router gap fixed, committed alone
+- tests/hostile1-5.test.mjs: all five hostile cases run and pass
+- New desk page opened in a real browser: no errors, no sideways scroll
+- deskpage.mjs: design to match the reference photo
+- Final: full checks green on the last commit
 
 ## Left
-- txcheck.mjs: router bug (failing test first, then fix, commit alone) (in progress)
-- ghost-scratch: run hostile cases 2 to 5 and fix what fails
-- See the new desk page in a real browser picture
-- deskpage.mjs: build the design to match the reference photo
-- Final: full checks green on the last commit
+- (none)
 
 ## Decisions
 - Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
@@ -50,6 +50,7 @@ the router bug in the before-signing check has a test that failed before and pas
 - tests/hostile5.test.mjs
 - tests/motion.test.mjs
 - tests/router.test.mjs
+- tests/startowner.test.mjs
 - tests/txcheck.test.mjs
 - tests/txfixture.mjs
 - tests/usdcbot.test.mjs

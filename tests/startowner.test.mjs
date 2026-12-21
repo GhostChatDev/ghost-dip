@@ -43,8 +43,9 @@ test('hosted: with the bot on, Start from the admin link or a visitor never star
   assert.equal(isOn(),true,'the owner switched the bot on');
   assert.equal((await post('stop',token)).status,200);
   calls.length=0;
-  await post('start',ADMIN);await post('start','');
-  assert.deepEqual(calls,[['start',false],['start',false]],'no start reached the runner');
+  assert.equal((await post('start','')).status,403,'a visitor cannot press Start at all');
+  assert.equal((await post('start',ADMIN)).status,200,'the admin link reaches the desk, but must not start the bot loop');
+  assert.deepEqual(calls,[['start',false]],'the admin link Start reached the runner and did not start it');
   await post('start',token);
   assert.deepEqual(calls.at(-1),['started',true],'the owner started it');
 });

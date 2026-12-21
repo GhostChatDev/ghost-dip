@@ -20,9 +20,9 @@ const ask={taker:key.address,inMint:'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1
 const order=o=>({inputMint:ask.inMint,outputMint:ask.outMint,taker:key.address,inAmount:ask.amount,outAmount:'2500000000',slippageBps:100,transaction:metisTx,requestId:'req-1',lastValidBlockHeight:'1000',...o});
 const reply=d=>({ok:true,json:async()=>d});
 const net=o=>{
-  const calls={order:0,execute:0};
+  const calls={order:0,execute:0,urls:[]};
   const api=async url=>{
-    if(url.includes('/order?')){calls.order++;return reply(o);}
+    if(url.includes('/order?')){calls.order++;calls.urls.push(url);return reply(o);}
     if(url.includes('/execute')){calls.execute++;return reply({status:'Success'});}
     return reply({result:null});
   };
@@ -50,6 +50,13 @@ test('swap: a Metis answer whose transaction names another program is still refu
   assert.equal(r.ok,false);assert.match(r.why,/unknown program/);
   assert.equal(b.pending,null,'no pending order');assert.equal(b.spent,0);
   assert.equal(n.calls.execute,0,'nothing was sent to Jupiter execute');
+});
+test('swap: the order asks Jupiter for Metis only, so a normal answer is not refused for naming another router',async()=>{
+  const n=net(order({router:'metis'})),b=botBook();
+  assert.equal((await buy(b,n)).ok,true);
+  const q=new URL(n.calls.urls[0]).searchParams;
+  assert.equal(q.get('excludeRouters'),'jupiterz,dflow,okx');
+  assert.equal(q.get('taker'),key.address);
 });
 test('swap: a Metis order is signed, saved as pending and sent once',async()=>{
   const n=net(order({router:'metis'})),b=botBook();
