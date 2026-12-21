@@ -131,7 +131,8 @@ export function exitReason(b,q,live=false,r=RULES){
   const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
   const stop=Number.isFinite(r.stopLossPct)?r.stopLossPct:r.stopPct; // stopLossPct is the stop; stopPct only when it is missing
   const up=p.price>0?(q.price/p.price-1)*100:0;
-  const target=Number.isFinite(r.takeProfitPct)&&up>=r.takeProfitPct&&(!Number.isFinite(r.takeProfitMaxPct)||up<=r.takeProfitMaxPct);
+  // Sell from +20%. A 1e-9 cushion covers the float miss at exactly 20%. A jump past +80% still sells.
+  const target=Number.isFinite(r.takeProfitPct)&&up+1e-9>=r.takeProfitPct;
   return q.cap>=r.exitCap?'market cap':net>=r.profitUsd||target?'profit'
     :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
