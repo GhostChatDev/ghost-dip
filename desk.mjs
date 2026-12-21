@@ -70,6 +70,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const curve=[0],now=Date.now();
   // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
   // The live book is the only book the desk has, so a trade with no recorded AI answer is not counted for the AI book.
+  // Both books are compared from the day the rules-only book began (rulesBook.since). Earlier trades have no second book.
+  const since=rulesBook?.since??0;
   let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
   for(const fill of b.log){
     fees+=fill.fee;
@@ -80,7 +82,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     }
     const net=fill.qty*fill.price-fill.fee-cost;
     realized+=net;closed++;curve.push(realized);if(net>0)wins++;else if(net<0)losses++;
-    if(aiOk){aiClosed++;aiNet+=net;if(net>0)aiWins++;else if(net<0)aiLosses++;}
+    if(aiOk&&fill.time>=since){aiClosed++;aiNet+=net;if(net>0)aiWins++;else if(net<0)aiLosses++;}
     if(now-fill.time<7*86400000)week+=net;
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
@@ -91,7 +93,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
   // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
   const start=b.cash-realized+(b.pos?b.pos.cost:0);
-  const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);
+  const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0&&!(x.at<since)?x.cost:0),0);
   // AI on = the AI has answered. Then the live book is the AI-gated one (Rules+AI) and the rules-only book is the shadow book the
   // runner keeps on the same scans and quotes. Without a shadow book (an older saved state) the desk does not guess one.
   // AI off: the live book IS the rules book, and there is no AI book to show (never a fake book with 0 trades).

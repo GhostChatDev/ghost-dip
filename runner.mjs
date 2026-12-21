@@ -20,10 +20,12 @@ catch {console.error('Cannot lock worker. Check permissions and existing process
 process.on('exit',()=>fs.rmSync(lock,{force:true}));
 const initial=Number(env.PAPER_USD??55);
 const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
-  {paper:book(initial),live:book(0),rules:book(initial),ai:{spent:0,pending:null,log:[]}};
-// state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
-// compare the two. A state saved before it existed has none, and the desk then says so (no book is made up for earlier trades).
+  {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
+// state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
+// compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
+// from then, so both books cover the same time. Nothing is made up for the days before.
+if(!state.rules){state.rules=book(initial);state.rules.since=Date.now();}
 function save(){
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
@@ -124,17 +126,17 @@ async function tick(){
     else{
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
-      // One quote per coin and size per scan, shared by both books: the second book makes no extra network call.
-      const qf=quotesFor(feed),memo=new Map();
-      const quotes=(q,usd)=>{const k=q.mint+':'+usd;if(!memo.has(k))memo.set(k,qf(q,usd));return memo.get(k);};
-      if(state.rules){
-        try{
-          const d=keepDex(dexOnly,state.rules.pos?.mint??null);
-          await decide({b:state.rules,feed,dex:d,feedUp:!!feed?.status().up,running:()=>running,canBuy,quotes,
-            refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
-        }catch{} // the shadow book never stops the real paper scan
-      }
+      // The paper book runs FIRST and asks for its quote exactly as before (after the review approves). The shadow book then
+      // reuses that quote when the paper book got a good one, and asks for its own otherwise: a failed quote never fails both.
+      const qf=quotesFor(feed),got=new Map();
+      const quotes=(q,usd)=>{const r=qf(q,usd);got.set(q.mint+':'+usd,r);return r;};
       result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,quotes,aiLog:state.ai.log});
+      try{
+        const d=keepDex(dexOnly,state.rules.pos?.mint??null);
+        const shared=async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);};
+        await decide({b:state.rules,feed,dex:d,feedUp:!!feed?.status().up,running:()=>running,canBuy,quotes:shared,
+          refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
+      }catch{} // the shadow book never stops the real paper scan
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
