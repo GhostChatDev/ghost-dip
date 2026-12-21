@@ -24,6 +24,10 @@ Real trading works for the signed-in owner on the hosted site under the same loc
 ## Files touched
 - Dockerfile
 - assets/vendor/solana-web3.min.js
+- assets/vendor/walletconnect-solana.min.js.1
+- assets/vendor/walletconnect-solana.min.js.2
+- assets/vendor/walletconnect-solana.min.js.3
+- assets/vendor/walletconnect-solana.min.js.4
 - auth.mjs
 - desk.mjs
 - deskpage.mjs

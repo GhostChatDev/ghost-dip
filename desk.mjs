@@ -12,8 +12,10 @@ const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url))
 // The two browser libraries the page needs to sign in a wallet and to sign a swap: Solana web3.js and the WalletConnect
 // Solana adapter. They are served from this worker only (no outside code is loaded by the page).
 // A library that is not in the folder is simply not served (404), and the page says so instead of failing to load.
+// The WalletConnect adapter is one big file (1.8 MB), so it is kept in four parts and joined here, in order.
 const lib=name=>{try{return readFileSync(new URL('./assets/vendor/'+name,import.meta.url));}catch{return null;}};
-const vendor={'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':lib('walletconnect-solana.min.js')};
+const parts=name=>{const p=[1,2,3,4].map(i=>lib(name+'.'+i));return p.every(Boolean)?Buffer.concat(p):null;};
+const vendor={'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':parts('walletconnect-solana.min.js')};
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
