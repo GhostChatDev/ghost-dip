@@ -104,6 +104,18 @@ test('F7. quotesFor uses the feed SOL price; with no SOL price it gives no quote
   assert.equal(fake.calls.length,calls,'no SOL price: the API is not asked');
 });
 
+test('F9. a token that is not 6 decimals (quote 1000x off the price seen) is not bought, either way',async()=>{
+  for(const factor of [1000,0.001]){
+    const api=async url=>{
+      const u=new URL(url);
+      return u.searchParams.get('inputMint')===SOL?reply({router:'metis',outAmount:String(Number(BUY_TOKENS)*factor)}):reply({router:'metis',outAmount:SELL_LAMPORTS});
+    };
+    const {b,result}=await twoScans({quotes:(q,usd)=>jupQuote({mint:q.mint,usd,solUsd:100,api})});
+    assert.equal(b.pos,null,'factor '+factor+': nothing bought');assert.equal(b.log.length,0);
+    assert.match(result,/does not match the price seen/);
+  }
+});
+
 test('F8. the desk shows both quotes for the open position',()=>{
   const b=book(55);
   b.pos={mint,time:Date.now(),qty:1,price:1.25e-5,cost:5,quotes:{buy:{price:1.25e-5,router:'metis'},sell:{price:1.2e-5,router:'jupiterz'}}};

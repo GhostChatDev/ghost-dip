@@ -93,6 +93,7 @@ export function liveGate(b,aiSpent=0){
 }
 // Honest paper entry: a buy quote and a sell-back quote from Jupiter (GET /swap/v2/order, no key, quote only: no taker, so no
 // transaction is returned). Tokens have 6 decimals, SOL 9. Prices are USD per token. Any failure gives null: nothing is guessed.
+export const QUOTE_BAND=1.5; // the quoted buy price must be within 1.5x (up or down) of the price seen on the scan
 export const stakeUsd=(b,r=RULES)=>Math.min(r.stake,b.cash*r.stakePct);
 const JUP='https://api.jup.ag/swap/v2/order',WSOL='So11111111111111111111111111111111111111112';
 export async function jupQuote({mint,usd,solUsd,api=fetch}){
@@ -178,6 +179,10 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     quotes=await opts.quotes(next,stakeUsd(b,r));
     if(!running())return 'Stopped or pending';
     if(!quotes?.buy||!quotes?.sell||!positive(quotes.buy.price)||!positive(quotes.sell.price))return 'No buy and sell quote: no buy';
+    // The quote has no token decimals (we assume 6, as Pump tokens have). A quote far from the price we saw means the
+    // decimals or the route are not what we assumed: no buy, never a fill 1000x off. QUOTE_BAND is generous on purpose.
+    const ratio=quotes.buy.price/next.price;
+    if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
   await order(next,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }
