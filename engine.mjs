@@ -181,16 +181,24 @@ const usdCost=x=>x===0?'$0.00':(x<0?'-$':'$')+Math.abs(x).toFixed(Math.abs(x)<0.
 // Plain-words result. The numbers come from the desk's own report(), so desk and replay never disagree.
 export function formatReplay(out){
   const L=['REPLAY · '+(out.from??'no data')+' to '+(out.to??'no data')+' · '+out.days+' day(s), '+out.coins+' coin(s), '+out.events+' recorded events'];
-  const names=out.books?['Rules','Rules+AI']:Object.keys(out.sets);
-  for(const name of names){
-    const s=out.sets[name];if(!s)continue;
+  const line=(label,s)=>{
     const r=report(s.book,[]);
     let cost=0,wins=0;
     for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     const ai=s.aiCost??0;
-    L.push((out.books?'':'Rule set "')+name+(out.books?':':':')+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
+    return label+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
       ' · AI cost: '+usdCost(ai)+' · net after fees and AI cost: '+usd(r.realized-ai)+' · fees: '+usd(r.fees)+
-      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0));
+      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0);
+  };
+  // Named rule sets stay, so an old replay that asks for "today" and "early" still prints them.
+  // The two books sit under them, on the same tape: rules only, and rules plus the recorded AI answer.
+  for(const name of Object.keys(out.sets)){
+    if(out.books&&(name==='Rules'||name==='Rules+AI'))continue;
+    const s=out.sets[name];if(!s)continue;
+    L.push(line('Rule set "'+name+'":',s));
+  }
+  if(out.books){
+    for(const name of ['Rules','Rules+AI']){const s=out.sets[name];if(s)L.push(line(name+':',s));}
   }
   L.push('Replay cannot show how our own trades would have moved the price: it uses the recorded prices as they were.');
   L.push('The bot only saw the coins and trades it was watching when it recorded, so this is a sample. Paper results are a guess, not a promise.');
