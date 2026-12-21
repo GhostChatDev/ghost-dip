@@ -8,8 +8,8 @@ import {book} from '../strategy.mjs';
 // panels stay out of sight until "Show paper desk details" is pressed. Only the balance number moves, when the wallet goes up or down.
 const make=()=>{
   const els=new Map();
-  const node=()=>({style:{},dataset:{},children:[],className:'',hidden:false,anims:[],
-    classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(k,v){this[k]=v;},addEventListener(){},animate(...a){this.anims.push(a);}});
+  const node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,anims:[],
+    classList:{set:new Set(),toggle(c,force){const had=this.set.has(c),add=force===undefined?!had:!!force;if(add)this.set.add(c);else this.set.delete(c);return add;}},append(...a){this.children=a;},appendChild(){},replaceChildren(...a){this.children=a;},setAttribute(k,v){this[k]=v;},addEventListener(){},animate(...a){this.anims.push(a);}});
   const document={body:node(),getElementById:id=>{if(!els.has(id))els.set(id,node());return els.get(id);},createElement:()=>node(),createElementNS:()=>node(),createTextNode:()=>node()};
   const code=deskPage.slice(deskPage.indexOf('<script>')+8,deskPage.lastIndexOf('</script>'));
   const {draw}=new Function('document','fetch','location','setInterval',code+';return {draw};')(document,async()=>({ok:false}),{hash:''},()=>0);
@@ -25,8 +25,9 @@ test('1. the live feed is not shown, and the paper panels stay hidden until the 
   assert.match(css,/#feedflow,#feedscan,\.svc\[data-k=feed\]\{display:none\}/);
   assert.match(css,/body\.details #psig,body\.details #pscore/);
   const p=make();p.draw(snap({bot:bot(10),botWallet:[10]}));
-  assert.equal(pressed(p),true);
-  assert.equal(p.body.classList.toggle('details'),true,'the button turns the paper panels on');
+  pressed(p);
+  assert.equal(p.body.classList.set.has('details'),true,'the button turns the paper panels on');
+  assert.match(p.el('details').textContent,/Hide paper desk details/);
   assert.match(deskPage,/id="details" aria-pressed="false">Show paper desk details/);
 });
 test('2. the receipts are a scrollable card box, newest first, each with its link to the chain',()=>{

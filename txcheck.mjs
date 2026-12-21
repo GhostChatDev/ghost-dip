@@ -18,7 +18,7 @@ export const PROGRAMS={
 };
 const KNOWN=new Set(Object.values(PROGRAMS));
 const TOKEN_OK=new Set([1,9,16,17,18]); // InitializeAccount(1,2,3), CloseAccount, SyncNative
-const MAX_RENT=5_000_000; // lamports a system CreateAccount may fund (0.005 SOL)
+const MAX_SOL=6_000_000; // lamports that may leave the wallet in one transaction (0.006 SOL: the rent of one wrapped-SOL account)
 
 function cu16(buf,i){
   let n=0,shift=0;
@@ -39,7 +39,7 @@ export function checkMessage(msg,botAddress){
     i+=3; // header
     const k=cu16(msg,i);if(!k||k.n<1||k.n>64)return 'bad account list';
     i+=k.len;
-    const keys=[];
+    const keys=[];let sol=0n;
     for(let n=0;n<k.n;n++){const key=msg.subarray(i,i+32);if(key.length!==32)return 'bad account list';keys.push(b58enc(key));i+=32;}
     i+=32; // recent blockhash
     const c=cu16(msg,i);if(!c||c.n<1||c.n>20)return 'bad instruction list';
@@ -54,9 +54,12 @@ export function checkMessage(msg,botAddress){
       const prog=keys[pi];
       if(!KNOWN.has(prog))return 'unknown program '+prog.slice(0,8)+'…: not signed';
       if(prog===PROGRAMS.system){
-        // only CreateAccount (type 0) with a small rent; a transfer or assign could move or capture the wallet's money
-        if(data.length<12||data.readUInt32LE(0)!==0)return 'system instruction not allowed';
-        if(data.readBigUInt64LE(4)>BigInt(MAX_RENT))return 'account rent too high';
+        // Only CreateAccount (0) and a small transfer (2, wrapping SOL for a pool) may appear, and all lamports together stay
+        // under MAX_SOL. Transfer, Assign, Allocate and anything bigger could empty the wallet: refused.
+        const type=data.length>=12?data.readUInt32LE(0):-1;
+        if(type!==0&&type!==2)return 'system instruction not allowed';
+        sol+=data.readBigUInt64LE(4);
+        if(sol>BigInt(MAX_SOL))return 'too much SOL leaves the wallet: not signed';
       }else if(prog===PROGRAMS.token||prog===PROGRAMS.token22){
         if(!data.length||!TOKEN_OK.has(data[0]))return 'token instruction not allowed (transfer, approve or authority change)';
         if(data[0]===9&&keys[accts[1]]!==botAddress)return 'a token account would be closed to another wallet';

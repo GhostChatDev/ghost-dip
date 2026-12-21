@@ -45,5 +45,7 @@ Visitors on a hosted desk get no bot data (test); the bot signs only a transacti
 - tests/txfixture.mjs
 - tests/usdcbot.test.mjs
 - tests/walletlog.test.mjs
+- tests/walletview.test.mjs
+- txcheck.mjs
 - usdcbot.mjs
 - walletlog.mjs
