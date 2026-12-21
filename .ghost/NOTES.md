@@ -44,6 +44,7 @@ the router bug in the before-signing check has a test that failed before and pas
 - tests/botroutes.test.mjs
 - tests/hostile1.test.mjs
 - tests/hostile2.test.mjs
+- tests/hostile3.test.mjs
 - tests/hostile4.test.mjs
 - tests/hostile5.test.mjs
 - tests/motion.test.mjs
