@@ -1,15 +1,14 @@
-// Five DeepSeek roles, one job each. Every role is the same model (DeepSeek V4.1 Flash 1214) with its own job and
-// its own one-word answer. Code, not a model, places and sizes the order.
-//   research  - searches the web for the coin (the only role that sees the coin's name and address)
-//   decision  - is the buying broad and sustained enough to enter now?
-//   risk      - is this entry inside the bot's limits (stake, stop, daily loss)?
-//   execution - final go before the code places the order
-//   exit      - are the exit rules (profit, stop, time) armed for this trade?
-import {request} from './strategy.mjs';
+// Five steps before a buy, one job each. Code, not a model, places and sizes the order.
+//   research  - DeepSeek V4.1 Flash 1214: searches the web for the coin (the only step that sees the coin's name and address)
+//   decision  - TypeSafe Jev 1.16 on the Decisions API: is the buying broad and sustained enough to enter now? (jev() in strategy.mjs)
+//   risk      - DeepSeek: is this entry inside the bot's limits (stake, stop, daily loss)?
+//   execution - DeepSeek: the model that executes the trade, final go before the code places the order
+//   exit      - DeepSeek: are the exit rules (profit, stop, time) armed for this trade?
+import {request,jev} from './strategy.mjs';
 export const MODEL='deepseek/deepseek-v4.1-flash-1214';
+export const ORDER=['research','decision','risk','execution','exit'];
 export const ROLES=[
   {id:'research',web:true,word:'CLEAR',job:'Research this Solana coin on the web. Answer CLEAR when you find no sign of a scam, rug pull, honeypot or fake team, and no serious red flag. Answer RISK when you find one or cannot tell.',send:'text'},
-  {id:'decision',word:'BUY',job:'You decide on a Pump.fun momentum entry. Given USD market cap, five-minute buys, sells, percent change and USD volume, answer BUY only for sustained broad demand. Otherwise answer WAIT.',send:'numbers'},
   {id:'risk',word:'OK',job:'You are the risk check. The trade uses a $5 stake at most, an 8% stop loss and a $2 daily loss limit. Given the numbers, answer OK when the entry fits these limits, otherwise DENY.',send:'numbers'},
   {id:'execution',word:'GO',job:'You are the last check before the code places a paper order. Answer GO to place it, NO to skip. Every earlier step passed.',send:'numbers'},
   {id:'exit',word:'ARMED',job:'You check the exit plan: take profit at +20% over entry, stop loss at -8%, sell after 10 minutes. Answer ARMED when all three are set for this trade, otherwise HOLD.',send:'numbers'}
