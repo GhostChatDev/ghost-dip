@@ -3,7 +3,7 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
-import {createFeed} from './feed.mjs';
+import {createFeed,mergeRows} from './feed.mjs';
 import {startFeed,refreshSolUsd} from './net.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
@@ -81,8 +81,7 @@ async function tick(){
     let rows=[];
     try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;} // DEX Screener is the backup for prices
     if(feed&&!live){
-      const fq=feed.quotes(),got=new Set(fq.map(q=>q.mint));
-      rows=[...fq,...rows.filter(r=>!got.has(r.mint))];feedLink.sync();
+      rows=mergeRows(feed.quotes(),rows);feedLink.sync();
     }
     if(dashboard){sample=rows;at=Date.now();}
     const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);

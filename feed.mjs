@@ -30,6 +30,19 @@ export function parseTrade(tx,mint){
   return {sig,mint,wallet,side,sol,tokens:Math.abs(tokens),price:sol/Math.abs(tokens),time};
 }
 
+// Feed quote when it is fresh (5 s or less); otherwise the DEX Screener row (the backup) when there is one.
+// So a dead feed never hides a crash that DEX Screener already shows.
+export function mergeRows(feedQuotes,dexRows,now=Date.now(),maxAge=5000){
+  const dex=new Map(dexRows.map(r=>[r.mint,r]));
+  const out=[],used=new Set();
+  for(const q of feedQuotes){
+    used.add(q.mint);
+    out.push(now-q.priceAt<=maxAge||!dex.has(q.mint)?q:dex.get(q.mint));
+  }
+  for(const r of dexRows)if(!used.has(r.mint))out.push(r);
+  return out;
+}
+
 export function createFeed({max=FEED}={}){
   const sigs=new Set(),noticed=new Set(),mints=new Map();
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
@@ -55,12 +68,22 @@ export function createFeed({max=FEED}={}){
       lastTradeAt=now;lastMsgAt=now;return true;
     },
     claim(sig){if(noticed.has(sig))return false;noticed.add(sig);rem(noticed,max.maxSigs);return true;},
+    has(sig){return noticed.has(sig)||sigs.has(sig);},
+    unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     subs(held=null){
-      const rank=s=>Math.max(s.lastTrade,s.created,s.prio||0);
-      const rest=[...mints.values()].filter(s=>s.mint!==held).sort((a,b)=>rank(b)-rank(a));
-      return [...(held&&mints.has(held)?[held]:[]),...rest.map(s=>s.mint)].slice(0,max.maxSubs);
+      // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:
+      // the newest coins fill those, so new launches never push out a coin that is being traded.
+      const n=max.maxSubs,now=Date.now(),reserve=Math.floor(n/4);
+      const all=[...mints.values()].filter(s=>s.mint!==held);
+      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>b.lastTrade-a.lastTrade);
+      const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>Math.max(b.created,b.prio||0)-Math.max(a.created,a.prio||0));
+      const out=held&&mints.has(held)?[held]:[];
+      out.push(...active.slice(0,Math.max(0,n-out.length-reserve)).map(s=>s.mint));
+      out.push(...fresh.slice(0,Math.max(0,n-out.length)).map(s=>s.mint));
+      out.push(...active.map(s=>s.mint).filter(m=>!out.includes(m)));
+      return out.slice(0,n);
     },
     setSolUsd(v){if(Number.isFinite(v)&&v>0)solUsd=v;},
     // Quote built only from trades we saw. priceAt is the time of the newest trade: the real price age.

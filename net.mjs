@@ -32,27 +32,53 @@ export function limiter(n=30,ms=10000,now=()=>Date.now()){
 }
 
 // A log notice (signature) becomes one stored trade. Duplicate notices cost nothing; the limiter protects the RPC.
+// Returns true (stored), false (done, nothing to store), 'limited' (over the lookup budget: nothing was claimed, try later)
+// or 'retry' (a failed lookup: the signature is released so it can be tried again).
 export async function tradeFromSignature(ctx,mint,signature){
   const {feed,fetchFn=fetch,onTrade,take=()=>true,sleep=ms=>new Promise(r=>setTimeout(r,ms)),http=URLS.rpcHttp}=ctx;
+  if(feed.has(signature))return false;
+  if(!take(mint))return 'limited';
   if(!feed.claim(signature))return false;
+  const fail=r=>{feed.unclaim(signature);return r;};
   for(let i=0;i<3;i++){
-    if(!take())return false;
+    if(i&&!take(mint))return fail('limited');
     let tx=null;
     try{
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
         body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
-      if(!res.ok)return false;
+      if(!res.ok)return fail('retry');
       tx=(await res.json()).result;
-    }catch{return false;}
+    }catch{return fail('retry');}
     if(tx){const t=parseTrade(tx,mint);if(t&&feed.ingest(t)){onTrade?.(mint);return true;}return false;}
     await sleep(700); // the node may not have the transaction yet
   }
-  return false;
+  return fail('retry');
+}
+
+// Notices wait in a small queue. The held coin is looked up first; limited or failed lookups stay queued
+// (up to 3 tries, 30 s old at most, 200 items) instead of being lost.
+export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
+  queue.sort((a,b)=>(b.mint===heldMint)-(a.mint===heldMint)||a.at-b.at);
+  const items=queue.splice(0).filter(i=>now()-i.at<30000);
+  const keep=[];
+  await Promise.all(items.map(async it=>{
+    const r=await tradeFromSignature(ctx,it.mint,it.sig);
+    if(r==='limited')keep.push(it);else if(r==='retry'&&++it.tries<3)keep.push(it);
+  }));
+  queue.push(...keep.slice(0,200));
 }
 
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
-  const take=limiter(),subs=new Map(),ids=new Map();let rpc=null,next=1;
+  // The held coin has its own lookup budget, so busy new coins can never starve its exit checks. 15 + 20 stays under 40 per 10 s.
+  const takeHeld=limiter(15),takeOther=limiter(20),take=m=>m===held()?takeHeld():takeOther();
+  const queue=[];let draining=false;
+  const timer=setInterval(async()=>{
+    if(draining||!queue.length)return;
+    draining=true;
+    try{await drain({feed,onTrade,take},queue,held());}finally{draining=false;}
+  },500);
+  const subs=new Map();let rpc=null,next=1;
   const portal=connect({url:urls.portal,WS,onState:(up,why)=>feed.setLink('portal',up,why),
     onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
     onMessage:raw=>{
@@ -90,9 +116,9 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
       const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
       feed.touch();
       if(!mint||!v||v.err||typeof v.signature!=='string')return;
-      void tradeFromSignature({feed,onTrade,take},mint,v.signature);
+      if(!feed.has(v.signature)&&queue.length<200&&!queue.some(i=>i.sig===v.signature))queue.push({mint,sig:v.signature,at:Date.now(),tries:0});
     }});
-  return {sync,stop(){portal.close();rpc.close();}};
+  return {sync,stop(){clearInterval(timer);portal.close();rpc.close();}};
 }
 
 // SOL price in USD from DEX Screener (free). The feed cannot turn SOL prices into dollars without it.
