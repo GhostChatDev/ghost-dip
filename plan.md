@@ -103,3 +103,8 @@ Rule: never put credentials or account state in a served folder, Git or chat.
 6. **Human gate before live:** independently review code and at least 200 paper closes, verify market freshness, key-to-wallet pairing, fees, failure recovery and local rules. Read RISKS.md. Only after review configure the dedicated PumpPortal Lightning wallet on a private server. Not a browser wallet connection. Server TRADING_MODE=live alone does not trade. Start in paper, stop, type `live`, then explicitly acknowledge the displayed risks and start. Re-arm each restart. Never fund a primary wallet for this experiment.
 
 References: https://docs.dexscreener.com/api/reference • https://pumpportal.fun/trading-api/ • https://pumpportal.fun/fees/ • https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214 • https://openrouter.ai/docs/cookbook/administration/usage-accounting
+
+## Feed fix: trades from the logs, FEED BLIND (2026-12-21)
+- The feed no longer calls `getTransaction` (the free Solana RPC answered 429 almost every time). Each trade is read from the `logsNotification` itself: lines starting `Program data: ` are base64 Pump TradeEvents (`pumplogs.mjs`). Only events printed by the Pump program count, the mint is the one inside the event, and each trade is keyed by signature + position.
+- "Feed live" needs a stored trade in the last 30 s. Otherwise the desk says `FEED BLIND: connected, but no trades` and the bot makes no buys. Exits keep running.
+- `node feed-check.mjs` watches the real feed for 60 s (`--seconds N` to change). It trades nothing and saves nothing. It prints trades stored, refusals, price ages and coins in the $8k–15k range. Run it and read the verdict line before trusting the feed.
