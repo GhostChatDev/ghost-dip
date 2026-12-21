@@ -3,15 +3,16 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Each of the 5 review points is fixed or quoted as not a problem; related tests pass; check_ci is green on the last commit.
+The logo shows in the desk header; profit, loss, scanning and button presses each have a small motion; motion uses only transform and opacity, stops for reduced-motion and hidden tabs; tests pass; check_ci green on the last commit.
 
 ## Done
 - (none)
 
 ## Left
-- Read audit, desk page, and how paper fills are written (in progress)
-- Fix the true review points with a test that fails first
-- Run related tests, commit, check_ci
+- Read the desk page: logo, styles, where profit/loss/scan state is set (in progress)
+- Add the CSS motion and the small state hooks in deskpage.mjs
+- New test file for the motion rules, run related tests and check_app
+- Commit and check_ci
 
 ## Decisions
 - Paper only. No price, balance, wallet or database code changes
@@ -24,3 +25,4 @@ Each of the 5 review points is fixed or quoted as not a problem; related tests p
 - desk.mjs
 - deskpage.mjs
 - tests/audit.test.mjs
+- tests/motion.test.mjs
