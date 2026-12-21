@@ -91,13 +91,33 @@ export function liveGate(b,aiSpent=0){
   const reason=closes<200?`Need 200 paper closes (have ${closes})`:net>0?'ok':`Paper net after fees and AI cost is $${net.toFixed(2)}, must be above $0`;
   return {ok,closes,net,reason};
 }
-function paper(b,q,side,reason,r=RULES){
-  const buy=side==='buy',price=q.price*(buy?1.01:0.99);
-  const gross=buy?Math.min(r.stake,b.cash*r.stakePct):price*b.pos.qty;
+// Honest paper entry: a buy quote and a sell-back quote from Jupiter (GET /swap/v2/order, no key, quote only: no taker, so no
+// transaction is returned). Tokens have 6 decimals, SOL 9. Prices are USD per token. Any failure gives null: nothing is guessed.
+export const stakeUsd=(b,r=RULES)=>Math.min(r.stake,b.cash*r.stakePct);
+const JUP='https://api.jup.ag/swap/v2/order',WSOL='So11111111111111111111111111111111111111112';
+export async function jupQuote({mint,usd,solUsd,api=fetch}){
+  if(!address(mint)||!positive(usd)||!positive(solUsd))return null;
+  const ask=async(inputMint,outputMint,amount)=>{
+    const d=await request(JUP+'?'+new URLSearchParams({inputMint,outputMint,amount:String(amount)}),{},api);
+    const out=Number(d?.outAmount);
+    return positive(out)?{out,router:typeof d.router==='string'?d.router:null}:null;
+  };
+  try{
+    const buy=await ask(WSOL,mint,Math.round(usd/solUsd*1e9));
+    if(!buy)return null;
+    const sell=await ask(mint,WSOL,Math.round(buy.out));
+    if(!sell)return null;
+    const tokens=buy.out/1e6,back=sell.out/1e9*solUsd;
+    return {at:Date.now(),buy:{price:usd/tokens,router:buy.router},sell:{price:back/tokens,router:sell.router}};
+  }catch{return null;}
+}
+function paper(b,q,side,reason,r=RULES,quotes=null){
+  const buy=side==='buy',price=buy&&quotes?quotes.buy.price:q.price*(buy?1.01:0.99);
+  const gross=buy?stakeUsd(b,r):price*b.pos.qty;
   const fee=gross*0.0225+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
   if(!positive(qty)||!positive(gross))throw Error('Invalid fill');
   const time=Date.now();
-  if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross};}
+  if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross,...(quotes?{quotes}:{})};}
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
 }
@@ -125,7 +145,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   rollover(b);
   if(!running()||b.pending)return 'Stopped or pending';
   const r=opts.rules??RULES; // live never passes rules: it always uses the defaults
-  const order=(q,side,reason)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason,r);
+  const order=(q,side,reason,quotes=null)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason,r,quotes);
   if(b.pos){
     const p=b.pos,q=rows.find(x=>x.mint===p.mint&&valid(x));
     if(!q){
@@ -152,5 +172,12 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   const next=await refresh(q.mint);
   if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
   if(opts.fresh&&!freshPrice(next))return 'Price too old or age unknown: no buy';
-  await order(next,'buy','rising momentum');return 'Buy: rising momentum';
+  // opts.quotes (paper): the buy needs a buy quote AND a sell-back quote, and the fill uses them. No quote, no buy.
+  let quotes=null;
+  if(opts.quotes){
+    quotes=await opts.quotes(next,stakeUsd(b,r));
+    if(!running())return 'Stopped or pending';
+    if(!quotes?.buy||!quotes?.sell||!positive(quotes.buy.price)||!positive(quotes.sell.price))return 'No buy and sell quote: no buy';
+  }
+  await order(next,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }
