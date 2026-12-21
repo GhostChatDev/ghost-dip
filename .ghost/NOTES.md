@@ -3,16 +3,15 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-audit.mjs returns ok and a list of problems from the paper journal and open position, with no network; tests/audit.test.mjs passes and a broken journal fails each rule; the desk shows an Audit line; related tests and check_app pass; check_ci green on the last commit; no existing test, workflow, pric
+Each of the 5 review points is fixed or quoted as not a problem; related tests pass; check_ci is green on the last commit.
 
 ## Done
 - (none)
 
 ## Left
-- audit.mjs: pure check of the paper journal (full line, reason, buy/sell order, same coin, time order, open position matches the last buy) (in progress)
-- desk.mjs + deskpage.mjs: show one Audit line, green when clean
-- tests/audit.test.mjs with exact cases; a mutated journal must fail
-- Run related tests + check_app, commit, check_ci
+- Read audit, desk page, and how paper fills are written (in progress)
+- Fix the true review points with a test that fails first
+- Run related tests, commit, check_ci
 
 ## Decisions
 - Paper only. No price, balance, wallet or database code changes

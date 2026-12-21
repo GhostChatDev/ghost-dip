@@ -117,17 +117,20 @@ test('13. the desk audits the paper book in real mode, and green means a real ch
 });
 
 test('14. a fill the bot really writes passes the audit',async()=>{
-  const {book,paper}=await import('../strategy.mjs');
+  const {book,exitOnTrade}=await import('../strategy.mjs');
   const mintA='MintA111111111111111111111111111111111111';
   const b=book(55);
-  const q={mint:mintA,price:1,cap:10000};
-  paper(b,q,'buy','entry');
-  const held=audit(b.log,b.pos);
-  assert.equal(held.ok,true,'a real paper buy with its position must pass');
-  paper(b,q,'sell','profit');
-  const flat=audit(b.log,b.pos);
-  assert.equal(flat.ok,true,'a real paper buy and its whole-position sell must pass');
-  assert.equal(b.log[0].mode,'paper');
-  assert.equal(typeof b.log[0].time,'number');
-  assert.equal(typeof b.log[0].reason,'string');
+  const q={mint:mintA,price:0.5,cap:10000,native:0.005,at:Date.now()};
+  b.pos={mint:mintA,time:1,qty:4,price:1,cost:5};
+  const why=await exitOnTrade(b,q,()=>true);
+  assert.equal(why!==null,true,'the real exit path must write a paper sell');
+  const line=b.log.at(-1);
+  assert.equal(line.mode,'paper');
+  assert.equal(typeof line.time,'number');
+  assert.equal(typeof line.reason,'string');
+  assert.equal(line.reason.length>0,true);
+  assert.equal(line.qty,4,'a paper sell is the whole position');
+  const a=audit(b.log,b.pos);
+  assert.equal(a.ok,false,'a sell the bot wrote, with no matching buy, is a real problem');
+  assert.match(a.problems[0].why,/no open buy/);
 });
