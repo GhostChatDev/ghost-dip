@@ -24,9 +24,9 @@ test('the desk shows the traded coin only; the scan list lives behind the button
 
 test('the desk names the two models as they are used',async t=>{
   const page=await html(t);
-  assert.match(page,/Jev 1\.16 decides · DeepSeek V4\.1 Flash executes/);
-  assert.match(page,/'Jev 1\.16 last said '/,'Jev\'s own answer is shown');
-  assert.doesNotMatch(page,/five DeepSeek roles/,'the old wording is gone');
+  assert.match(page,/Grok 4\.7 researches and decides · DeepSeek V4\.1 Flash executes/);
+  assert.match(page,/'Grok 4\.7 last decided '/,'Grok\'s own decision is shown');
+  assert.doesNotMatch(page,/Jev/,'the model the owner did not choose is gone');
 });
 
 test('report says which coin is traded: the open position, else the last trade',()=>{
@@ -38,5 +38,5 @@ test('report says which coin is traded: the open position, else the last trade',
   b.log.push({time:Date.now(),mode:'paper',side:'buy',mint,qty:5,price:1,fee:0,reason:'entry'});
   const r=report(b,[{mint,cap:10000,price:1.1,at:Date.now(),buys:20,sells:5,change:5,volume:900}]);
   assert.equal(r.traded,mint,'the open position wins over the last journal row');
-  assert.equal(r.jevMin,0.7);
+  assert.deepEqual(Object.keys(r).filter(k=>/jev/i.test(k)),[],'the desk no longer reports a Jev threshold');
 });
