@@ -7,11 +7,11 @@ tests/books.test.mjs passes and shows both books share the same tape and startin
 
 ## Done
 - Read engine, replay, roles, plan, tests
+- Write tests/books.test.mjs first and see it fail
+- Smallest engine + replay change for two books
 
 ## Left
-- Write tests/books.test.mjs first and see it fail (in progress)
-- Smallest engine + replay change for two books
-- Desk shows both books from the same data
+- Desk shows both books from the same data (in progress)
 - Run replay and tests, report real numbers
 
 ## Decisions
@@ -21,6 +21,7 @@ tests/books.test.mjs passes and shows both books share the same tape and startin
 - The desk shows the same two books from live paper state, still paper only.
 
 ## Files touched
+- desk.mjs
 - deskpage.mjs
 - engine.mjs
 - replay.mjs

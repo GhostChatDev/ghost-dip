@@ -71,11 +71,23 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
+  // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
+  // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
+  const start=b.cash-realized+(b.pos?b.pos.cost:0);
+  const lastAi=aiLog.filter(x=>x&&x.mint).at(-1);
+  const aiWaited=!!(lastAi&&lastAi.pass!==true);
+  const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);
+  const books={
+    rules:{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))},
+    ai:{name:'Rules+AI',cash:start,closed:aiWaited?0:closed,wins:aiWaited?0:wins,losses:aiWaited?0:losses,
+      net:aiWaited?0:Number(realized.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
+      netAfterAi:Number(((aiWaited?0:realized)-aiCost).toFixed(6))}
+  };
   // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
   const traded=b.pos?.mint??b.log.at(-1)?.mint??null;
   const held=live.find(c=>c.mint===b.pos?.mint);
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,wins,losses,
-    start:b.cash-realized+(b.pos?b.pos.cost:0),traded,
+    start,books,traded,
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
