@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {book} from '../strategy.mjs';
+import {report} from '../desk.mjs';
+
+// Fake data only. No network.
+const B58='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz123456789';
+const coin=i=>(B58[i%57]+B58[Math.floor(i/57)%57]).repeat(22);
+const row=(m,cap,extra={})=>({mint:m,cap,price:cap/1e9,native:cap/1e11,at:Date.now(),fetchedAt:Date.now(),
+  dex:'pumpfun',liq:0,buys:22,sells:5,change:5,volume:800,...extra});
+const up={up:true,portal:{up:true},rpc:{up:true},mints:2,lastTradeAt:Date.now()};
+
+test('R1. the explained coin is the one the bot can really weigh: fresh and passing beats stale with more net buys',()=>{
+  const now=Date.now();
+  const stale=row(coin(1),9000,{priceAt:now-9000,buys:90,sells:1});   // more net buys, but too old
+  const good=row(coin(2),10000,{priceAt:now-500});                    // fresh and passes
+  const p=report(book(55),[stale,good],up).picks;
+  assert.equal(p.mint,good.mint);
+  assert.match(p.why,/passes the entry rules/i);
+});
+
+test('R2. a stale coin that passes the filter beats one that fails the filter',()=>{
+  const now=Date.now();
+  const weak=row(coin(1),9000,{priceAt:now-500,buys:14,sells:0});     // fresh, more net buys, but only 14 buys (needs 15)
+  const stale=row(coin(2),10000,{priceAt:now-9000,buys:16,sells:3});  // passes the filter, old price
+  const p=report(book(55),[weak,stale],up).picks;
+  assert.equal(p.mint,stale.mint);
+  assert.match(p.why,/older than 5 s/i);
+});
+
+test('R3. a passing coin is never explained by a guess: the desk quotes the bot\'s real last decision',()=>{
+  const now=Date.now(),r=row(coin(1),9000,{priceAt:now-500});
+  const p=report(book(55),[r],up,'Quote changed').picks;
+  assert.match(p.why,/last decision: Quote changed/i);
+  assert.doesNotMatch(p.why,/waiting for its price to rise/i);
+  assert.match(report(book(55),[r],up).picks.why,/no decision yet/i);
+});
+
+test('R4. known blockers are named: last sold coin, cash below $10, daily loss limit',()=>{
+  const now=Date.now(),r=row(coin(1),9000,{priceAt:now-500});
+  const sold=book(55);sold.last=r.mint;
+  assert.match(report(sold,[r],up).picks.why,/last coin sold/i);
+  const poor=book(55);poor.cash=5;
+  assert.match(report(poor,[r],up).picks.why,/cash/i);
+  const lost=book(55);lost.daily=-2;
+  assert.match(report(lost,[r],up).picks.why,/daily limit/i);
+});
