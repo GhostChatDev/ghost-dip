@@ -17,7 +17,7 @@ import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './
 import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
-import {nextBot,botGate,botView} from './botmode.mjs';
+import {nextBot,botGate,botView,canStart} from './botmode.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 
@@ -238,7 +238,12 @@ if(dashboard){
       if(state.ai.pending||state.ai.spent+0.01>0.10)say('AI key not used: unknown charge (type ai clear in the terminal) or AI cap reached.');
       else {userKey=extra.key;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, capped at $0.10).');}
     }
-    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
+    else if(cmd==='start'&&!closing&&!busy&&!running){
+      // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).
+      const m=canStart({bot:botOn,owner:extra?.owner===true});
+      if(!m.ok){say(m.say);}
+      else {running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
+    }
     // Bot switch, kill switch. desk.mjs lets these through only for the owner's wallet session (extra.owner===true).
     else if(cmd==='bot'&&!closing&&!busy&&!running){
       const open=!!(state.bot.pos||state.bot.pending);
