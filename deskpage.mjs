@@ -3,7 +3,7 @@
 // Every service card shows the rule or prompt it works by (serviceRules.mjs, taken from the code that runs).
 import {SERVICE_RULES} from './serviceRules.mjs';
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ghost Dip · Paper desk</title><style>
+<title>Ghost Dip Desk · trading bot wallet</title><style>
 :root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
 *{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px}
 b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
@@ -15,7 +15,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;fl
 .id{display:flex;align-items:center;gap:14px}.logo{width:60px;height:60px;border-radius:14px;object-fit:cover}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
 h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--bad)}
-.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:120px;height:26px}
+.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:220px;height:48px}
 main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
 .col{display:grid;gap:12px}.right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.wide{grid-column:1/-1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
@@ -38,11 +38,11 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 body{max-width:1320px;margin:0 auto;padding:0 20px 28px;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg)}
 .top{position:sticky;top:0;z-index:5;padding:12px 0;background:rgba(5,11,30,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 header{background:linear-gradient(135deg,#0E1B42,var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:18px 0 16px}
-.card{background:linear-gradient(180deg,#0D1838,var(--card));transition:border-color .18s,transform .18s}
+.card{background:linear-gradient(180deg,#0D1838,var(--card))}
 .card:hover{border-color:#2f4285}
 .card .cap,.flow .cap{color:var(--blue2)}
 .svc h2{font-weight:700}
-button{transition:background .18s,border-color .18s}button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
+button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
 .run{box-shadow:0 0 0 4px rgba(180,156,255,.18)}
 .pill{background:rgba(255,255,255,.03);font-weight:600}
 .bal b{letter-spacing:-.02em}
@@ -52,53 +52,48 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 #portfolio a{color:var(--accent,#9BB8FF)}
 @media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
-/* Motion. Light on purpose, for phones with 4-6 GB of memory: only transform and opacity move (plus one short text colour
-   flash), never width, height, blur or shadow. At most four things move at once, and only while the bot runs. Nothing moves for
-   people who ask for less motion. body[data-run] and body[data-pl] are set by draw(); a hidden tab is not painted by the browser. */
-header{position:relative;overflow:hidden}.run{position:relative}
-header::after{content:'';position:absolute;left:0;top:0;width:30%;height:2px;background:linear-gradient(90deg,transparent,var(--blue2),transparent);opacity:0;transform:translateX(-100%);pointer-events:none}
-.run::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--purple);opacity:0;pointer-events:none}
-button{transition:background .18s,border-color .18s,transform .1s}button:active:not(:disabled){transform:scale(.96)}
-body[data-run=on] header::after{animation:sweep 5s linear infinite}
-body[data-run=on] .run::after{animation:ring 2s ease-out infinite}
-body[data-run=on] .dot{animation:blink 1.6s ease-in-out infinite}
-body[data-run=on] .logo{animation:bob 3s ease-in-out infinite}
-body[data-pl=win] .logo{animation:hop .6s ease-out 2}
-body[data-pl=loss] .logo{animation:shake .5s ease-in-out 2}
-.win{--c:var(--ok)}.loss{--c:var(--bad)}
-.pop0{animation:popa 1.2s ease-out}.pop1{animation:popb 1.2s ease-out}
-@keyframes sweep{from{transform:translateX(-100%);opacity:.9}to{transform:translateX(340%);opacity:.9}}
-@keyframes ring{from{transform:scale(1);opacity:.6}to{transform:scale(1.5);opacity:0}}
-@keyframes blink{50%{opacity:.35}}
-@keyframes bob{50%{transform:translateY(-3px)}}
-@keyframes hop{40%{transform:translateY(-8px) scale(1.06)}}
-@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@keyframes popa{from{transform:scale(1.14);color:var(--c)}to{transform:scale(1)}}
-@keyframes popb{from{transform:scale(1.14);color:var(--c)}to{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Default view is the wallet: the balance, its line, the receipts on chain and the bot controls. The live feed is not shown.
+   "Show paper desk details" puts the paper panels back. Simple motion: only the balance number moves when the wallet goes
+   up or down (see drawBot); nothing else on the page animates, the graph lines are redrawn from the data. */
+#feedflow,#feedscan,.svc[data-k=feed]{display:none}
+#svc,#usdccard,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
+body.details #svc{display:grid}
+main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
+#botlog{max-height:340px}
+/* Desktop: title block on the left, balance block in its own column on the right (as in the reference photo).
+   Phone: one column, balance under the title. */
+@media(min-width:901px){header{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;column-gap:28px}.bal{text-align:right}.bal svg{margin-left:auto}}
+@media(max-width:900px){.bal svg{width:160px;height:36px}header{display:block}}
 </style>
-<div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
+<div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div>
   <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
- <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
+ <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
- <section class="card wide"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
- <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
+ <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
+ <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
+ <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
 <div class="flow" style="margin-top:8px"><label class="sub" for="usdcmint">Coin address</label><input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"> <label class="sub" for="usdcusd">USDC</label><input id="usdcusd" class="in" style="max-width:110px" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"> <button type="button" id="usdcgo">Prepare swap</button> <button type="button" id="usdcdrop" hidden>Drop order</button></div>
 <div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
- <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
- <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
- <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
+ <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC · its own server wallet</span><span class="pill" id="botpill">-</span></div>
+<div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It uses the same entry and exit rules as the paper desk. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
+<div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
+<div class="flow" style="margin-top:8px"><label class="sub" for="botack"><input type="checkbox" id="botack"> I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</label>
+<button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
+<div class="sub" id="botmsg" aria-live="polite">-</div><div class="cap" style="margin-top:10px">Receipts on chain · newest first · scroll</div><div class="scroll" id="botlog" tabindex="0" role="log" aria-label="Receipts on chain, newest first"></div></section>
+ <section class="card" id="pstats"><div class="cap">Stats from the session</div><div id="stats"></div></section>
+ <section class="card" id="plog"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
+ <section class="card wide" id="feedscan"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
 <div id="scans" hidden><p class="sub">Buy zone · the list starts at $7k but the bot buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
 <div class="cap" style="margin-top:12px">Traders in the last 5 minutes · view only, nothing here places a trade</div><div class="scroll" id="traders"></div>
 <div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
@@ -124,22 +119,9 @@ const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
-let last=null,seq=0,started=null,prevBook=null,flip=0,plTimer=null;
-// A closed trade gives one short flash: green for a win, red for a loss. The first draw after a page load never flashes,
-// so old results do not replay. Two class names take turns so the same animation can start again.
-function flash(kind){
-  flip^=1;
-  for(const id of ['wl','cash'])$(id).className='pop'+flip+' '+kind;
-  if(document.body)document.body.dataset.pl=kind;
-  clearTimeout(plTimer);
-  plTimer=setTimeout(()=>{for(const id of ['wl','cash'])$(id).className='';if(document.body)delete document.body.dataset.pl;},1400);
-}
+let last=null,seq=0,started=null,botPrev=null;
 function draw(s){
   last=s;const now=Date.now();
-  if(document.body)document.body.dataset.run=s.running?'on':'off';
-  // Only the same book is compared: switching between paper and real changes the numbers without a new closed trade.
-  if(prevBook&&prevBook.mode===s.mode&&s.closed>prevBook.closed){if(s.wins>prevBook.wins)flash('win');else if(s.losses>prevBook.losses)flash('loss');}
-  prevBook={mode:s.mode,closed:s.closed,wins:s.wins,losses:s.losses};
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
@@ -194,8 +176,11 @@ function draw(s){
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);
   $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
-  $('spark').setAttribute('points',c.map((v,i)=>[120*i/Math.max(1,c.length-1),24-22*(v-lo)/range].join(',')).join(' '));
-  drawUsdc(s.usdc);
+  // The line under the balance: in bot mode it is the bot wallet's real USDC balance (up and down with the wallet); otherwise settled paper profit.
+  const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
+  $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
+  $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
+  drawUsdc(s.usdc);drawBot(s);
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -278,10 +263,61 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
 $('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
+$('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
+// The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
+// The switch and the kill switch are sent with the wallet session token; the server refuses anyone else.
+function drawBot(s){
+  const b=s.bot,c=$('botcard');
+  if(!b){c.hidden=true;return;}
+  c.hidden=false;
+  const on=!!b.on,usdc=n=>(Number.isFinite(n)?n.toFixed(4):'-')+' USDC';
+  $('botpill').textContent=b.kill?'KILL SWITCH ON':on?(s.running?'BOT ON · RUNNING · REAL USDC':'BOT ON · STOPPED · REAL USDC'):b.armed?'OFF · armed':'OFF · server not armed';
+  $('botpill').className='pill '+(b.kill||on?'bad':'ok');
+  $('botlimits').textContent='Limits: 1 USDC a buy · 1 open position · 5 USDC a day · stops buying at -0.5 USDC for the day · 1% slippage · kill switch · one order at a time';
+  $('botfunds').textContent=(b.address?'Bot wallet '+short(b.address)+' · ':'Bot wallet: not set · ')+(b.funds?usdc(b.funds.usdc)+' · '+b.funds.sol.toFixed(4)+' SOL for fees':'balance not read yet')+(b.funds&&b.funds.usdc<1?' · too low to buy':'');
+  $('botday').textContent='Today '+usdc(b.daily)+' · spent '+usdc(b.spent)+' · '+b.closed+' closed · '+b.wins+' W · '+b.losses+' L · net '+usdc(b.net)+(b.halted?' · HALTED: no new buys today':'')+(b.pos?' · open: '+short(b.pos.mint)+' cost '+usdc(b.pos.cost):'')+(b.pending?' · order waiting for the chain':'')+(b.gate?' · gate: '+b.gate.reason:'');
+  $('botbooks').textContent=s.botBooks||'Books: -';
+  // The bot's last answer (including "refused: ..." with the reason) is shown here, so the owner never has to guess why no order was sent.
+  $('botmsg').textContent=s.message||'-';
+  $('botsw').textContent=on?'Bot on · switch to paper':'Bot off · switch on';
+  $('botsw').disabled=s.viewer==='public'||s.running;
+  $('botkill').textContent=b.kill?'Kill switch ON · release':'Kill switch';
+  $('botkill').disabled=s.viewer==='public';
+  $('botlog').replaceChildren(...(b.log.length?b.log.map(f=>{
+    const row=el('div','row',(f.side||'?').toUpperCase()+' '+short(f.mint)+' · '+usdc(f.usdc)+' · fee '+(Number.isFinite(f.fee)?f.fee.toFixed(6):'-')+' SOL'+(f.pnl===null||f.pnl===undefined?'':' · profit '+usdc(f.pnl))+' · '+new Date(f.time).toLocaleString()+' · '+(f.reason||'')+' · ');
+    if(f.signature&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(f.signature)){const a=el('a',null,'receipt '+f.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+f.signature;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}
+    return row;
+  }):[el('p','sub','No bot trade yet.')]));
+  if(on){
+    // The header must say the same as the badge: real USDC, the bot's own wallet, never the paper book.
+    // Simple motion: when a new balance read is higher or lower than the last one, the number slides in from below or above
+    // and stays green or red until the next read. Nothing else moves.
+    const bal=b.funds?b.funds.usdc:null,diff=botPrev!==null&&bal!==null?bal-botPrev:null,moved=diff!==null&&Math.abs(diff)>1e-9;
+    $('mode').textContent='BOT MODE · REAL USDC';$('mode').className='pill bad';
+    $('modeline').textContent='BOT · real USDC from the bot wallet · you can lose all of it · every trade logged with its chain receipt';
+    $('foot').textContent='BOT MODE: the bot trades real USDC from its own server wallet (1 USDC a buy). Past results do not predict real ones. Not financial advice.';
+    $('cash').textContent=b.funds?usdc(bal):'- USDC';
+    $('cash').style.color=moved?(diff>0?'#2DE0A5':'#FF3B6B'):'';
+    if(moved&&typeof $('cash').animate==='function')$('cash').animate([{transform:'translateY('+(diff>0?'10px':'-10px')+')',opacity:.35},{transform:'none',opacity:1}],{duration:500,easing:'ease-out'});
+    $('spark').setAttribute('aria-label','Bot wallet USDC balance over time');
+    $('started').textContent='BOT wallet balance · not the paper book'+(moved?(diff>0?' · up ':' · down ')+usdc(Math.abs(diff))+' since the last read':'');
+    botPrev=bal;
+    $('wl').textContent=(b.closed===1?'1 trade':b.closed+' trades')+' · '+b.wins+' W · '+b.losses+' L';
+    $('real').disabled=true;$('real').setAttribute('aria-label','Bot is on: switch it to paper first');
+  }
+}
+$('botsw').onclick=async()=>{
+  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  await load('bot');$('botmsg').textContent=last&&last.message||'-';
+};
+$('botkill').onclick=async()=>{
+  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  await load(last&&last.bot&&last.bot.kill?'unkill':'kill');$('botmsg').textContent=last&&last.message||'-';
+};
 async function load(action='status'){
   const n=++seq;
   try{
-    const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
+    const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }

@@ -41,9 +41,11 @@ export function checkSwap(o,{taker,inMint,outMint,amount}){
   if(String(o.inAmount)!==String(amount))return 'wrong amount';
   if(!Number.isInteger(o.slippageBps)||o.slippageBps>BOT_LIMITS.slippageBps)return 'slippage too high';
   if(typeof o.transaction!=='string'||o.transaction.length<100||o.transaction.length>6000||!o.requestId)return 'no transaction';
+  // Only Metis (the Jupiter program on the signing list) is used. A newer router could name a program the list does not know.
+  if(o.router!=='metis')return 'the order is not Metis: not signed';
   return '';
 }
-const quoteUrl=(inMint,outMint,amount,taker)=>JUP+'/order?'+new URLSearchParams({inputMint:inMint,outputMint:outMint,amount:String(amount),taker,slippageBps:String(BOT_LIMITS.slippageBps)});
+const quoteUrl=(inMint,outMint,amount,taker)=>JUP+'/order?'+new URLSearchParams({inputMint:inMint,outputMint:outMint,amount:String(amount),taker,slippageBps:String(BOT_LIMITS.slippageBps),excludeRouters:'jupiterz,dflow,okx'});
 // Sends one order. Returns {ok:true,order} or {ok:false,why}. After ok the order is saved as pending and is NEVER sent again.
 export async function swap(b,o,ctx){
   const {key,jupKey,save,api=fetch}=ctx;

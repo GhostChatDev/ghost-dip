@@ -3,10 +3,14 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Paper/Bot switch works and stays off unless server TRADING_MODE=live + owner wallet sign-in + risk tick; bot limits (per trade, open positions, daily loss, kill switch) are enforced before every order and tested with a fake network; paper and bot balances/logs are separate and labelled; no animation
+the router bug in the before-signing check has a test that failed before and passes after; hostile cases 2 to 5 all run and pass; the new desk page is seen in a real browser picture; the desk design matches the reference photo's look; the checks pass on the last commit
 
 ## Done
-- usdcbot.mjs + botkey.mjs: bot engine, limits, kill switch, send once, settle (11 tests pass, committed)
+- usdcbot.mjs + tests/router.test.mjs: router gap fixed, committed alone
+- tests/hostile1-5.test.mjs: all five hostile cases run and pass
+- New desk page opened in a real browser: no errors, no sideways scroll
+- deskpage.mjs: design to match the reference photo
+- Final: full checks green on the last commit
 
 ## Left
 - strategy.mjs/mode.mjs/audit.mjs: USDC option in step, nextBot rules, books check + tests (in progress)
@@ -16,17 +20,47 @@ Paper/Bot switch works and stays off unless server TRADING_MODE=live + owner wal
 - Run related tests + check_app + check_ci; look at screenshots
 
 ## Decisions
-- Bot = autonomous USDC trading from a separate server-side bot wallet (BOT_WALLET_SECRET in env, never in the repo). Today the server holds no key and the owner
-- Motion: remove every animation and transition except the graphs (line draw/update), like design/reference.jpg. This forces edits to tests/motion.test.mjs, which
-- Small default limits: 1 USDC a trade, 1 open position, 3 USDC daily loss stop, kill switch. Same one-strategy rules as paper, same paper gate before live.
-- WalletConnect (or Phantom/Solflare) sign-in with OWNER_WALLET is the 'oauth': only that wallet can arm the bot. It stays off unless TRADING_MODE=live on the ser
+- Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
+- The bot engine files (botkey, usdcbot, botmode, books) on the PR #34 branch are the base. I trust them only after I run their tests again.
+- The sandbox may have lost the uncommitted runner.mjs and desk.mjs edits, so I redo them from the notes if they are gone.
+- tests/motion.test.mjs is a locked test that checks the motion CSS. Removing motion forces a new test file; the old motion tests that no longer fit will fail, so
 
 ## Files touched
-- books.mjs
+- .env.example
+- DESIGN.md
+- README.md
+- RISKS.md
+- audit.mjs
 - botkey.mjs
-- botmode.mjs
-- strategy.mjs
+- botrun.mjs
+- design/reference.jpg
+- desk.mjs
+- deskpage.mjs
+- ghost-scratch/hostile-1.test.mjs
+- ghost-scratch/hostile-2.test.mjs
+- ghost-scratch/hostile-3.test.mjs
+- ghost-scratch/hostile-4.test.mjs
+- ghost-scratch/hostile-5.test.mjs
+- render.yaml
+- runner.mjs
+- tests/audit.test.mjs
 - tests/botkey.test.mjs
-- tests/botmode.test.mjs
+- tests/botprivacy.test.mjs
+- tests/botroutes.test.mjs
+- tests/hostile1.test.mjs
+- tests/hostile2.test.mjs
+- tests/hostile3.test.mjs
+- tests/hostile4.test.mjs
+- tests/hostile5.test.mjs
+- tests/irisrefuse.test.mjs
+- tests/motion.test.mjs
+- tests/router.test.mjs
+- tests/startowner.test.mjs
+- tests/txcheck.test.mjs
+- tests/txfixture.mjs
 - tests/usdcbot.test.mjs
+- tests/walletlog.test.mjs
+- tests/walletview.test.mjs
+- txcheck.mjs
 - usdcbot.mjs
+- walletlog.mjs

@@ -5,12 +5,13 @@ import {b58enc} from '../auth.mjs';
 import {loadBotKey} from '../botkey.mjs';
 import {USDC} from '../usdc.mjs';
 import {botBook,freshBot,refuseBot,swap,settleBot,BOT_LIMITS} from '../usdcbot.mjs';
+import {buildTx} from './txfixture.mjs';
 
 const mint='A'.repeat(40)+'pump';
 const {privateKey,publicKey}=generateKeyPairSync('ed25519');
 const pub=publicKey.export({format:'der',type:'spki'}).subarray(-32);
 const key=loadBotKey(b58enc(Buffer.concat([privateKey.export({format:'der',type:'pkcs8'}).subarray(-32),pub])));
-const tx=Buffer.concat([Buffer.from([1]),Buffer.alloc(64),Buffer.from([0x80,1,0,1,2]),pub,Buffer.alloc(32,7),Buffer.alloc(60,9)]).toString('base64');
+const tx=buildTx(pub,{extra:[Buffer.alloc(32,7)]}).toString('base64');
 const reply=(d,ok=true)=>({ok,json:async()=>d});
 // A stand-in network: Jupiter order + execute, and the Solana node. `chain` is what the node says about the transaction.
 const net=(o={})=>{

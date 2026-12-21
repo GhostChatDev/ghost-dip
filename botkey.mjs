@@ -4,6 +4,7 @@
 // holds only money you can afford to lose.
 import {createPrivateKey,createPublicKey,sign} from 'node:crypto';
 import {b58dec,b58enc} from './auth.mjs';
+import {checkMessage} from './txcheck.mjs';
 
 const PKCS8=Buffer.from('302e020100300506032b657004220420','hex'); // ed25519 private key wrapper
 // Returns {address, priv} or null when the secret is not a valid keypair (wrong length, or the public half does not match the seed).
@@ -44,6 +45,9 @@ export function signTransaction(b64,key){
   if(!a||a.n<1)throw Error('bad transaction');
   const first=msg.subarray(at+3+a.len,at+3+a.len+32);
   if(first.length!==32||b58enc(first)!==key.address)throw Error('the bot wallet is not the fee payer: not signed');
+  // The bytes are judged, not Jupiter's JSON: every instruction must be a known program and no money may be sent anywhere else.
+  const bad=checkMessage(msg,key.address);
+  if(bad)throw Error(bad);
   const sig=sign(null,msg,key.priv);
   const out=Buffer.from(tx);
   sig.copy(out,c.len);

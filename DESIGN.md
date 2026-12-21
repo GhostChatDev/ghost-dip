@@ -1,6 +1,6 @@
 # Design: Ghost Pump paper desk
 
-The reference is `design/reference.jpg` (the "AI Trading Desk" screenshot the owner sent). The desk is built to match it.
+The reference is `design/reference.jpg` (the "AI Trading Desk" screenshot the owner sent). The desk keeps its colours and type, but the layout is now wallet first (see Layout).
 
 ## Name and logo
 The app is **Ghost Dip**. Its logo is `assets/ghost-dip-fused.jpg`: one figure that fuses the whale and the ghost into a single character, with the words GHOST DIP under it. The first try (two pictures side by side, `assets/ghost-dip-logo.png`) was rejected by the owner and is removed. The logo is shown at the left of the desk header, served by the worker at `/logo`.
@@ -26,12 +26,16 @@ One stack: system-ui. Numbers use tabular figures. Caption 11px uppercase with l
 ## Spacing and shape
 Spacing 4, 8, 12, 16, 24. Card radius 14px, pills and buttons 999px or 10px. 1px borders, no shadows.
 
-## Layout (same order as the reference)
-1. Top line: caption in the middle, "PAPER MODE · SIMULATION" pill on the right.
-2. Header: round run button, title, running time, red pill with the traded coin, subtitle; on the right the balance, a small line, "N trades · W W · L L".
-3. Left column: six service cards (FEED, SCANNER, ANALYST, RISK, EXECUTION, LEDGER), each with an icon, name, status pill and three lines.
-4. Right: LIVE FLOW panel with the coin tab and six step circles; QUANT SIGNALS bars; AI ANALYST ring; EXECUTION + RISK position card with the price line; STATS bars; session log.
-5. Scanned coins are hidden behind a "Show scanned coins" button.
+## Layout (changed on 2026-12-21 at the owner's request: wallet first, like a wallet app for a trading bot)
+1. Top line: caption in the middle, "Show paper desk details" button and the mode pill on the right.
+2. Header: logo, round run button, title "Ghost Dip Desk", running time, coin pill; on the right the balance with its line (in bot mode the bot wallet's USDC balance over time).
+3. Bot card (owners only): limits, wallet balance, the day's numbers, the switch, the kill switch, the risk tick, and a scrollable "Receipts on chain" card box, newest first, each row linking to the chain.
+4. The live feed (LIVE FLOW, scanned coins, FEED service card) is not shown.
+5. The paper panels (USDC buy, signals, score, position, stats, session log, service cards) are hidden until "Show paper desk details" is pressed.
+6. Visitors get no bot data at all: the server sends the bot fields only to the owner's wallet session.
+
+## Motion
+Only the balance number moves: when a new balance read is higher it slides up in green, when lower it slides down in red. Nothing else animates; the graph lines are redrawn from data.
 
 ## Rules
 - Only the coin the bot trades (open position, else the last trade) is shown by default.

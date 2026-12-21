@@ -14,6 +14,12 @@ import {createAuth} from './auth.mjs';
 import {fresh as usdcFresh} from './usdcdesk.mjs';
 import {LIMITS as USDC_LIMITS} from './usdc.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
+import {botBook,freshBot} from './usdcbot.mjs';
+import {loadBotKey} from './botkey.mjs';
+import {botCycle} from './botrun.mjs';
+import {nextBot,botGate,botView,canStart} from './botmode.mjs';
+import {booksBot,booksLine} from './books.mjs';
+import {addWalletPoint,walletSeries} from './walletlog.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
 const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
@@ -36,6 +42,12 @@ if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid stat
 if(!state.rules)state.rules=shadowBook(state.paper);
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
+// state.bot = the USDC bot's own book (real money, its own server wallet). It is never mixed with the paper book.
+// The bot wallet's key comes from BOT_WALLET_SECRET only; it is never saved, logged or sent to the page.
+state.bot=freshBot(state.bot??botBook());
+const botKey=loadBotKey(env.BOT_WALLET_SECRET);
+const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!env.JUPITER_API_KEY&&!!env.OWNER_WALLET;
+let botOn=false,botFundsLast=null;
 function save(){
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
@@ -63,7 +75,7 @@ let live=false, paid=false, running=false, busy=false, confirming=false, closing
 let balance=null,lastDecision=null,lastSaid=null,timer=null;
 const say=value=>{
   if(typeof value==='string')message=value;
-  console.log(live?'[REAL SOL]':'[PAPER USD]',value);
+  console.log(botOn?'[BOT USDC]':live?'[REAL SOL]':'[PAPER USD]',value);
 };
 function status(){
   const b=live?state.live:state.paper;
@@ -82,7 +94,7 @@ function stop(){const was=running;running=false;confirming=false;lastDecision=nu
 let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
-  if(live||!running)return;
+  if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
   if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running))save();}catch{}} // the shadow book exits on its own
   if(b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
   try{const why=await exitFromTrade(b,feed,mint,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
@@ -94,7 +106,7 @@ function ensureFeed(){
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
-  feedLink=startFeed(feed,{onTrade,held:()=>state.paper.pos?.mint??null});
+  feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null});
   void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
@@ -103,8 +115,30 @@ const smartState={blocked:null};
 // The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
 let userKey=null;
 const aiKey=()=>userKey||env.OPENROUTER_API_KEY;
+// One loop of the USDC bot: prices like the paper loop, then botCycle (settle, funds, rules, limits, send once, save).
+async function botTick(){
+  busy=true;const b=state.bot;
+  try{
+    ensureFeed();
+    let rows=[];
+    try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(!feed)throw e;}
+    if(feed){feed.addDex(rows);rows=mergeRows(feed.quotes(),rows);feedLink.sync();}
+    sample=rows;at=Date.now();
+    const refresh=async mint=>(feed?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
+    const r=await botCycle({b,key:botKey,jupKey:env.JUPITER_API_KEY,rows,approve:async()=>true,refresh,
+      running:()=>running&&botOn&&!closing,save,feedUp:!!feed?.status().up});
+    if(r.funds!==undefined&&r.funds!==null){botFundsLast=r.funds;addWalletPoint(b,r.funds);}
+    if(r.stop)stop();
+    save();lastDecision={text:r.text,at:Date.now()};
+    if(r.text!==lastSaid){lastSaid=r.text;say(r.text);}
+  }catch{
+    if(b.pending){stop();say('Stopped: check the waiting bot order before going on.');}
+    else say('Data unavailable. No new order. Retry next cycle.');
+  }finally{busy=false;}
+}
 async function tick(){
   if(!running||busy)return;
+  if(botOn)return botTick();
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
@@ -181,6 +215,11 @@ if(dashboard){
     live=true;
     console.log('[REAL SOL] A real position or order was open when the server stopped. Real mode is on, not running: press Start to manage it.');
   }
+  // A real bot position or order was saved: the bot stays on so the owner can manage the exit. It needs the server to be armed.
+  if(state.bot.pos||state.bot.pending){
+    if(!botArmed)throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
+    botOn=true;console.log('[BOT USDC] A real bot position or order was open when the server stopped. Bot mode is on, not running: press Start to manage it.');
+  }
   const {desk,report}=await import('./desk.mjs');
   // GHOST_HOSTED=on: public website (anyone watches, GHOST_ADMIN_KEY starts/stops). Paper only: live is never armed here.
   const hosted=env.GHOST_HOSTED==='on';
@@ -190,15 +229,32 @@ if(dashboard){
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, capped at $0.10).');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null,portfolio:portfolio(state.live)
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,state.ai.spent),env)}),
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot))
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){
       if(state.ai.pending||state.ai.spent+0.01>0.10)say('AI key not used: unknown charge (type ai clear in the terminal) or AI cap reached.');
       else {userKey=extra.key;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, capped at $0.10).');}
     }
-    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
-    else if(cmd==='mode'&&!closing&&!busy&&!running){
+    else if(cmd==='start'&&!closing&&!busy&&!running){
+      // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).
+      const m=canStart({bot:botOn,owner:extra?.owner===true});
+      if(!m.ok){say(m.say);}
+      else {running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
+    }
+    // Bot switch, kill switch. desk.mjs lets these through only for the owner's wallet session (extra.owner===true).
+    else if(cmd==='bot'&&!closing&&!busy&&!running){
+      const open=!!(state.bot.pos||state.bot.pending);
+      const m=live?{bot:false,say:'Bot stays off: real SOL mode is on. Switch it to paper first.'}:
+        nextBot({bot:botOn,armedOk:botArmed,gate:botGate(liveGate(state.paper,state.ai.spent),env),owner:extra?.owner===true,ack:extra?.ack===true,open});
+      botOn=m.bot;say(m.say);
+    }
+    else if((cmd==='kill'||cmd==='unkill')&&extra?.owner===true){
+      state.bot.kill=cmd==='kill';save();say(cmd==='kill'?'KILL SWITCH ON: the bot places no new buy. It can still sell its open position.':'Kill switch off. The bot may buy again within its limits.');
+    }
+    else if(cmd==='mode'&&!closing&&!busy&&!running&&!botOn){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
       // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
       const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});

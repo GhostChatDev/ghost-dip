@@ -16,6 +16,16 @@ export function botGate(g,env={}){
   const ok=(g?.closes??0)>=min;
   return {...g,ok,reason:ok?'ok (the owner lowered the gate to '+min+' paper closes)':'Need '+min+' paper closes (have '+(g?.closes??0)+')'};
 }
+// Who may press Start while the bot is on. When the bot is on, Start runs REAL USDC buys, so it is the owner's own
+// wallet session only: the shared admin link is not the owner. With the bot off, anyone who may use the desk may start paper.
+export function canStart({bot,owner}){
+  if(!bot)return {ok:true,say:''};
+  if(owner===true)return {ok:true,say:''};
+  return {ok:false,say:'Not started: the bot is on, so Start would trade real USDC. Sign in with the owner wallet to start it. No order sent.'};
+}
+// The bot's swap asks Jupiter for the Metis router only (the one Jupiter program on the signing list). Other routers are
+// left out of the request, so a normal answer is never refused for naming one of them.
+export const ONLY_METIS='jupiterz,dflow,okx';
 export function nextBot({bot,armedOk,gate,owner,ack,open}){
   if(bot&&open)return {bot:true,say:'Bot stays on: a real order or position is open. It is managed until it is closed.'};
   if(bot)return {bot:false,say:'Paper mode. The bot sends no order.'};

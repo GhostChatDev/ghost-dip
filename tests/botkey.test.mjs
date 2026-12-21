@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync,createPublicKey,verify} from 'node:crypto';
 import {b58enc} from '../auth.mjs';
 import {loadBotKey,signTransaction} from '../botkey.mjs';
+import {buildTx} from './txfixture.mjs';
 
 // A made-up keypair in the Solana layout: 32-byte seed + 32-byte public key.
 const make=()=>{
@@ -11,8 +12,9 @@ const make=()=>{
   const pub=publicKey.export({format:'der',type:'spki'}).subarray(-32);
   return {secret:b58enc(Buffer.concat([seed,pub])),pub,address:b58enc(pub)};
 };
-// A versioned transaction shaped like Jupiter's: 1 signature slot (zeros), version byte, header, 2 accounts, then some bytes.
-const tx=(payer,n=1)=>Buffer.concat([Buffer.from([n]),Buffer.alloc(64*n),Buffer.from([0x80,n,0,1,2]),payer,Buffer.alloc(32,7),Buffer.alloc(40,9)]);
+// A versioned transaction shaped like Jupiter's (built in the real layout by tests/txfixture.mjs): 1 signature slot (zeros),
+// version byte, header, 2 accounts, then the Jupiter program index, one instruction and an empty lookup-table list.
+const tx=(payer,n=1)=>buildTx(payer,{signers:n,extra:[Buffer.alloc(32,7)]});
 
 test('a good secret loads and gives the right address; a wrong one does not',()=>{
   const k=make(),key=loadBotKey(k.secret);
