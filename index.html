@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#050810">
-<title>Ghost Trading Bot | Live Launch Terminal</title>
+<title>Ghost Dip | Live Launch Terminal</title>
 <style>
 :root{color-scheme:dark;--bg:#050810;--panel:#0b111c;--panel2:#101827;--line:#1b2638;--text:#e9f0fa;--muted:#7f8da3;--teal:#22e0d0;--green:#35e08a;--red:#ff6b7a;--purple:#8b7cff;--yellow:#f5c76a}
 *{box-sizing:border-box}
@@ -30,12 +30,14 @@ a{color:var(--teal)}
 .content{min-width:0;padding:0 24px 40px}
 .top{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .top .brand{display:none}
+.top .chip{justify-self:end}
+/* Phone: logo left, feed state right, the feed button on its own full-width row. */
 .ticker{flex:1;min-width:0;display:flex;gap:18px;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--muted)}
 .ticker b{color:var(--text)}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px;font-weight:700}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .dot.live{background:var(--green);box-shadow:0 0 10px var(--green)}
-.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 14px;border-radius:10px;font-weight:700}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 14px;border-radius:10px;font-weight:700;white-space:nowrap}
 .btn:hover:not(:disabled){border-color:#4c5d78}
 .btn.primary{background:linear-gradient(135deg,#6a5cff,#8b7cff);border-color:#8b7cff;color:#fff}
 .btn.go{background:linear-gradient(135deg,#19c8b8,#35e08a);border-color:#35e08a;color:#03140f}
@@ -63,6 +65,7 @@ a{color:var(--teal)}
 .tfs button{padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;font-size:12px}
 .tfs button.on{color:#fff;border-color:var(--purple);background:#1d1b44}
 .tablewrap{overflow-x:auto}
+.tablewrap:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:10px 14px;border-bottom:1px solid var(--line)}
 td{padding:11px 14px;border-bottom:1px solid #131c2b;white-space:nowrap}
@@ -86,7 +89,7 @@ tr.sel td{background:#14193a}
 .pills button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px;font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.top .chip{grid-column:2}.top #connectBtn{grid-column:1/-1;width:100%;min-height:44px}}
 .pills button,#tfs button{min-width:44px;min-height:44px}
 #tfs{flex-wrap:wrap}
 </style>
@@ -96,26 +99,15 @@ tr.sel td{background:#14193a}
   <defs>
     <linearGradient id="solg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient>
     <symbol id="ghostlogo" viewBox="0 0 64 64">
-      <title>Ghost Chat half-robot logo with cash and SOL</title>
-      <path d="M10 56V28C10 14 20 6 32 6s22 8 22 22v28l-6-5-5 5-5-5-5 5-5-5-5 5-5-5z" fill="#eef3ff"/>
-      <path d="M32 6c12 0 22 8 22 22v28l-6-5-5 5-5-5-5 5z" fill="#2b3a55"/>
-      <rect x="33" y="19" width="17" height="9" rx="3" fill="#22e0d0"/>
-      <circle cx="41.5" cy="23.5" r="2" fill="#03140f"/>
-      <path d="M33 36h16M33 40h12" stroke="#7f8da3" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M32 3v6" stroke="#22e0d0" stroke-width="2"/><circle cx="32" cy="3" r="2" fill="#22e0d0"/>
-      <ellipse cx="21" cy="24" rx="3.2" ry="4.2" fill="#0b111c"/>
-      <path d="M15 37q6 5 12 0" stroke="#0b111c" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <rect x="1" y="40" width="26" height="14" rx="2" fill="#35e08a" transform="rotate(-12 14 47)"/>
-      <circle cx="14" cy="47" r="4" fill="none" stroke="#03140f" stroke-width="1.5" transform="rotate(-12 14 47)"/>
-      <text x="14" y="50" text-anchor="middle" font-size="7" font-weight="800" fill="#03140f" transform="rotate(-12 14 47)" font-family="Arial">$</text>
-      <circle cx="52" cy="50" r="11" fill="#0b111c" stroke="url(#solg)" stroke-width="2"/>
-      <path d="M46.5 46.2h9.2l1.8 1.8h-9.2zM46.5 53.8h9.2l1.8-1.8h-9.2zM48.3 50h9.2l-1.8 1.8h-9.2z" fill="url(#solg)" transform="translate(-0.5 -1)"/>
+      <title>Ghost Dip logo: whale and ghost in one figure</title>
+      <!-- The fused picture lives in this mark, so the page keeps the drawn logo the browser check looks for. -->
+      <image href="assets/ghost-dip-fused.jpg" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid slice"/>
     </symbol>
   </defs>
 </svg>
 <div class="app">
   <aside class="sidebar" aria-label="Main navigation">
-    <a class="brand" href="#top"><svg role="img" aria-label="Ghost Trading Bot logo"><use href="#ghostlogo"/></svg><span><strong>GHOST TRADING</strong><small>PUMP.FUN TERMINAL</small></span></a>
+    <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><span><strong>GHOST DIP</strong><small>PUMP.FUN TERMINAL</small></span></a>
     <nav class="nav">
       <a class="on" href="#terminal">Terminal</a>
       <a href="#feedCard">Live feed</a>
@@ -129,7 +121,7 @@ tr.sel td{background:#14193a}
   </aside>
   <main class="content" id="top">
     <div class="top">
-      <a class="brand" href="#top"><svg role="img" aria-label="Ghost Trading Bot logo"><use href="#ghostlogo"/></svg><strong>GHOST TRADING</strong></a>
+      <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><strong>GHOST DIP</strong></a>
       <div class="ticker" aria-hidden="true"><span>Launches seen <b id="tkSeen">0</b></span><span>Trades seen <b id="tkTrades">0</b></span><span>Mode <b>PAPER</b></span></div>
       <span class="chip" id="feedChip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
       <button class="btn primary" id="connectBtn" type="button">Connect live feed</button>
@@ -152,12 +144,12 @@ tr.sel td{background:#14193a}
         </section>
         <section class="card" id="positions" aria-label="Open positions">
           <div class="head"><div><h2>Open positions</h2><p>Any number at once, each with its own take profit and stop loss.</p></div><button class="btn small sell" id="closeAllBtn" type="button">Close all</button></div>
-          <div class="tablewrap"><table><thead><tr><th>Token</th><th>Size</th><th>Entry</th><th>Now</th><th>Move</th><th>P&amp;L</th><th>TP / SL</th><th></th></tr></thead><tbody id="posBody"></tbody></table></div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="Open positions"><table><thead><tr><th>Token</th><th>Size</th><th>Entry</th><th>Now</th><th>Move</th><th>P&amp;L</th><th>TP / SL</th><th></th></tr></thead><tbody id="posBody"></tbody></table></div>
           <div class="empty" id="posEmpty">No open positions yet.</div>
         </section>
         <section class="card" id="history" aria-label="Closed trades">
           <div class="head"><div><h2>Closed trades</h2><p>Latest 50, saved in this browser.</p></div></div>
-          <div class="tablewrap"><table><thead><tr><th>Token</th><th>Size</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody id="histBody"></tbody></table></div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="Closed trades"><table><thead><tr><th>Token</th><th>Size</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody id="histBody"></tbody></table></div>
           <div class="empty" id="histEmpty">Nothing closed yet.</div>
         </section>
       </div>

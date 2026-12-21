@@ -1143,6 +1143,9 @@ jobs:
           // A failing test is reported, not a broken page: the final report shows the item as not proven.
           const CHECKS_FILE = "ghost-checks.json";
           const stepSay = (s) => Object.keys(s).filter((k) => k !== "with").map((k) => k + (s[k] === true ? "" : " '" + String(s[k]).slice(0, 60) + "'")).join(" ");
+          // Which action a step is: the first of these it has, in this order. runStep runs that one and the report records that
+          // one, so a step with two action keys ({reload: true, see: "x"}) is recorded as what ran (see), never as the reload.
+          const stepKind = (s) => ["click", "fill", "press", "see", "notSee", "go", "reload", "wait", "upload", "event", "shot"].find((k) => (k === "reload" ? s[k] === true : typeof s[k] === (k === "wait" ? "number" : "string"))) || "?";
           const firstVisible = async (locators) => {
             for (const l of locators) { const f = l.filter({ visible: true }).first(); if (await f.count().catch(() => 0)) return f; }
             return null;
@@ -1154,14 +1157,15 @@ jobs:
             }
           };
           const runStep = async (page, s) => {
-            if (typeof s.click === "string") {
+            const kind = stepKind(s);
+            if (kind === "click") {
               const b = await firstVisible([...["button", "link", "tab", "checkbox", "menuitem"].map((role) => page.getByRole(role, { name: s.click })), page.getByText(s.click)]);
               if (!b) return "couldn't find it on the page";
               await b.click({ timeout: 3000 });
               await page.waitForTimeout(WAIT * 500);
               return null;
             }
-            if (typeof s.fill === "string") {
+            if (kind === "fill") {
               // A box people type in or pick from, never a section that shares its label ("Title" on a heading area).
               const box = page.locator("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]:not([contenteditable=false])");
               const f = await firstVisible([page.getByLabel(s.fill).and(box), page.getByPlaceholder(s.fill).and(box), page.getByRole("textbox", { name: s.fill }), page.getByRole("combobox", { name: s.fill }).and(box)]);
@@ -1170,15 +1174,15 @@ jobs:
               else await f.fill(String(s.with ?? ""), { timeout: 3000 });
               return null;
             }
-            if (typeof s.press === "string") { await page.keyboard.press(s.press); await page.waitForTimeout(WAIT * 500); return null; }
-            if (typeof s.see === "string") return (await textShows(page, s.see, 4000)) ? null : "not on the page";
-            if (typeof s.notSee === "string") { await page.waitForTimeout(WAIT * 800); return (await page.getByText(s.notSee).filter({ visible: true }).count().catch(() => 0)) ? "still on the page" : null; }
-            if (typeof s.go === "string") { await page.goto(new URL(s.go, url).href, { waitUntil: "load" }); await page.waitForTimeout(WAIT * 600); return null; }
-            if (s.reload === true) { await page.reload({ waitUntil: "load" }); await page.waitForTimeout(WAIT * 800); return null; }
-            if (typeof s.wait === "number") { await page.waitForTimeout(Math.min(3000, Math.max(0, s.wait))); return null; }
+            if (kind === "press") { await page.keyboard.press(s.press); await page.waitForTimeout(WAIT * 500); return null; }
+            if (kind === "see") return (await textShows(page, s.see, 4000)) ? null : "not on the page";
+            if (kind === "notSee") { await page.waitForTimeout(WAIT * 800); return (await page.getByText(s.notSee).filter({ visible: true }).count().catch(() => 0)) ? "still on the page" : null; }
+            if (kind === "go") { await page.goto(new URL(s.go, url).href, { waitUntil: "load" }); await page.waitForTimeout(WAIT * 600); return null; }
+            if (kind === "reload") { await page.reload({ waitUntil: "load" }); await page.waitForTimeout(WAIT * 800); return null; }
+            if (kind === "wait") { await page.waitForTimeout(Math.min(3000, Math.max(0, s.wait))); return null; }
             // Screens the first picture can't show (29 Nov 2026: a library card only there after a file is opened, an install
             // prompt only there on a phone that offers to install): a test gets there and takes a picture of what it reached.
-            if (typeof s.upload === "string") {
+            if (kind === "upload") {
               if (typeof s.with !== "string") return "needs \"with\" (the file's text)";
               const box = page.locator("input[type=file]").first();
               if (!(await box.count().catch(() => 0))) return "no file box on the page";
@@ -1189,7 +1193,7 @@ jobs:
               await page.waitForTimeout(WAIT * 800);
               return null;
             }
-            if (typeof s.event === "string") {
+            if (kind === "event") {
               if (s.event !== "beforeinstallprompt") return "only beforeinstallprompt can be sent (the browser's offer to install the app)";
               await page.evaluate(() => {
                 const e = new Event("beforeinstallprompt", { cancelable: true });
@@ -1200,7 +1204,7 @@ jobs:
               await page.waitForTimeout(WAIT * 600);
               return null;
             }
-            if (typeof s.shot === "string") {
+            if (kind === "shot") {
               report.flowShots = report.flowShots || [];
               if (report.flowShots.length >= 3) return null; // at most 3 pictures from the tests
               const name = "flow-" + (report.flowShots.length + 1);
@@ -1254,6 +1258,7 @@ jobs:
                 result = "could not run (" + String(e.message).split("\n")[0] + ")";
               }
               report.flows.push({ item, result, for: forText });
+              report.flows.at(-1).steps = steps.map((s) => stepKind(s && typeof s === "object" ? s : {})); // its steps' kinds, in order: Ghost Code checks they test the outcome (outcome-check.ts)
               await within(context.close().catch(() => null), 10000);
             }
           };

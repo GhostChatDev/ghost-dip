@@ -1,10 +1,13 @@
+import {pipeline} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
 export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now so a replay's clock moves the day too
 // Named settings for the entry and the exits. Live and paper use these defaults, unchanged from before.
 // A replay may try other values per rule set (replay.mjs --rules file); the running bot never changes them by itself.
-export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1};
+// takeProfitPct: sell when the price is 20% over the entry price (fees still come off). stopLossPct: sell when the price is 8% under
+// the entry price (strict: checked on every trade and every scan, before the time rule). stopPct 12 stays as an outer backstop.
+export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,stopLossPct:8};
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
 export function rollover(b){if(b.day!==day()){b.day=day();b.daily=0;}}
 export async function request(url,options={},api=fetch){
@@ -58,11 +61,14 @@ export async function review(ai,q,key,save,api=fetch){
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,pass});
   ai.pending=null;save();return pass;
 }
-// Wraps review(): a timeout or unknown charge turns AI off (charge kept for review) and rules-only carries on.
+// Before a paper or live buy, once AI is switched on: five steps in order (research, decision, risk, execution, exit) in roles.mjs.
+// Code still sizes and places the order. A used-up allowance makes no entry: no model can be asked, so the pipeline fails.
+// A timeout or unknown charge turns AI off (the charge is kept) and rules-only carries on until `ai clear` and `ai on`:
+// that is what test 5a in tests/safety.test.mjs, on the main branch, requires. AI never switched on is the rules-only start (plan.md).
 export function gate(ai,key,save,paid,api=fetch){
   return async q=>{
     if(!paid()||ai.off)return true;
-    try{return await review(ai,q,key,save,api);}
+    try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };
 }
@@ -102,7 +108,10 @@ export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.price
 export function exitReason(b,q,live=false,r=RULES){
   const p=b.pos;
   const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
-  return q.cap>=r.exitCap?'market cap':net>=r.profitUsd?'profit':q.price<=p.price*((100-r.stopPct)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
+  const stop=Number.isFinite(r.stopLossPct)?r.stopLossPct:r.stopPct; // stopLossPct is the stop; stopPct only when it is missing
+  const target=Number.isFinite(r.takeProfitPct)&&q.price>=p.price*(1+r.takeProfitPct/100);
+  return q.cap>=r.exitCap?'market cap':net>=r.profitUsd||target?'profit'
+    :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
 // Called on every trade of the held coin (paper only). Returns the exit reason it sold for, else null.
 export async function exitOnTrade(b,q,running,r=RULES){

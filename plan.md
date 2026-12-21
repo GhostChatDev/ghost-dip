@@ -70,8 +70,16 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - **One decision path:** the live paper loop and replay both call `decide()` and `exitFromTrade()` in `engine.mjs`. Test P1 records a pretend live session and shows the replay makes the same trades (same time, size, price, fee, reason). Test P2 shows a recording cut short gives a prefix of the full trades, so replay cannot see the future (the clock is set to each event's received time before it is handled).
 - **Output:** per rule set: closed trades, wins, net after fees, fees, worst drawdown, cash (the same numbers as the desk, from the desk's own `report()`), plus how many days and coins it covered.
 - **Limits, said plainly:** replay cannot show how our own trades would have moved the price (it uses recorded prices as they were). It only has the coins the bot was watching (12 at most) and the DEX Screener rows it saw, so it is a sample, not the whole market. Old days with no recording cannot be replayed. A result is a guess, never a promise of profit.
-- **Live mode is unchanged.** Live still calls `step()` itself, with the default rules. Stakes, daily limits and the live gate are not touched.
+- **Live uses the same default rules as paper**, including the exits the owner chose on 2026-12-21 (stop at 8% under entry, take profit at 20% over entry, sell after 10 minutes). Live still calls `step()` itself with the default rules, and stakes, daily limits and the live gate are not touched by the AI work.
 - **One small change for old data:** `strategy.mjs` now reads its entry and exit numbers from `RULES` (same values as before). `day()` uses `Date.now()` so replay can move the day.
+
+## AI models and exit rules (added 2026-12-21)
+
+- **Research and decision:** `x-ai/grok-4.7` (Grok 4.7) on OpenRouter's normal chat endpoint. Research searches the web and is the only step that sees the coin's name and address. The decision gets numbers only (cap, buys, sells, change, volume) and must answer BUY.
+- **Final go:** `deepseek/deepseek-v4.1-flash-1214` must then answer OK, GO and ARMED for risk, execution and exit. Grok says no: DeepSeek is not called. Code, not a model, sizes and places every order.
+- Both real costs (`usage.cost`) count in the same $0.10 AI allowance. When the allowance is used up no entry is made. A timeout or unknown charge turns AI off and rules-only carries on until `ai clear` and `ai on`.
+- **Exits:** strict stop at 8% under entry; take profit when the price is 20% over the entry price (fees still come off that gain); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
+- Model ids: both exist on OpenRouter's live model list (checked 2026-12-21, each returned 200). What is not checked: a real call with a key. Tests use mocked replies, so the real cost of one entry is not measured; the xAI endpoints list web search at $0.005 a search. Grok's X search is not used (web search only).
 
 ## Not built yet
 
