@@ -3,7 +3,7 @@
 // Every service card shows the rule or prompt it works by (serviceRules.mjs, taken from the code that runs).
 import {SERVICE_RULES} from './serviceRules.mjs';
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ghost Dip · Paper desk</title><style>
+<title>Ghost Dip Desk · trading bot wallet</title><style>
 :root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
 *{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px}
 b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
@@ -15,7 +15,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;fl
 .id{display:flex;align-items:center;gap:14px}.logo{width:60px;height:60px;border-radius:14px;object-fit:cover}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
 h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--bad)}
-.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:120px;height:26px}
+.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:220px;height:48px}
 main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
 .col{display:grid;gap:12px}.right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.wide{grid-column:1/-1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
@@ -52,22 +52,31 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 #portfolio a{color:var(--accent,#9BB8FF)}
 @media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
-/* No motion. Nothing on this page animates or fades except the graph lines, which are redrawn from the data. Colours change at once. */
+/* Default view is the wallet: the balance, its line, the receipts on chain and the bot controls. The live feed is not shown.
+   "Show paper desk details" puts the paper panels back. Simple motion: only the balance number moves when the wallet goes
+   up or down (see drawBot); nothing else on the page animates, the graph lines are redrawn from the data. */
+#feedflow,#feedscan,.svc[data-k=feed]{display:none}
+#svc,#usdccard,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
+body.details #svc{display:grid}
+main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
+#botlog{max-height:340px}
+@media(max-width:900px){.bal svg{width:160px;height:36px}}
 </style>
-<div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
+<div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div>
   <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
- <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
+ <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
- <section class="card wide"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
- <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
+ <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
+ <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
+ <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
@@ -78,10 +87,10 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 <div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
 <div class="flow" style="margin-top:8px"><label class="sub" for="botack"><input type="checkbox" id="botack"> I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</label>
 <button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
-<div class="sub" id="botmsg" aria-live="polite">-</div><div class="scroll" id="botlog"></div></section>
- <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
- <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
- <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
+<div class="sub" id="botmsg" aria-live="polite">-</div><div class="cap" style="margin-top:10px">Receipts on chain · newest first · scroll</div><div class="scroll" id="botlog" tabindex="0" role="log" aria-label="Receipts on chain, newest first"></div></section>
+ <section class="card" id="pstats"><div class="cap">Stats from the session</div><div id="stats"></div></section>
+ <section class="card" id="plog"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
+ <section class="card wide" id="feedscan"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
 <div id="scans" hidden><p class="sub">Buy zone · the list starts at $7k but the bot buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
 <div class="cap" style="margin-top:12px">Traders in the last 5 minutes · view only, nothing here places a trade</div><div class="scroll" id="traders"></div>
 <div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
@@ -107,7 +116,7 @@ const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
-let last=null,seq=0,started=null;
+let last=null,seq=0,started=null,botPrev=null;
 function draw(s){
   last=s;const now=Date.now();
   const cl=v=>Math.max(0,Math.min(100,v||0));
@@ -251,6 +260,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
 $('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
+$('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
 // The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
 // The switch and the kill switch are sent with the wallet session token; the server refuses anyone else.
 function drawBot(s){
@@ -275,10 +285,18 @@ function drawBot(s){
   }):[el('p','sub','No bot trade yet.')]));
   if(on){
     // The header must say the same as the badge: real USDC, the bot's own wallet, never the paper book.
+    // Simple motion: when a new balance read is higher or lower than the last one, the number slides in from below or above
+    // and stays green or red until the next read. Nothing else moves.
+    const bal=b.funds?b.funds.usdc:null,diff=botPrev!==null&&bal!==null?bal-botPrev:null,moved=diff!==null&&Math.abs(diff)>1e-9;
     $('mode').textContent='BOT MODE · REAL USDC';$('mode').className='pill bad';
     $('modeline').textContent='BOT · real USDC from the bot wallet · you can lose all of it · every trade logged with its chain receipt';
     $('foot').textContent='BOT MODE: the bot trades real USDC from its own server wallet (1 USDC a buy). Past results do not predict real ones. Not financial advice.';
-    $('cash').textContent=b.funds?usdc(b.funds.usdc):'- USDC';$('started').textContent='BOT wallet balance · not the paper book';
+    $('cash').textContent=b.funds?usdc(bal):'- USDC';
+    $('cash').style.color=moved?(diff>0?'#2DE0A5':'#FF3B6B'):'';
+    if(moved&&typeof $('cash').animate==='function')$('cash').animate([{transform:'translateY('+(diff>0?'10px':'-10px')+')',opacity:.35},{transform:'none',opacity:1}],{duration:500,easing:'ease-out'});
+    $('spark').setAttribute('aria-label','Bot wallet USDC balance over time');
+    $('started').textContent='BOT wallet balance · not the paper book'+(moved?(diff>0?' · up ':' · down ')+usdc(Math.abs(diff))+' since the last read':'');
+    botPrev=bal;
     $('wl').textContent=(b.closed===1?'1 trade':b.closed+' trades')+' · '+b.wins+' W · '+b.losses+' L';
     $('real').disabled=true;$('real').setAttribute('aria-label','Bot is on: switch it to paper first');
   }
