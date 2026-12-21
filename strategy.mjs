@@ -5,7 +5,7 @@ export const positive=x=>Number.isFinite(x)&&x>0;
 export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now so a replay's clock moves the day too
 // Named settings for the entry and the exits. Live and paper use these defaults, unchanged from before.
 // A replay may try other values per rule set (replay.mjs --rules file); the running bot never changes them by itself.
-// takeProfitPct: sell when the price is 20% over the entry price (fees still come off). stopLossPct: sell when the price is 8% under
+// takeProfitPct: sell from 20% over the entry price (fees still come off). takeProfitMaxPct 80 is the band the owner asked to see; a gap past it still sells. stopLossPct: sell when the price is 8% under
 // the entry price (strict: checked on every trade and every scan, before the time rule). stopPct 12 stays as an outer backstop.
 export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,takeProfitMaxPct:80,stopLossPct:8};
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
@@ -131,7 +131,8 @@ export function exitReason(b,q,live=false,r=RULES){
   const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
   const stop=Number.isFinite(r.stopLossPct)?r.stopLossPct:r.stopPct; // stopLossPct is the stop; stopPct only when it is missing
   const up=p.price>0?(q.price/p.price-1)*100:0;
-  const target=Number.isFinite(r.takeProfitPct)&&up>=r.takeProfitPct&&(!Number.isFinite(r.takeProfitMaxPct)||up<=r.takeProfitMaxPct);
+  // Sell from +20% through +80%. A jump past +80% still sells: waiting would skip the profit.
+  const target=Number.isFinite(r.takeProfitPct)&&up+1e-9>=r.takeProfitPct;
   return q.cap>=r.exitCap?'market cap':net>=r.profitUsd||target?'profit'
     :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
