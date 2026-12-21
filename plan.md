@@ -78,7 +78,7 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - **Decision:** `typesafe/jev-1.16` on the OpenRouter Decisions API (`/api/v1/decisions`). It gets numbers only (cap, buys, sells, change, volume) and answers one yes/no question. A buy needs a yes probability of at least 0.7.
 - **Final go:** `deepseek/deepseek-v4.1-flash-1214` must then answer PASS. Jev says no: DeepSeek is not called. Code, not a model, sizes and places every order.
 - Both real costs (`usage.cost`) count in the same $0.10 AI allowance. A timeout or unknown charge turns AI off and rules-only carries on.
-- **Exits:** strict stop at 8% under entry; take profit when the net gain after fees is 20% of the buy cost (price must rise about 25%); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
+- **Exits:** strict stop at 8% under entry; take profit when the price is 20% over the entry price (fees still come off that gain); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
 - Not checked against the live services: tests use mocked replies. Not built yet: DeepSeek or Grok research from the web or X.
 
 ## Not built yet

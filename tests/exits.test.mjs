@@ -17,10 +17,17 @@ test('strict stop: -7% holds, -9% sells (before the old 12% backstop)',()=>{
   assert.equal(exitReason(held(),at(entry*0.91)),'stop');
 });
 
-test('take profit counts fees: +20% price is not enough, +25% is (net gain >= 20% of $5)',()=>{
-  // net = price*qty*0.99*0.9775 - 0.02 - 5. At +20%: 6*0.967725-5.02 = 0.786 < 1. At +25%: 7.5*... no: 6.25*0.967725-5.02 = 1.028 >= 1.
-  assert.equal(exitReason(held(),at(entry*1.20)),null);
-  assert.equal(exitReason(held(),at(entry*1.25)),'profit');
+test('take profit sells at +20% over the entry price, not before',()=>{
+  assert.equal(exitReason(held(),at(entry*1.19)),null);
+  assert.equal(exitReason(held(),at(entry*1.20)),'profit');
+  assert.equal(exitReason(held(),at(entry*1.22)),'profit');
+});
+
+test('replay refuses 0 for takeProfitPct and stopLossPct',async()=>{
+  const {loadRules}=await import('../engine.mjs');
+  assert.match(loadRules('{"takeProfitPct":0}').error,/takeProfitPct/);
+  assert.match(loadRules('{"stopLossPct":0}').error,/stopLossPct/);
+  assert.equal(loadRules('{"takeProfitPct":15,"stopLossPct":5}').error,null);
 });
 
 test('time rule still sells after 10 minutes',()=>{
