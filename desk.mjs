@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {day,valid,eligible,RULES} from './strategy.mjs';
 import {sortZone,followed} from './zone.mjs';
 import {recLine} from './record.mjs';
@@ -128,14 +128,32 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 
-export async function desk(port,snapshot,control){
-  const key=randomBytes(32).toString('hex');
+// Same length check without leaking the key through timing.
+const sameKey=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y);};
+// Hosted mode (opts.hosted): a public website. Anyone may load the page and read /status (paper numbers only, no keys).
+// Only a request with the owner's admin key (GHOST_ADMIN_KEY, at least 24 characters) may start or stop. No admin key set
+// means nobody can start or stop from the web. Listens on 0.0.0.0 so the host can reach it. Local mode is unchanged.
+export async function desk(port,snapshot,control,opts={}){
+  const hosted=!!opts.hosted;
+  const admin=hosted&&typeof opts.adminKey==='string'&&opts.adminKey.length>=24?opts.adminKey:null;
+  const key=hosted?admin:randomBytes(32).toString('hex');
   const server=createServer((req,res)=>{
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
+    if(hosted){
+      if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
+      if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
+      if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
+      if(req.method!=='POST')return deny(405);
+      if(!['/start','/stop','/status'].includes(req.url))return deny(404);
+      const auth=String(req.headers.authorization??'');
+      const isAdmin=!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin);
+      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1));}
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public'}));
+    }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);
@@ -148,7 +166,8 @@ export async function desk(port,snapshot,control){
     if(req.url!=='/status')control(req.url.slice(1));
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
   });
-  await new Promise((resolve,reject)=>server.once('error',reject).listen(port,'127.0.0.1',resolve));
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
+  if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};
   return {server,url:'http://127.0.0.1:'+server.address().port+'/#'+key};
 }
 

@@ -1,0 +1,26 @@
+# Render blueprint for the hosted paper desk (paper only). Paid: a disk needs a paid instance.
+# Secrets are set in the Render dashboard, never here: GHOST_ADMIN_KEY, OPENROUTER_API_KEY.
+services:
+  - type: web
+    name: ghost-dip-desk
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /health
+    disk:
+      name: ghost-dip-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: GHOST_HOSTED
+        value: "on"
+      - key: GHOST_DATA_DIR
+        value: /data
+      - key: GHOST_AUTOSTART
+        value: "on"
+      - key: GHOST_ADMIN_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GHOST_AI
+        value: "off"

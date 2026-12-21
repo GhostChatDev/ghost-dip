@@ -73,7 +73,8 @@ function draw(s){
   $('state').textContent=(s.running?'running':'stopped')+' · '+String(Math.floor(secs/3600)).padStart(2,'0')+':'+String(Math.floor(secs%3600/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
   const RUN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
   $('dot').className='dot'+(s.running?'':' off');$('run').innerHTML=s.running?PAUSE:RUN;
-  $('run').setAttribute('aria-label',s.running?'Stop the paper loop':'Start the paper loop');
+  $('run').setAttribute('aria-label',s.viewer==='public'?'Watch only: the owner starts and stops the paper loop':s.running?'Stop the paper loop':'Start the paper loop');
+  $('run').disabled=s.viewer==='public'; // hosted site: visitors watch, only the owner's admin key can start or stop
   $('coin').textContent='EXEC · '+short(s.traded);
   $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';

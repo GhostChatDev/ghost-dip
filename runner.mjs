@@ -11,7 +11,8 @@ import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
-const env=process.env, dir=join(homedir(),'.ghost-pump');
+// GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
+const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
 process.umask(0o077);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
@@ -152,14 +153,26 @@ process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
+  // GHOST_HOSTED=on: public website (anyone watches, GHOST_ADMIN_KEY starts/stops). Paper only: live is never armed here.
+  const hosted=env.GHOST_HOSTED==='on';
+  // GHOST_AI=on on a hosted server is the same consent as typing `ai on`, with the same key, unknown-charge and cap checks.
+  if(env.GHOST_AI==='on'){
+    if(!env.OPENROUTER_API_KEY||state.ai.pending||state.ai.spent+0.01>0.10)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or AI cap reached. Rules only.');
+    else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, capped at $0.10).');}
+  }
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}
-  });
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY});
   server=local.server;
-  if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
+  if(hosted){
+    console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: watch only, nobody can start or stop.'));
+    // GHOST_AUTOSTART=on: start scanning by itself after a restart (hosts restart servers), so the paper count keeps going.
+    if(env.GHOST_AUTOSTART==='on'&&!running){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
+  }
+  else if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
   else {
     fs.writeFileSync(join(dir,'desk.url'),local.url,{mode:0o600});
     console.log('Private paper link in ~/.ghost-pump/desk.url');
