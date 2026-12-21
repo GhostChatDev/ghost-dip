@@ -37,3 +37,28 @@ test('in real mode the desk reports the real book and the wallet balance, never 
   assert.equal(viewBook(false,st).name,'paper');
   assert.match(deskPage,/s\.balanceSol\.toFixed\(4\)\+' SOL'/);
 });
+
+test('portfolio: profit curve and receipts come from real fills only; paper fills are ignored',async()=>{
+  const {portfolio}=await import('../mode.mjs');
+  const sig='5'.repeat(88);
+  const b={halted:false,daily:-0.001,log:[
+    {mode:'paper',side:'buy',mint:'P',sol:9,fee:0},{mode:'paper',side:'sell',mint:'P',sol:99,fee:0},
+    {mode:'live',side:'buy',mint:'M1',sol:0.005,fee:0.00001,signature:sig,settled:1},
+    {mode:'live',side:'sell',mint:'M1',sol:0.007,fee:0.00001,signature:sig,settled:2},
+    {mode:'live',side:'buy',mint:'M2',sol:0.005,fee:0.00001,settled:3},
+    {mode:'live',side:'sell',mint:'M2',sol:0.004,fee:0.00001,settled:4}]};
+  const p=portfolio(b);
+  assert.equal(p.closed,2);assert.equal(p.wins,1);
+  assert.equal(p.net,0.001);
+  assert.deepEqual(p.curve,[0,0.002,0.001]);
+  assert.equal(p.receipts.length,4);assert.equal(p.receipts[0].side,'sell');assert.equal(p.receipts[3].signature,sig);
+  assert.equal(p.limits.dailyLossSol,0.006);
+  assert.equal(portfolio({log:[]}).receipts.length,0);
+});
+
+test('the page hides the scanning panels in real mode and shows receipts with a chain link',async()=>{
+  const {deskPage}=await import('../deskpage.mjs');
+  assert.match(deskPage,/body\.real #svc,body\.real main \.right>section:not\(#portfolio\)\{display:none\}/);
+  assert.match(deskPage,/solscan\.io\/tx\//);
+  assert.match(deskPage,/id="pfrisk"/);
+});
