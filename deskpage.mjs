@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Jev 1.16 decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 <div class="right">
  <section class="card wide"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="jev" style="margin-top:8px">-</div></section>
+ <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
  <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
@@ -82,12 +82,12 @@ function draw(s){
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
-  const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0],min=s.jevMin??0.7;
+  const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
    ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','Jev 1.16 decides on each entry','buys only when p ≥ '+min.toFixed(2),'last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
+   ['ai','ANALYST','Grok 4.7 decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
    ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
    ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING']];
@@ -113,9 +113,9 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('ring').style.setProperty('--v',t?score(t):0);$('score').textContent=t?String(score(t)):'-';
   $('verdict').textContent=t?(t.filter?'passes the rules → risk → execution':'below the entry rules → no trade'):'no coin in range';
   $('verdict').className='pill '+(t&&t.filter?'ok':'bad');
-  // Jev's own last answer, as it was logged (probability of yes, and whether it passed the threshold).
+  // Grok's own last decision, as it was logged (its word, and whether that passed).
   const jr=roles.find(r=>r.role==='decision');
-  $('jev').textContent=jr?'Jev 1.16 last said '+(jr.said??'-')+' → '+(jr.pass?'buy':'no buy')+' (needs p ≥ '+min.toFixed(2)+')':'Jev 1.16 has not decided on a coin yet.';
+  $('decide').textContent=jr?'Grok 4.7 last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy'):'Grok 4.7 has not decided on a coin yet.';
   // Position card: price line of the held coin with the entry and stop levels marked.
   const p=s.position;
   $('poscoin').textContent=short(s.traded);

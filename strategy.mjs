@@ -61,33 +61,14 @@ export async function review(ai,q,key,save,api=fetch){
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,pass});
   ai.pending=null;save();return pass;
 }
-// Decision model: TypeSafe Jev 1.16 on the OpenRouter Decisions API (not chat). It returns a typed yes/no
-// probability. Only numbers are sent, never token text. BUY only when the probability of yes is at least JEV_MIN.
-export const JEV_MODEL='typesafe/jev-1.16', JEV_MIN=0.7;
-export async function jev(ai,q,key,save,api=fetch){
-  if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||ai.spent+0.01>0.10)return false;
-  const {cap,buys,sells,change,volume}=q;
-  ai.pending={at:Date.now(),mint:q.mint,model:JEV_MODEL,role:'decision'};save();
-  const data=await request('https://openrouter.ai/api/v1/decisions',{
-    method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
-    body:JSON.stringify({model:JEV_MODEL,state:{usd_market_cap:cap,buys_5m:buys,sells_5m:sells,price_change_pct_5m:change,usd_volume_5m:volume},
-      questions:{buy:{type:'noul',instructions:'Is this Pump.fun coin showing sustained, broad buying demand that is safe enough to enter now?',
-        criteria:{true:'Many more buys than sells, steady positive change and real volume.',false:'Thin, one-sided, spiking or fading demand.'}}}})
-  },api);
-  const cost=data.usage?.cost;
-  if(!Number.isFinite(cost)||cost<0)throw Error('Unknown charge');
-  ai.spent+=cost;
-  const p=data.answers?.buy?.noul;
-  const pass=Number.isFinite(p)&&p>=JEV_MIN&&ai.spent<=0.1;
-  ai.log.push({...ai.pending,cost,p:Number.isFinite(p)?p:null,said:Number.isFinite(p)?'p='+p.toFixed(2):'no answer',pass});
-  ai.pending=null;save();return pass;
-}
-// Before a paper or live buy: five DeepSeek roles in order (research, decision, risk, execution, exit) in roles.mjs.
-// Code still sizes and places the order. A timeout or unknown charge turns AI off (charge kept) and rules-only carries on.
+// Before a paper or live buy, once AI is switched on: five steps in order (research, decision, risk, execution, exit) in roles.mjs.
+// Code still sizes and places the order. While AI is on, nothing is bought without all five steps: a no, a timeout, an unknown
+// charge or a used-up allowance makes no entry, and a failure keeps entries off until `ai clear` and `ai on`.
+// AI never switched on is the rules-only start (plan.md, "First human gate").
 export function gate(ai,key,save,paid,api=fetch){
   return async q=>{
-    if(!paid()||ai.off)return true;
-    // The allowance is used up: no model can be asked, so the pipeline fails the step and no entry is made. Every buy passes the five steps.
+    if(!paid())return true;
+    if(ai.off)return false;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };
