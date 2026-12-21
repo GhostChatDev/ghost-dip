@@ -1,5 +1,7 @@
 // The desk page. Built to match design/reference.jpg (see DESIGN.md). All values come from the worker snapshot;
 // a missing value shows "-". Scanned coins are hidden until the person presses "Show scanned coins".
+// Every service card shows the rule or prompt it works by (serviceRules.mjs, taken from the code that runs).
+import {SERVICE_RULES} from './serviceRules.mjs';
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ghost Dip · Paper desk</title><style>
 :root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
@@ -19,7 +21,7 @@ main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .card.on{border-color:var(--ok);box-shadow:0 0 18px rgba(45,224,165,.18)}
 .svc{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center}.svc svg{width:34px;height:34px;padding:8px;border-radius:9px;background:var(--track);stroke:var(--blue2);fill:none;stroke-width:2}
-.svc h2{margin:0;font-size:16px;letter-spacing:.04em}.svc[data-k=feed] h2,.svc[data-k=exec] h2{color:var(--ok)}.svc[data-k=scan] h2{color:var(--bad)}.svc[data-k=ai] h2{color:var(--purple)}.svc[data-k=risk] h2{color:var(--warn)}.svc[data-k=ledger] h2{color:var(--blue2)}.svc p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}.svc .hl{color:var(--blue2)}.svc .d{color:var(--muted);font-size:12px}
+.svc h2{margin:0;font-size:16px;letter-spacing:.04em}.svc[data-k=feed] h2,.svc[data-k=exec] h2{color:var(--ok)}.svc[data-k=scan] h2{color:var(--bad)}.svc[data-k=ai] h2{color:var(--purple)}.svc[data-k=risk] h2{color:var(--warn)}.svc[data-k=ledger] h2{color:var(--blue2)}.svc p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}.svc .rule{grid-column:1/-1;margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line);color:var(--text);font-size:12px}.svc[data-k=you] h2{color:var(--text)}.svc[data-k=you] svg{stroke:var(--muted)}.svc .hl{color:var(--blue2)}.svc .d{color:var(--muted);font-size:12px}
 .flow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}
 .step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.tabs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .step b{display:block;font-size:11px;letter-spacing:.02em}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
@@ -74,13 +76,14 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 </div></main>
 <footer class="sub" id="foot">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
 <script>
+const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
 const $=id=>document.getElementById(id);let key=location.hash.slice(1);
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
 const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
-const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14'};
+const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
 let last=null,seq=0,started=null;
@@ -147,8 +150,9 @@ function draw(s){
    ['ai','ANALYST','Grok 4.7 decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
    ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
    ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING']];
-  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));return c;}));
+   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING'],
+   ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
+  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
 const count=(n,w)=>n+' '+w+(n===1?'':'s');
 const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el('span','pill ok',tag));const i=el('i');i.append(icon(ICON_OF[name]));d.append(i,el('b',null,name),el('small',null,cap));return d;};

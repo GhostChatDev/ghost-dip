@@ -32,6 +32,7 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - replay.mjs
 - roles.mjs
 - runner.mjs
+- serviceRules.mjs
 - strategy.mjs
 - tests/auth.test.mjs
 - tests/auth2.test.mjs
@@ -40,5 +41,6 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - tests/hosted.test.mjs
 - tests/hostedlock.test.mjs
 - tests/mode.test.mjs
+- tests/rules.test.mjs
 - tests/smart.test.mjs
 - zone.mjs
