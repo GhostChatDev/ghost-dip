@@ -18,7 +18,7 @@ a{color:var(--teal)}
 .app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
 .sidebar{position:sticky;top:0;height:100vh;padding:20px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px;background:#070c15}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)}
-.brand svg,.brand img{width:46px;height:46px;flex:none;border-radius:10px}
+.brand svg{width:46px;height:46px;flex:none}
 .brand strong{display:block;font-size:15px;letter-spacing:.04em;line-height:1.1}
 .brand small{color:var(--muted);font-size:10px;letter-spacing:.12em}
 .nav{display:grid;gap:4px}
@@ -115,7 +115,7 @@ tr.sel td{background:#14193a}
 </svg>
 <div class="app">
   <aside class="sidebar" aria-label="Main navigation">
-    <a class="brand" href="#top"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEBLAEsAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAAwADADASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAMBAgQGBf/EACoQAAIBAwIEBQUBAAAAAAAAAAECEQADBBIhBTFBURMyYXGRFCKBscFS/8QAGQEAAwEBAQAAAAAAAAAAAAAAAAECAwQF/8QAGhEBAAMBAQEAAAAAAAAAAAAAAAECEQMSMf/aAAwDAQACEQMRAD8A4uiiitUiirBGKlgrFRzMbVAUkEgGBzPan5V5RRRRSSKfbxw+K94sftcLpUTE9T2H9pFSrFT+x3og4dgqWLdkIgYQoAHSeteVbwXxMu7dVkGMVJZT1HaKovHV0EvZOqdgDtHvWbM4n9RYa2qusnnPmHqK9C3Tnm78Y1paCsvXfsW8p2gsSmiI5f57j+1koJJAk8qK4LTstcwU6ziX76a7VssuoIDI3bsO9JrTjcQycS2UsXNKltXlBg7cvgfFSFl4XmsBGO+59B0n49aqOH5TOFW1qY2/EADAyvKedMHF8wFT4oYqQQWQE7RG/wCAffel2+IZNu5rW4NWjRJUHaZH5neaNk9RfwcnHtC7dtFUJ06pBExP6rPT8nNv5Sqt65KruFAgTAEwPYUign//2Q==" alt="Ghost Dip logo" width="46" height="46"><span><strong>GHOST DIP</strong><small>PUMP.FUN TERMINAL</small></span></a>
+    <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><span><strong>GHOST DIP</strong><small>PUMP.FUN TERMINAL</small></span></a>
     <nav class="nav">
       <a class="on" href="#terminal">Terminal</a>
       <a href="#feedCard">Live feed</a>
@@ -129,7 +129,7 @@ tr.sel td{background:#14193a}
   </aside>
   <main class="content" id="top">
     <div class="top">
-      <a class="brand" href="#top"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEBLAEsAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAAwADADASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAMBAgQGBf/EACoQAAIBAwIEBQUBAAAAAAAAAAECEQADBBIhBTFBURMyYXGRFCKBscFS/8QAGQEAAwEBAQAAAAAAAAAAAAAAAAECAwQF/8QAGhEBAAMBAQEAAAAAAAAAAAAAAAECEQMSMf/aAAwDAQACEQMRAD8A4uiiitUiirBGKlgrFRzMbVAUkEgGBzPan5V5RRRRSSKfbxw+K94sftcLpUTE9T2H9pFSrFT+x3og4dgqWLdkIgYQoAHSeteVbwXxMu7dVkGMVJZT1HaKovHV0EvZOqdgDtHvWbM4n9RYa2qusnnPmHqK9C3Tnm78Y1paCsvXfsW8p2gsSmiI5f57j+1koJJAk8qK4LTstcwU6ziX76a7VssuoIDI3bsO9JrTjcQycS2UsXNKltXlBg7cvgfFSFl4XmsBGO+59B0n49aqOH5TOFW1qY2/EADAyvKedMHF8wFT4oYqQQWQE7RG/wCAffel2+IZNu5rW4NWjRJUHaZH5neaNk9RfwcnHtC7dtFUJ06pBExP6rPT8nNv5Sqt65KruFAgTAEwPYUign//2Q==" alt="Ghost Dip logo" width="46" height="46"><strong>GHOST DIP</strong></a>
+      <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><strong>GHOST DIP</strong></a>
       <div class="ticker" aria-hidden="true"><span>Launches seen <b id="tkSeen">0</b></span><span>Trades seen <b id="tkTrades">0</b></span><span>Mode <b>PAPER</b></span></div>
       <span class="chip" id="feedChip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
       <button class="btn primary" id="connectBtn" type="button">Connect live feed</button>
