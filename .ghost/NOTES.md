@@ -24,9 +24,11 @@ Upgrade 1 only: recorder writes daily files with compression and disk cap; repla
 - .github/workflows/paper-worker.yml
 - engine.mjs
 - plan.md
+- record.mjs
 - replay.mjs
 - runner.mjs
 - tests/record.test.mjs
 - tests/replay-review.test.mjs
+- tests/replay-review2.test.mjs
 - tests/replay.test.mjs
 - tests/replaycli.test.mjs

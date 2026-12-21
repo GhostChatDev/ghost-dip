@@ -31,14 +31,23 @@ export function tapFeed(feed,emit){
   };
   return feed;
 }
-export const recordTick=(rec,dex,feedUp,held=null)=>rec.record('tick',{rows:keepDex(dex,held),feedUp:!!feedUp});
-// Wraps the entry review (the optional paid check). A BLOCKED answer is recorded, so replay blocks the same coin;
-// no record means "approved" (rules-only mode records nothing).
-export const recordReview=(rec,approve)=>!rec?approve:async q=>{
-  const pass=await approve(q);
-  if(!pass)rec.record('review',{mint:q?.mint,pass:false});
-  return pass;
-};
+export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick',{rows:keepDex(dex,held),feedUp:!!feedUp,blocked});
+// One paper scan, the way the live loop runs it. The inputs are taken FIRST and the scan is recorded with the time they were
+// taken, even though a slow paid review may finish seconds later (replay sorts by that time, so trades that arrived during
+// the review come after the scan, as they did for the decision). The record holds: the DEX rows (the held coin's row is
+// kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
+// coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
+// at the scan time, and the re-check uses the scan's own quote.
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES}){
+  const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[];
+  const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
+  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,
+    refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
+  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked},start);
+  return result;
+}
+// Written once when the bot starts: a crash records no Stop, so the next start says "stopped" until a scan proves otherwise.
+export const bootMarker=rec=>rec?.record('run',{running:false});
 
 // The clock replay uses: Date.now() returns the time we set. restore() puts the real clock back.
 export function installClock(start){
@@ -75,6 +84,7 @@ export function loadRules(text,name='default'){
   for(const [n,s] of Object.entries(sets))for(const [k,v] of Object.entries(s)){
     if(!RULE_KEYS.includes(k))return {sets:{},error:'unknown rule "'+k+'" in set "'+n+'". Allowed: '+RULE_KEYS.join(', ')};
     if(typeof v!=='number'||!Number.isFinite(v)||v<0)return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be a number, 0 or more'};
+    if(v===0&&['stake','stakePct','exitCap','timeMs','profitUsd'].includes(k))return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be above 0'};
     if(k==='stopPct'&&v>=100||k==='stakePct'&&v>1)return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
   }
   return {sets,error:null};
@@ -92,26 +102,32 @@ export async function replayRun(events,{sets={default:{}},cash=55}={}){
     const m=e.data?.mint;if(m&&(e.type==='token'||e.type==='trade'))coins.add(m);
   }
   const out={sets:{},days:days.size,coins:coins.size,events:list.length,from:[...days].sort()[0]??null,to:[...days].sort().pop()??null};
-  const clock=installClock(list[0]?.t??0);
+  // A scan is stamped with the time its inputs were taken, which can be earlier than events written before it: sort by time
+  // (stable, so equal times keep the order received).
+  const ordered=list.map((e,i)=>[e,i]).sort((a,c)=>a[0].t-c[0].t||a[1]-c[1]).map(x=>x[0]);
+  const clock=installClock(ordered[0]?.t??0);
   try{
     for(const [name,over] of Object.entries(sets)){
       const rules={...RULES,...over},b=book(cash),feed=createFeed();
-      // The live bot trades only while running. A recording that starts mid-session is assumed running until a run event says otherwise.
-      let running=true;const blocked=new Set(); // coins the live review blocked since the last scan
-      for(const e of list){
+      // The live bot trades only while running. Replay starts "not running" and a scan proves it is: a replay never holds a coin
+      // before its first scan, so a Stop or crash before the range cannot matter. Stop and a restart record running:false.
+      let running=false,errors=0;
+      for(const e of ordered){
         clock.set(e.t);
         const d=e.data;
-        if(e.type==='run')running=!!d?.running;
-        else if(e.type==='review'){if(d?.pass===false)blocked.add(d.mint);}
-        else if(e.type==='token')feed.addToken(d);
-        else if(e.type==='sol')feed.setSolUsd(d);
-        else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
-        else if(e.type==='tick'){
-          if(running)await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:async q=>!blocked.has(q.mint)});
-          blocked.clear();
-        }
+        try{
+          if(e.type==='run')running=!!d?.running;
+          else if(e.type==='token')feed.addToken(d);
+          else if(e.type==='sol')feed.setSolUsd(d);
+          else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
+          else if(e.type==='tick'){
+            running=true;
+            const blocked=new Set(d.blocked??[]);
+            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:async q=>!blocked.has(q.mint)});
+          }
+        }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }
-      out.sets[name]={book:b,rules};
+      out.sets[name]={book:b,rules,errors};
     }
   }finally{clock.restore();}
   return out;
@@ -126,7 +142,7 @@ export function formatReplay(out){
     let cost=0,wins=0;
     for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     L.push('Rule set "'+name+'": closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+' · fees: '+usd(r.fees)+
-      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:''));
+      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0));
   }
   L.push('Replay cannot show how our own trades would have moved the price: it uses the recorded prices as they were.');
   L.push('The bot only saw the coins and trades it was watching when it recorded, so this is a sample. Paper results are a guess, not a promise.');

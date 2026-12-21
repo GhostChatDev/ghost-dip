@@ -33,10 +33,11 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
   let errors=0,made=false;
   const bad=()=>{errors++;};
   return {
-    record(type,data){
+    // `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
+    record(type,data,at=undefined){
       try{
         if(!made){fs.mkdirSync(dir,{recursive:true,mode:0o700});made=true;}
-        const t=now();
+        const t=Number.isFinite(at)?at:now();
         fs.appendFileSync(join(dir,dayOf(t)+'.jsonl'),JSON.stringify({t,type,data})+'\n',{mode:0o600});
       }catch{bad();}
     },

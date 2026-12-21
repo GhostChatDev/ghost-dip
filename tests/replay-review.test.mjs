@@ -6,7 +6,7 @@ import os from 'node:os';
 import {join} from 'node:path';
 import {createRecorder,iterEvents} from '../record.mjs';
 import {createFeed} from '../feed.mjs';
-import {tapFeed,installClock,decide,exitFromTrade,recordTick,recordReview,replayRun} from '../engine.mjs';
+import {tapFeed,installClock,scanPaper,exitFromTrade,replayRun} from '../engine.mjs';
 import {book} from '../strategy.mjs';
 
 const mint='A'.repeat(40)+'pump',W='ABCDEFGHJKLMNPQRSTUV',T0=Date.UTC(2026,11,19,10,0,0);
@@ -22,7 +22,7 @@ async function session({stopAt=null,approve=async()=>true}={}){
     tapFeed(feed,(t,d)=>rec.record(t,d));
     let running=true;rec.record('run',{running:true});
     feed.setSolUsd(100);
-    const ask=recordReview(rec,approve);
+    const ask=approve;
     for(let i=0;i<24;i++){
       clock.set(T0+i*1000);
       if(i===stopAt){running=false;rec.record('run',{running:false});}
@@ -30,7 +30,7 @@ async function session({stopAt=null,approve=async()=>true}={}){
       if(feed.ingest({sig:'sig'+i+'x'.repeat(40),mint,wallet:'W'.repeat(43)+W[i%20],side:'buy',sol:1,tokens:1/price,price,time:Date.now()})&&running)
         await exitFromTrade(b,feed,mint,()=>running);
       clock.set(T0+i*1000+500);
-      if(running){await decide({b,feed,dex:[],feedUp:true,approve:ask});recordTick(rec,[],true);}
+      if(running)await scanPaper({rec,b,feed,dex:[],feedUp:true,approve:ask,running:()=>running});
     }
     return {dir,b};
   }finally{clock.restore();}

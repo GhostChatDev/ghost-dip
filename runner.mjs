@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {tapFeed,recordTick,recordReview,decide,exitFromTrade} from './engine.mjs';
+import {tapFeed,scanPaper,bootMarker,exitFromTrade} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -41,6 +41,7 @@ else console.log('[PAPER USD] Following '+traders.list.length+' wallet(s)'+(trad
 // GHOST_RECORD=off turns it off. The cap is GHOST_RECORD_CAP_BYTES (default 2 GB). A write error never stops the bot.
 const capEnv=Number(env.GHOST_RECORD_CAP_BYTES);
 const recorder=env.GHOST_RECORD==='off'?null:createRecorder({dir:join(dir,'record'),capBytes:Number.isFinite(capEnv)&&capEnv>0?capEnv:DEFAULT_CAP});
+bootMarker(recorder); // a crash records no Stop: every start says "stopped" until the first scan
 recorder?.maintain();const maintainTimer=recorder?setInterval(()=>recorder.maintain(),3600000):null;
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
@@ -117,11 +118,9 @@ async function tick(){
     let result;
     if(live)result=await step(b,rows,approve,refresh,()=>running,order,canBuy,entryOpts(true,feed?.status()));
     else{
-      // Same inputs replay gets: the feed's own quotes plus the DEX rows recorded in the tick. Paper buys need a fresh feed
-      // price, so the re-check uses the feed quote and needs no extra network call.
-      // Order matters for replay: a blocked review is recorded while deciding, then the scan itself. Stop and Start are recorded too.
-      result=await decide({b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve:recordReview(recorder,approve),running:()=>running,canBuy});
-      if(running)recorder&&recordTick(recorder,dexOnly,!!feed?.status().up,b.pos?.mint);
+      // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
+      // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
+      result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy});
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
