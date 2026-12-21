@@ -105,7 +105,8 @@ function draw(s){
   rb.disabled=s.viewer==='public'||s.running;
   rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
   if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
-  $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
+  if(real){$('cash').textContent=typeof s.balanceSol==='number'?s.balanceSol.toFixed(4)+' SOL':'- SOL';$('started').textContent='REAL wallet balance · not the paper book';}
+  else{$('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';}
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);
   $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';

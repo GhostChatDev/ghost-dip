@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {nextMode} from './mode.mjs';
+import {nextMode,viewBook} from './mode.mjs';
 import {createAuth} from './auth.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
@@ -178,7 +178,7 @@ if(dashboard){
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, capped at $0.10).');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...state.paper,mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent)},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent)},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){

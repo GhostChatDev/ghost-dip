@@ -28,3 +28,12 @@ test('the desk passes the risk tick to the control only when the header says acc
   await call();await call('accepted');await call('yes');
   assert.deepEqual(seen,[['mode',false],['mode',true],['mode',false]]);
 });
+
+test('in real mode the desk reports the real book and the wallet balance, never the paper book',async()=>{
+  const {viewBook}=await import('../mode.mjs');
+  const {deskPage}=await import('../deskpage.mjs');
+  const st={paper:{name:'paper'},live:{name:'real'}};
+  assert.equal(viewBook(true,st).name,'real');
+  assert.equal(viewBook(false,st).name,'paper');
+  assert.match(deskPage,/s\.balanceSol\.toFixed\(4\)\+' SOL'/);
+});

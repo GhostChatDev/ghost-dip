@@ -1,4 +1,6 @@
 // Decides what the desk's Paper/Real button does. Pure code: no network, no wallet, so it can be tested.
+// The book the desk reports: the real book in real mode, the paper book otherwise. Never the paper numbers under a REAL badge.
+export const viewBook=(live,state)=>live?state.live:state.paper;
 // Real is switched on only when ALL of these hold: the server is armed (TRADING_MODE=live plus keys), the paper gate is open,
 // this is the owner's own machine (not the hosted site), and the person ticked that they read the risks (RISKS.md).
 // Switching back to paper is always allowed. The result says what to do and what to tell the person.
