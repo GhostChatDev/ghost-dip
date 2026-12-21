@@ -1,12 +1,21 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {day,valid,eligible,RULES} from './strategy.mjs';
-import {sortZone,followed} from './zone.mjs';
+import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
+import {MODEL} from './roles.mjs';
 import {deskPage} from './deskpage.mjs';
+import {start as usdcStart,submit as usdcSubmit,confirm as usdcConfirm,dropOrder} from './usdcdesk.mjs';
 // The Ghost Dip logo (assets/ghost-dip-fused.jpg), served from this worker only.
 const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url));
+// The two browser libraries the page needs to sign in a wallet and to sign a swap: Solana web3.js and the WalletConnect
+// Solana adapter. They are served from this worker only (no outside code is loaded by the page).
+// A library that is not in the folder is simply not served (404), and the page says so instead of failing to load.
+// The WalletConnect adapter is one big file (1.8 MB), so it is kept in four parts and joined here, in order.
+const lib=name=>{try{return readFileSync(new URL('./assets/vendor/'+name,import.meta.url));}catch{return null;}};
+const parts=name=>{const p=[1,2,3,4].map(i=>lib(name+'.'+i));return p.every(Boolean)?Buffer.concat(p):null;};
+const vendor={'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':parts('walletconnect-solana.min.js')};
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -120,22 +129,92 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
-    roles:aiLog.slice(-15).reverse(),rules:RULES,
+    roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
-    zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
-    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),
+    zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),
+    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),smart:Number.isInteger(q.smart)?q.smart:null,
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 
-export async function desk(port,snapshot,control){
-  const key=randomBytes(32).toString('hex');
-  const server=createServer((req,res)=>{
+// Same length check without leaking the key through timing.
+const sameKey=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y);};
+// Hosted mode (opts.hosted): a public website. Anyone may load the page and read /status (paper numbers only, no keys).
+// Only a request with the owner's admin key (GHOST_ADMIN_KEY, at least 24 characters) may start or stop. No admin key set
+// means nobody can start or stop from the web. Listens on 0.0.0.0 so the host can reach it. Local mode is unchanged.
+export async function desk(port,snapshot,control,opts={}){
+  const hosted=!!opts.hosted;
+  const admin=hosted&&typeof opts.adminKey==='string'&&opts.adminKey.length>=24?opts.adminKey:null;
+  const key=hosted?admin:randomBytes(32).toString('hex');
+  // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
+  const readJson=req=>new Promise(done=>{
+    let s='',over=false;
+    const finish=v=>{if(!over){over=true;done(v);}};
+    req.on('data',d=>{if(over)return;s+=d;if(s.length>20000){finish(null);req.pause();}}); // a signed swap is a few thousand characters
+    req.on('end',()=>{if(over)return;try{finish(JSON.parse(s||'{}')??{});}catch{finish({});}});
+    req.on('error',()=>finish({}));
+    req.on('close',()=>finish({}));
+  });
+  // Wallet sign-in and the owner's own AI key. The key goes to the runner's memory only: never to disk, never in /status.
+  const account=async(req,res,deny,host,tok,session)=>{
+    if(!hosted&&(req.headers.host!==host||req.headers.origin!=='http://'+host))return deny(403);
+    if(!opts.auth)return deny(404);
+    const json=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+    if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
+    const body=await readJson(req);
+    if(!body)return deny(413);
+    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):deny(403);}
+    // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
+    // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
+    // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).
+    const origin=req.headers.origin;
+    if(origin&&origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
+    if(hosted?!session:!(session||(key&&sameKey(tok,key))))return deny(403);
+    const k=typeof body.key==='string'?body.key.trim():'';
+    if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
+    control('aikey',{key:k});
+    return json(200,{ok:true});
+  };
+  const server=createServer(async(req,res)=>{
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://relay.walletconnect.com https://api.web3modal.org https://pulse.walletconnect.org; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
+    const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
+    const session=!!opts.auth?.isSession(tok);
+    if(req.method==='POST'&&['/auth/challenge','/auth/login','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
+    // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
+    if(req.method==='POST'&&req.url.startsWith('/usdc/')){
+      const U=opts.usdc;
+      const json=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+      if(!U)return deny(404);
+      if(!(session||(!hosted&&key&&sameKey(tok,key))))return deny(403);
+      if(req.headers.origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
+      const body=await readJson(req);
+      if(!body)return deny(413);
+      const u=U.state();
+      const api=U.api??fetch; // tests pass their own network stand-in; the worker uses the real network
+      const step=req.url==='/usdc/start'?await usdcStart(u,{owner:U.owner,mint:body.mint,usd:Number(body.usd)},U.jupiterKey,api):
+        req.url==='/usdc/submit'?await usdcSubmit(u,body,api):
+        req.url==='/usdc/confirm'?await usdcConfirm(u,api):req.url==='/usdc/drop'?dropOrder(u):null;
+      if(!step)return deny(404);
+      U.save();
+      return json(200,step);
+    }
+    if(hosted){
+      if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
+      if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
+      if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
+      if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
+      if(req.method!=='POST')return deny(405);
+      if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
+      const auth=String(req.headers.authorization??'');
+      const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
+      // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
+      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
+    }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);
@@ -143,12 +222,14 @@ export async function desk(port,snapshot,control){
     if(req.method==='GET'&&req.url==='/logo'){
       res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);
     }
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
-    if(!['/start','/stop','/status'].includes(req.url))return deny(404);
-    if(req.url!=='/status')control(req.url.slice(1));
-    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
+    if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host||!(req.headers.authorization==='Bearer '+key||session))return deny(403);
+    if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
+    if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
   });
-  await new Promise((resolve,reject)=>server.once('error',reject).listen(port,'127.0.0.1',resolve));
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
+  if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};
   return {server,url:'http://127.0.0.1:'+server.address().port+'/#'+key};
 }
 

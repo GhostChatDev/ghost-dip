@@ -1,0 +1,43 @@
+# Render blueprint for the hosted desk. Paper by default. Paid: a disk needs a paid instance.
+# Secrets are set in the Render dashboard, never here: GHOST_ADMIN_KEY, OPENROUTER_API_KEY.
+services:
+  - type: web
+    name: ghost-dip-desk
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /health
+    disk:
+      name: ghost-dip-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: GHOST_HOSTED
+        value: "on"
+      - key: GHOST_DATA_DIR
+        value: /data
+      - key: GHOST_AUTOSTART
+        value: "on"
+      - key: GHOST_ADMIN_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Your PUBLIC Solana address (not a key). Only this wallet can sign in to send its own AI key. Set it in the dashboard.
+      - key: OWNER_WALLET
+        sync: false
+      - key: GHOST_AI
+        value: "off"
+      # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
+      - key: JUPITER_API_KEY
+        sync: false
+      # WalletConnect sign-in from a phone. Set in the dashboard (a free project id from Reown); without it the button stays hidden.
+      - key: WALLETCONNECT_PROJECT_ID
+        sync: false
+      # Real SOL is off unless all three are set in the dashboard AND the owner signs in with OWNER_WALLET, the paper gate is open
+      # and the risks are ticked. Keep "paper" here: leaving these unset keeps the hosted site paper only.
+      - key: TRADING_MODE
+        value: "paper"
+      - key: PUMPPORTAL_API_KEY
+        sync: false
+      - key: WALLET_ADDRESS
+        sync: false

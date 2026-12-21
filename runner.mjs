@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {homedir} from 'node:os';
+import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
@@ -7,12 +7,20 @@ import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
-import {loadTraders} from './zone.mjs';
+import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
+import {nextMode,viewBook,portfolio} from './mode.mjs';
+import {createAuth} from './auth.mjs';
+import {fresh as usdcFresh} from './usdcdesk.mjs';
+import {LIMITS as USDC_LIMITS} from './usdc.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
-const env=process.env, dir=join(homedir(),'.ghost-pump');
-const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
+// GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
+const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
+// Hosted (GHOST_HOSTED=on): the lock lives in the container's own temp folder, not on the persistent disk, so a lock left by a
+// crash is gone when the host restarts the container. One worker per disk is kept by the host (render.yaml: one instance, a disk
+// attaches to one instance only). Local runs keep the lock next to state.json, as before.
+const file=join(dir,'state.json'), lock=env.GHOST_LOCK_FILE?env.GHOST_LOCK_FILE:env.GHOST_HOSTED==='on'?join(tmpdir(),'ghost-dip-worker.lock'):join(dir,'worker.lock');
 process.umask(0o077);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
 try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
@@ -26,6 +34,8 @@ if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid stat
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
 // from then, so both books cover the same time. Nothing is made up for the days before.
 if(!state.rules)state.rules=shadowBook(state.paper);
+// state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
+state.usdc=usdcFresh(state.usdc??{});
 function save(){
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
@@ -89,6 +99,10 @@ function ensureFeed(){
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
+const smartState={blocked:null};
+// The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
+let userKey=null;
+const aiKey=()=>userKey||env.OPENROUTER_API_KEY;
 async function tick(){
   if(!running||busy)return;
   busy=true;
@@ -117,7 +131,12 @@ async function tick(){
       rows=mergeRows(feed.quotes(),rows);feedLink.sync();
     }
     if(dashboard){sample=rows;at=Date.now();}
-    const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
+    // Smart wallets: when wallets are followed, a coin is bought only if at least one of them bought it in the last 5 minutes.
+    // `smart` = how many followed wallets bought it. The call count (buys in 5 minutes) is sent to the analyst with it.
+    const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
+    for(const r of rows)r.smart=followed(coinBy.get(r.mint),traders.list).length;
+    const aiGate=gate(state.ai,aiKey(),save,()=>paid);
+    const approve=smartApprove(aiGate,!live,traders.list.length>0,smartState);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
@@ -130,6 +149,9 @@ async function tick(){
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
+    // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
+    if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
+    if(!live&&!traders.list.length&&result.startsWith('Watching'))result+=' · smart-wallet rule is off: add traders.json to turn it on';
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
@@ -138,7 +160,7 @@ async function tick(){
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
-  } finally {busy=false;if(!running)live=false;}
+  } finally {busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);
@@ -150,16 +172,51 @@ schedule();
 function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
-  if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
+  // A real position or order in the saved state. On your own machine the desk still refuses: reconcile in the terminal first.
+  // On the hosted site the desk must come back after a restart, in real mode, so the owner can manage (or exit) the position.
+  const realOpen=!!(state.live.pos||state.live.pending);
+  if(realOpen&&env.GHOST_HOSTED!=='on')throw Error('Reconcile real wallet before running the paper desk');
+  if(realOpen){
+    if(!armed(env))throw Error('A real position or order is saved, but the server is not armed: add TRADING_MODE=live and the wallet keys, then start again');
+    live=true;
+    console.log('[REAL SOL] A real position or order was open when the server stopped. Real mode is on, not running: press Start to manage it.');
+  }
   const {desk,report}=await import('./desk.mjs');
+  // GHOST_HOSTED=on: public website (anyone watches, GHOST_ADMIN_KEY starts/stops). Paper only: live is never armed here.
+  const hosted=env.GHOST_HOSTED==='on';
+  // GHOST_AI=on on a hosted server is the same consent as typing `ai on`, with the same key, unknown-charge and cap checks.
+  if(env.GHOST_AI==='on'){
+    if(!env.OPENROUTER_API_KEY||state.ai.pending||state.ai.spent+0.01>0.10)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or AI cap reached. Rules only.');
+    else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, capped at $0.10).');}
+  }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
-  }),cmd=>{
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent)},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null,portfolio:portfolio(state.live)
+  }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
-    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}
-  });
+    else if(cmd==='aikey'&&typeof extra?.key==='string'){
+      if(state.ai.pending||state.ai.spent+0.01>0.10)say('AI key not used: unknown charge (type ai clear in the terminal) or AI cap reached.');
+      else {userKey=extra.key;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, capped at $0.10).');}
+    }
+    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
+    else if(cmd==='mode'&&!closing&&!busy&&!running){
+      // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
+      // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
+      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
+      live=m.live;say(m.say);
+    }
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET}),
+    // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
+    usdc:{owner:env.OWNER_WALLET,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
+      view:()=>({owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
+        open:state.usdc.open?{mint:state.usdc.open.mint,usd:state.usdc.open.usd,at:state.usdc.open.at,signature:state.usdc.open.signature??null}:null,
+        log:state.usdc.log.slice(-20).reverse()})}});
   server=local.server;
-  if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
+  if(hosted){
+    console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: watch only, nobody can start or stop.'));
+    // GHOST_AUTOSTART=on: start scanning by itself after a restart (hosts restart servers), so the paper count keeps going.
+    if(env.GHOST_AUTOSTART==='on'&&!running){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
+  }
+  else if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
   else {
     fs.writeFileSync(join(dir,'desk.url'),local.url,{mode:0o600});
     console.log('Private paper link in ~/.ghost-pump/desk.url');

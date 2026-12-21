@@ -30,10 +30,41 @@ export function loadTraders(text){
   return {list,skipped,error:null};
 }
 
+// Paper entry rule: with a followed-wallet list, no coin is bought unless at least one of those wallets bought it.
+// With NO list the rule is off (rules-only), or a fresh server would never trade and never reach the 200-close gate.
+// `state.blocked` holds the mint of the last coin refused for having no smart wallet, so the desk can say why.
+export const smartApprove=(aiGate,paper=true,hasList=true,state={})=>async q=>{
+  if(paper&&hasList&&!(Number.isInteger(q?.smart)&&q.smart>=1)){state.blocked=q?.mint??null;return false;}
+  state.blocked=null;
+  return aiGate(q);
+};
+
 // Followed wallets that BOUGHT this coin (top buyers and the last trades seen). A seller is not named.
 export function followed(c,traders){
   if(!c||!traders?.length)return [];
   // c.buyers = every wallet that bought in the window; older data without it falls back to the top buyers and the last trades.
   const buyers=new Set(c.buyers??[...(c.topBuyers||[]).map(b=>b.wallet),...(c.tape||[]).filter(x=>x.side==='buy').map(x=>x.wallet)]);
   return traders.filter(t=>buyers.has(t.address)).map(t=>t.name);
+}
+
+// Trader scan from the feed's own buyer lists: a view only, nothing here places a trade.
+// FOMO trader = a wallet that bought 3 or more different coins in the 5 minute window (chasing launches).
+// Pump.fun trader = a wallet ranked by SOL bought in the window on the coins the Pump.fun feed carries.
+// A wallet is counted only when it really bought (it is in a coin's `buyers` list). Missing buyer data gives empty lists.
+export function traderScan(coins=[],limit=10){
+  const by=new Map();
+  for(const c of coins){
+    for(const w of c?.buyers??[]){
+      if(typeof w!=='string'||!address(w))continue;
+      const t=by.get(w)??{wallet:w,coins:new Set(),sol:0};
+      t.coins.add(c.mint);by.set(w,t);
+    }
+    for(const b of c?.topBuyers??[]){const t=by.get(b.wallet);if(t&&Number.isFinite(b.sol))t.sol+=b.sol;}
+  }
+  const all=[...by.values()].map(t=>({wallet:t.wallet,coins:t.coins.size,sol:Number(t.sol.toFixed(4))}));
+  return {
+    fomo:all.filter(t=>t.coins>=3).sort((a,b)=>b.coins-a.coins||b.sol-a.sol).slice(0,limit),
+    pump:all.filter(t=>t.sol>0).sort((a,b)=>b.sol-a.sol||b.coins-a.coins).slice(0,limit),
+    wallets:all.length
+  };
 }
