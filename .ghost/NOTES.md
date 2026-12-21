@@ -7,12 +7,13 @@ robust.mjs has one pure function that reads the paper log and returns {closes, t
 
 ## Done
 - robust.mjs: pair buys with sells (same as liveGate), split 70/30, whole cents, mean + standard error + t, verdict real/luck/failed/not enough, missing-journal-l
-
-## Left
-- desk.mjs + deskpage.mjs: put robust on the status and print one line with '-' when there are no closes (in progress)
+- desk.mjs + deskpage.mjs: put robust on the status and print one line with '-' when there are no closes
 - tests/robust.test.mjs: exact numbers for the six cases, plus taking the formula out makes the real-edge case fail
 - Sandbox: run tests/robust.test.mjs, tests/safety.test.mjs, tests/desk.test.mjs, then check_app
 - Commit to the ghost-code branch, run check_ci, fix what it names
+
+## Left
+- (none)
 
 ## Decisions
 - Paper only. No price, balance, wallet or database code changes
