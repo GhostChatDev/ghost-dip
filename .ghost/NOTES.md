@@ -3,31 +3,30 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-The logo shows in the desk header; profit, loss, scanning and button presses each have a small motion; motion uses only transform and opacity, stops for reduced-motion and hidden tabs; tests pass; check_ci green on the last commit.
+Paper/Bot switch works and stays off unless server TRADING_MODE=live + owner wallet sign-in + risk tick; bot limits (per trade, open positions, daily loss, kill switch) are enforced before every order and tested with a fake network; paper and bot balances/logs are separate and labelled; no animation
 
 ## Done
-- Read the desk page: logo, styles, where profit/loss/scan state is set
-- Add the CSS motion and the small state hooks in deskpage.mjs
-- New test file for the motion rules, run related tests and check_app
-- Commit and check_ci
+- usdcbot.mjs + botkey.mjs: bot engine, limits, kill switch, send once, settle (11 tests pass, committed)
 
 ## Left
-- (none)
+- strategy.mjs/mode.mjs/audit.mjs: USDC option in step, nextBot rules, books check + tests (in progress)
+- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check
+- deskpage.mjs: Paper/Bot switch, bot panel; remove all motion except graphs; update motion test
+- RISKS.md, .env.example, render.yaml, README live-test steps
+- Run related tests + check_app + check_ci; look at screenshots
 
 ## Decisions
-- Paper only. No price, balance, wallet or database code changes
-- Tests go in a new file; existing tests and workflows are left alone
-- The new checks are advisory: they show a verdict on the desk and never place, size or block an order
-- X blocks robots (403), so I could not read the exact post: I will use the same author's desk rules found in search results (six separated seats, never approve y
+- Bot = autonomous USDC trading from a separate server-side bot wallet (BOT_WALLET_SECRET in env, never in the repo). Today the server holds no key and the owner
+- Motion: remove every animation and transition except the graphs (line draw/update), like design/reference.jpg. This forces edits to tests/motion.test.mjs, which
+- Small default limits: 1 USDC a trade, 1 open position, 3 USDC daily loss stop, kill switch. Same one-strategy rules as paper, same paper gate before live.
+- WalletConnect (or Phantom/Solflare) sign-in with OWNER_WALLET is the 'oauth': only that wallet can arm the bot. It stays off unless TRADING_MODE=live on the ser
 
 ## Files touched
-- audit.mjs
-- desk.mjs
-- deskpage.mjs
-- ghost-scratch/hostile-1.test.mjs
-- ghost-scratch/hostile-2.test.mjs
-- ghost-scratch/hostile-3.test.mjs
-- ghost-scratch/hostile-4.test.mjs
-- ghost-scratch/hostile-5.test.mjs
-- tests/audit.test.mjs
-- tests/motion.test.mjs
+- books.mjs
+- botkey.mjs
+- botmode.mjs
+- strategy.mjs
+- tests/botkey.test.mjs
+- tests/botmode.test.mjs
+- tests/usdcbot.test.mjs
+- usdcbot.mjs
