@@ -1,6 +1,8 @@
 // Live trade tape for Pump.fun coins. Pure data code: no network here (net.mjs does that), so tests use fake data.
 import {address} from './strategy.mjs';
 
+export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
+export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
 export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9};
 
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
@@ -58,7 +60,9 @@ export function createFeed({max=FEED}={}){
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
   // When full, forget the least useful coin: never the held one, never the one being added; coins with no recent
   // trade go first (oldest first), then the coin whose last trade is oldest.
-  const keepScore=(s,now)=>s.lastTrade>now-max.maxAgeMs?1e15+s.lastTrade:s.created;
+  // A coin the runner marked as priority in the last minute (DEX Screener $6k-15k) sits above brand-new coins with no trades.
+  const isPrio=(s,now)=>s.prio&&now-s.prio<PRIO_MS;
+  const keepScore=(s,now)=>s.lastTrade>now-max.maxAgeMs?1e15+s.lastTrade:isPrio(s,now)?1e14+s.prio:s.created;
   const slot=m=>{
     if(!mints.has(m))mints.set(m,{mint:m,curve:null,creator:null,created:Date.now(),trades:[],lastTrade:0});
     while(mints.size>max.maxMints){
@@ -74,7 +78,17 @@ export function createFeed({max=FEED}={}){
   };
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
-    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;if(t.prio)s.prio=Date.now();this.touch();},
+    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;if(t.prio)s.prio=Date.now();else this.touch();},
+    // DEX Screener rows ($6k-15k) become priority coins. Not a feed message: it never makes a silent feed look alive.
+    // At most maxSubs coins per call; the ones nearest to the buy range with the most buying come first.
+    addDex(rows){
+      const ok=rows.filter(r=>address(r?.mint)&&r.cap>=PRIO_CAP.min&&r.cap<=PRIO_CAP.max);
+      const near=r=>r.cap>=8000&&r.cap<=15000?1:0;
+      ok.sort((a,b)=>near(b)-near(a)||((b.buys||0)-(b.sells||0))-((a.buys||0)-(a.sells||0)));
+      const take=ok.slice(0,max.maxSubs);
+      for(const r of take)this.addToken({mint:r.mint,prio:true});
+      return take.length;
+    },
     ingest(t){
       const now=Date.now();
       if(!t||!address(t.mint)||!(t.sol>0)||!(t.price>0)||!(t.tokens>0)||!['buy','sell'].includes(t.side)||
@@ -100,7 +114,9 @@ export function createFeed({max=FEED}={}){
       const n=max.maxSubs,now=Date.now(),reserve=Math.floor(n/4);
       const all=[...mints.values()].filter(s=>s.mint!==held);
       const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>b.lastTrade-a.lastTrade);
-      const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>Math.max(b.created,b.prio||0)-Math.max(a.created,a.prio||0));
+      // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
+      const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
+        (isPrio(b,now)?b.prio-a.prio:b.created-a.created));
       const out=held&&mints.has(held)?[held]:[];
       out.push(...active.slice(0,Math.max(0,n-out.length-reserve)).map(s=>s.mint));
       out.push(...fresh.slice(0,Math.max(0,n-out.length)).map(s=>s.mint));
