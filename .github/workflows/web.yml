@@ -50,3 +50,5 @@ jobs:
         run: node tests/terminal.test.js
       - name: Run pump bot checks
         run: node tests/pumpbot.test.js
+      - name: Run paper worker checks
+        run: node --test tests/runner.test.mjs tests/desk.test.mjs tests/safety.test.mjs
