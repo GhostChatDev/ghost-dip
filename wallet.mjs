@@ -34,7 +34,8 @@ export async function send(b,q,side,reason,env,enabled,save,api=fetch){
   save(); // Never retry an ambiguous broadcast, even after a restart.
   const reply=await request('https://pumpportal.fun/api/trade?api-key='+encodeURIComponent(env.PUMPPORTAL_API_KEY),{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:side,mint:q.mint,
-      amount:buy?amount:b.pos.qty,denominatedInSol:String(buy),slippage:2,priorityFee:0.00001,pool:'pump',skipPreflight:'false'})
+      amount:buy?amount:b.pos.qty,denominatedInSol:String(buy),slippage:2,priorityFee:0.00001,
+      pool:!buy&&q.dex==='pumpswap'?'pump-amm':'pump',skipPreflight:'false'})
   },api);
   if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(reply.signature))throw Error('Unknown order');
   b.pending.signature=reply.signature;save();

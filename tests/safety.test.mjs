@@ -166,6 +166,23 @@ test('8. live stays locked unless 200 paper closes are net profitable after fees
   assert.equal(S.liveGate(paperLog(200,1.21),3).ok,false,'AI spend counts');
 });
 
+test('10. a sell goes to the market the coin trades on: pump-amm after migration, pump before',async()=>{
+  const pools=[];
+  const api=async(url,opts)=>{pools.push(JSON.parse(opts.body).pool);return ok({signature:sig});};
+  for(const [dex,want] of [['pumpswap','pump-amm'],['pumpfun','pump']]){
+    const b=S.book(0);b.owner=owner;
+    b.pos={mint,time:Date.now(),qty:500,cost:0.005,price:1e-5};
+    await W.send(b,quote(40000,{dex}),'sell','market cap',env,()=>true,()=>{},api);
+    assert.equal(pools.at(-1),want,dex);
+  }
+});
+
+test('10b. a buy always targets the launch market',async()=>{
+  let pool;const b=S.book(0);
+  await W.send(b,quote(10000,{dex:'pumpfun'}),'buy','signal',env,()=>true,()=>{},async(u,o)=>{pool=JSON.parse(o.body).pool;return ok({signature:sig});});
+  assert.equal(pool,'pump');
+});
+
 test('9. DEX Screener quotes say the price age is unknown, on the quote, report and page',async()=>{
   const rows=await S.scan([],async url=>ok(url.includes('profiles')?[{chainId:'solana',tokenAddress:mint}]:[row('pumpfun',{marketCap:10000,txns:{m5:{buys:20,sells:5}},priceChange:{m5:12},volume:{m5:900}})]));
   assert.equal(rows[0].priceAge,'unknown');
