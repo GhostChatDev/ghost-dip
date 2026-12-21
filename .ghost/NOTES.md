@@ -29,6 +29,7 @@ the router bug in the before-signing check has a test that failed before and pas
 - audit.mjs
 - botkey.mjs
 - botrun.mjs
+- design/reference.jpg
 - desk.mjs
 - deskpage.mjs
 - ghost-scratch/hostile-1.test.mjs
