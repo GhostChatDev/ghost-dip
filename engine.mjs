@@ -150,11 +150,19 @@ function approveFor(name,d,books,b){
   const blocked=new Set(d?.blocked??[]);
   if(!books||name!=='Rules+AI')return async q=>!blocked.has(q?.mint);
   const rows=Array.isArray(d?.ai)?d.ai:[];
+  for(const row of rows){
+    if(!row?.mint)continue;
+    const prev=b.aiMemo?.get(row.mint);
+    if(!prev){
+      if(!b.aiMemo)b.aiMemo=new Map();
+      b.aiMemo.set(row.mint,row);
+      const cost=Number(row.cost);
+      if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
+    }
+  }
   return async q=>{
-    const row=rows.find(x=>x?.mint===q?.mint);
+    const row=b.aiMemo?.get(q?.mint)??rows.find(x=>x?.mint===q?.mint);
     if(!row)return !blocked.has(q?.mint);
-    const cost=Number(row.cost);
-    if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
     return row.pass===true;
   };
 }
@@ -169,6 +177,7 @@ function pairBooks(out,events,cash){
 export const booksFrom=out=>out?.books??null;
 
 const usd=x=>(x<0?'-$':'$')+Math.abs(x).toFixed(2);
+const usdCost=x=>x===0?'$0.00':(x<0?'-$':'$')+Math.abs(x).toFixed(Math.abs(x)<0.01?4:2);
 // Plain-words result. The numbers come from the desk's own report(), so desk and replay never disagree.
 export function formatReplay(out){
   const L=['REPLAY · '+(out.from??'no data')+' to '+(out.to??'no data')+' · '+out.days+' day(s), '+out.coins+' coin(s), '+out.events+' recorded events'];
@@ -180,7 +189,7 @@ export function formatReplay(out){
     for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     const ai=s.aiCost??0;
     L.push((out.books?'':'Rule set "')+name+(out.books?':':':')+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
-      ' · AI cost: '+(ai===0?'$0.00':usd(ai))+' · net after fees and AI cost: '+usd(r.realized-ai)+' · fees: '+usd(r.fees)+
+      ' · AI cost: '+usdCost(ai)+' · net after fees and AI cost: '+usd(r.realized-ai)+' · fees: '+usd(r.fees)+
       ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0));
   }
   L.push('Replay cannot show how our own trades would have moved the price: it uses the recorded prices as they were.');

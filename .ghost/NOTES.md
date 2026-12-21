@@ -3,26 +3,28 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-no sell quote means no buy (test); both quotes means fill at quoted buy price, not DEX Screener price (test); desk shows both quotes for the open position; every existing test passes
+tests/books.test.mjs passes and shows both books share the same tape and starting cash; node replay.mjs --from 2026-12-21 --to 2026-12-21 prints both books with closed trades, wins, net after fees, AI cost, and net after fees and AI cost; existing tests still pass; wallet.mjs, limits, exit rules, an
 
 ## Done
-- Read repo files and the Jupiter docs page
-- tests/fills.test.mjs with a fake quote API
-- Quote client + engine/strategy change
-- Desk shows both quotes for open position
-- Run all tests, commit, check_ci
+- Read engine, replay, roles, plan, tests
 
 ## Left
-- (none)
+- Write tests/books.test.mjs first and see it fail (in progress)
+- Smallest engine + replay change for two books
+- Desk shows both books from the same data
+- Run replay and tests, report real numbers
 
 ## Decisions
-- A candidate with a missing or failed quote is skipped, with a logged reason
-- Paper only; no real orders
-- Quotes come from Jupiter GET /swap/v2/order (no key), read from the docs page first
+- Books are labelled Rules and Rules+AI, not the four books A to D in plan.md (those wait until their rules exist).
+- Both books use the same starting cash and the same recorded tape; only the entry decision differs (rules vs rules plus AI).
+- Replay uses recorded AI answers only and never calls the network.
+- The desk shows the same two books from live paper state, still paper only.
 
 ## Files touched
 - deskpage.mjs
 - engine.mjs
+- replay.mjs
 - runner.mjs
 - strategy.mjs
+- tests/books.test.mjs
 - tests/fills.test.mjs

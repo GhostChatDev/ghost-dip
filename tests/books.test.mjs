@@ -36,7 +36,7 @@ async function session({pass=true,cost=0.001,rising=20}={}){
       const price=i<rising?1e-7*(1+0.004*i):4e-7;
       if(trade(i,price)&&b.pos?.mint===mint)await exitFromTrade(b,feed,mint,()=>true);
       clock.set(T0+i*1000+500);
-      const ai=i===16?[answer(pass,cost)]:[];
+      const ai=i===14?[answer(pass,cost)]:[];
       await scanPaper({rec,b,feed,dex:[],feedUp:true,running:()=>true,ai});
     }
     return {dir,b,events:[...iterEvents(dir)]};
