@@ -5,6 +5,7 @@ import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
+import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
@@ -29,7 +30,7 @@ const dashboard=process.argv.includes('--desk');
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
-let balance=null,lastDecision=null,lastSaid=null;
+let balance=null,lastDecision=null,lastSaid=null,timer=null;
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(live?'[REAL SOL]':'[PAPER USD]',value);
@@ -44,7 +45,8 @@ function status(){
     stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
-function stop(){running=false;confirming=false;lastDecision=null;}
+// Stop forgets the last printed answer, so the first scan after Start updates the status line again.
+function stop(){running=false;confirming=false;lastDecision=null;lastSaid=null;}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
 let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
@@ -70,8 +72,7 @@ async function tick(){
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
-  // A limit or a blocked buy is the cause, not an error: do not print it as a failure.
-  const expected=/^(Limit reached|Feed down|Feed off|Data unavailable|No candidate)/;
+
   let canBuy=true;
   try {
     if(live){
@@ -108,10 +109,14 @@ async function tick(){
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
   } finally {busy=false;if(!running)live=false;}
 }
-// Scan every SCAN_MS (default 5 s, was 15 s). The buy rules, stake, daily limits and live gate are unchanged.
-const SCAN_MS=positive(Number(env.SCAN_MS))?Number(env.SCAN_MS):5000;
-const timer=setInterval(tick,SCAN_MS);
-function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
+// Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
+const paperMs=paperScanMs(env.SCAN_MS);
+function schedule(){
+  clearTimeout(timer);
+  timer=setTimeout(async()=>{try{await tick();}finally{schedule();}},nextScanMs(live,paperMs));
+}
+schedule();
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
