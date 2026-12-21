@@ -188,7 +188,8 @@ if(dashboard){
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
     else if(cmd==='mode'&&!closing&&!busy&&!running){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
-      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true});
+      // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
+      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true});
       live=m.live;say(m.say);
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET})});

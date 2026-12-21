@@ -175,7 +175,8 @@ export async function desk(port,snapshot,control,opts={}){
       if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
       const auth=String(req.headers.authorization??'');
       const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
-      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});}
+      // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
+      if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
       res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public'}));
     }
     if(req.headers.host!==host)return deny(403);
