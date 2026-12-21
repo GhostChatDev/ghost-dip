@@ -137,3 +137,25 @@ export async function refreshSolUsd(feed,fetchFn=fetch){
     feed.setSolUsd(p);return true;
   }catch{return false;}
 }
+
+// DEX Screener paid orders for one coin (free, 60 per minute). 'yes' = at least one approved, processing or on-hold order.
+// Anything that is not a clear list is 'unknown': never shown as "no" and never as "safe".
+export function paidStatus(list){
+  if(!Array.isArray(list))return 'unknown';
+  return list.some(o=>o&&['approved','processing','on-hold'].includes(o.status))?'yes':'no';
+}
+
+// Check the paid status of coins that are unknown or were checked more than 10 minutes ago. At most `limit` per call:
+// the runner calls this once every 3 s (20 a minute), well under DEX Screener's 60 a minute.
+export async function refreshPaid(feed,mints,{fetchFn=fetch,limit=1,now=()=>Date.now()}={}){
+  const todo=feed.coins(now()).filter(c=>mints.includes(c.mint)&&c.paid==='unknown').slice(0,limit);
+  let done=0;
+  for(const c of todo){
+    try{
+      const res=await fetchFn('https://api.dexscreener.com/orders/v1/solana/'+c.mint,{signal:AbortSignal.timeout(8000)});
+      if(!res.ok)continue;
+      feed.setPaid(c.mint,paidStatus(await res.json()));done++;
+    }catch{/* stays unknown and is tried again later */}
+  }
+  return done;
+}

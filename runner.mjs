@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
-import {startFeed,refreshSolUsd} from './net.mjs';
+import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
@@ -46,7 +46,7 @@ function status(){
 }
 function stop(){running=false;confirming=false;lastDecision=null;}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
-let feed=null,feedLink=null,solTimer=null;
+let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||!running||b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
@@ -59,6 +59,8 @@ function ensureFeed(){
   feed=createFeed();
   feedLink=startFeed(feed,{onTrade,held:()=>state.paper.pos?.mint??null});
   void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
+  // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
+  paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
 async function tick(){
   if(!running||busy)return;
@@ -100,13 +102,13 @@ async function tick(){
   } finally {busy=false;if(!running)live=false;}
 }
 const timer=setInterval(tick,15000);
-function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);feedLink?.stop();terminal?.close();server?.close();}
+function shutdown(){stop();closing=true;clearInterval(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[]),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}

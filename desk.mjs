@@ -46,7 +46,8 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
     text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'. · '+
       (decision?.text?'Last loop (any coin, '+Math.max(0,Math.round((now-decision.at)/1000))+' s ago): '+decision.text:'Last loop: none since start')};
 }
-export function report(b,rows,feed=null,decision=null){
+// `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
+export function report(b,rows,feed=null,decision=null,live=[]){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
@@ -63,7 +64,7 @@ export function report(b,rows,feed=null,decision=null){
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
-    feedText:feedLine(feed),picks:pk,picksText:pk.text,
+    feedText:feedLine(feed),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
@@ -93,10 +94,10 @@ const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 <title>Ghost • Paper desk</title><style>
 *{box-sizing:border-box}body{background:#091119;color:#eff7ff;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1100px}
 header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:26px}h2{font-size:18px;margin:0 0 12px}small,footer{color:#a7bfd0}strong{color:#66ebbf;letter-spacing:2px;font-size:12px}
-section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
+section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}.wide{grid-column:1/-1}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
 <section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
-<main><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
+<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><div id="live"></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
 <footer>Live feed prices carry the time of the last trade we saw; DEX Screener gives no trade time: price age unknown, never bought on. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
@@ -115,6 +116,9 @@ async function load(action='status'){
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   el('line').setAttribute('points',c.map((v,i)=>[300*i/Math.max(1,c.length-1),95-90*(v-lo)/range].join(',')).join(' '));
   el('feed').textContent=s.feedText;el('picks').textContent=s.picksText||'';
+  const live=s.live||[];
+  el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
+  list('live',live.map(c=>c.mint+' · '+(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells+' · buyers in last 30 s: '+c.buyers30+' · top buyer: '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · creator sold: '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid: '+c.paid+' · '+(c.lastTrade?'last trade '+Math.max(0,Math.round((Date.now()-c.lastTrade)/1000))+' s ago':'no trades seen yet')),'No coins seen yet');
   el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
   el('alert').textContent=s.stuck?'STUCK POSITION: no price for '+s.stuck.mint+'. Check it by hand. ':'';
   el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';

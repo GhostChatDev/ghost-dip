@@ -3,7 +3,7 @@ import {address} from './strategy.mjs';
 
 export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
 export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
-export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9};
+export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9,paidMs:600000};
 
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
 export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Math.min(n,10)*(0.5+rand())));
@@ -53,7 +53,7 @@ export function mergeRows(feedQuotes,dexRows,now=Date.now(),maxAge=5000){
 }
 
 export function createFeed({max=FEED}={}){
-  const sigs=new Set(),noticed=new Set(),mints=new Map();
+  const sigs=new Set(),noticed=new Set(),mints=new Map(),paid=new Map();
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
   let heldMint=null;
@@ -137,6 +137,23 @@ export function createFeed({max=FEED}={}){
         buys:buys.length,sells,volume:t.reduce((a,x)=>a+x.sol,0)*solUsd,change:(mid/t[0].price-1)*100,liq:0};
     },
     quotes(now=Date.now()){return [...mints.keys()].map(m=>this.quote(m,now)).filter(Boolean);},
+    // Remember what DEX Screener answered about paid orders. Only 'yes' and 'no' are stored; a failed check stays unknown.
+    setPaid(mint,status){if(mint&&['yes','no'].includes(status))paid.set(mint,{status,at:Date.now()});},
+    // Every coin in memory, newest trade first: full address, who is buying, and the creator. Never shortened.
+    // topShare = the biggest single buyer's share of the buying; creatorSold null = creator unknown (never "no").
+    coins(now=Date.now()){
+      return [...mints.values()].map(s=>{
+        const t=recent(s.trades,max.windowMs,now),buys=t.filter(x=>x.side==='buy');
+        const by=new Map();for(const x of buys)by.set(x.wallet,(by.get(x.wallet)||0)+x.sol);
+        const total=buys.reduce((a,x)=>a+x.sol,0),p=paid.get(s.mint);
+        return {mint:s.mint,creator:s.creator,created:s.created,lastTrade:s.lastTrade,trades:t.length,buys:buys.length,sells:t.length-buys.length,
+          buyers30:new Set(buys.filter(x=>now-x.time<=30000).map(x=>x.wallet)).size,
+          topShare:total>0?Math.max(...by.values())/total:null,
+          creatorSold:s.creator===null?null:s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator),
+          cap:this.quote(s.mint,now)?.cap??null,
+          paid:p&&now-p.at<max.paidMs?p.status:'unknown'};
+      }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
+    },
     setLink(name,up,why=''){link[name]={up,why};},
     touch(){lastMsgAt=Date.now();},
     stats(){return {mints:mints.size,sigs:sigs.size};},
