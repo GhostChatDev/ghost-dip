@@ -38,11 +38,11 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 body{max-width:1320px;margin:0 auto;padding:0 20px 28px;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg)}
 .top{position:sticky;top:0;z-index:5;padding:12px 0;background:rgba(5,11,30,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 header{background:linear-gradient(135deg,#0E1B42,var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:18px 0 16px}
-.card{background:linear-gradient(180deg,#0D1838,var(--card));transition:border-color .18s,transform .18s}
+.card{background:linear-gradient(180deg,#0D1838,var(--card))}
 .card:hover{border-color:#2f4285}
 .card .cap,.flow .cap{color:var(--blue2)}
 .svc h2{font-weight:700}
-button{transition:background .18s,border-color .18s}button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
+button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
 .run{box-shadow:0 0 0 4px rgba(180,156,255,.18)}
 .pill{background:rgba(255,255,255,.03);font-weight:600}
 .bal b{letter-spacing:-.02em}
@@ -52,30 +52,7 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 #portfolio a{color:var(--accent,#9BB8FF)}
 @media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
-/* Motion. Light on purpose, for phones with 4-6 GB of memory: only transform and opacity move (plus one short text colour
-   flash), never width, height, blur or shadow. At most four things move at once, and only while the bot runs. Nothing moves for
-   people who ask for less motion. body[data-run] and body[data-pl] are set by draw(); a hidden tab is not painted by the browser. */
-header{position:relative;overflow:hidden}.run{position:relative}
-header::after{content:'';position:absolute;left:0;top:0;width:30%;height:2px;background:linear-gradient(90deg,transparent,var(--blue2),transparent);opacity:0;transform:translateX(-100%);pointer-events:none}
-.run::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--purple);opacity:0;pointer-events:none}
-button{transition:background .18s,border-color .18s,transform .1s}button:active:not(:disabled){transform:scale(.96)}
-body[data-run=on] header::after{animation:sweep 5s linear infinite}
-body[data-run=on] .run::after{animation:ring 2s ease-out infinite}
-body[data-run=on] .dot{animation:blink 1.6s ease-in-out infinite}
-body[data-run=on] .logo{animation:bob 3s ease-in-out infinite}
-body[data-pl=win] .logo{animation:hop .6s ease-out 2}
-body[data-pl=loss] .logo{animation:shake .5s ease-in-out 2}
-.win{--c:var(--ok)}.loss{--c:var(--bad)}
-.pop0{animation:popa 1.2s ease-out}.pop1{animation:popb 1.2s ease-out}
-@keyframes sweep{from{transform:translateX(-100%);opacity:.9}to{transform:translateX(340%);opacity:.9}}
-@keyframes ring{from{transform:scale(1);opacity:.6}to{transform:scale(1.5);opacity:0}}
-@keyframes blink{50%{opacity:.35}}
-@keyframes bob{50%{transform:translateY(-3px)}}
-@keyframes hop{40%{transform:translateY(-8px) scale(1.06)}}
-@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@keyframes popa{from{transform:scale(1.14);color:var(--c)}to{transform:scale(1)}}
-@keyframes popb{from{transform:scale(1.14);color:var(--c)}to{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* No motion. Nothing on this page animates or fades except the graph lines, which are redrawn from the data. Colours change at once. */
 </style>
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
 <header>
@@ -130,22 +107,9 @@ const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
-let last=null,seq=0,started=null,prevBook=null,flip=0,plTimer=null;
-// A closed trade gives one short flash: green for a win, red for a loss. The first draw after a page load never flashes,
-// so old results do not replay. Two class names take turns so the same animation can start again.
-function flash(kind){
-  flip^=1;
-  for(const id of ['wl','cash'])$(id).className='pop'+flip+' '+kind;
-  if(document.body)document.body.dataset.pl=kind;
-  clearTimeout(plTimer);
-  plTimer=setTimeout(()=>{for(const id of ['wl','cash'])$(id).className='';if(document.body)delete document.body.dataset.pl;},1400);
-}
+let last=null,seq=0,started=null;
 function draw(s){
   last=s;const now=Date.now();
-  if(document.body)document.body.dataset.run=s.running?'on':'off';
-  // Only the same book is compared: switching between paper and real changes the numbers without a new closed trade.
-  if(prevBook&&prevBook.mode===s.mode&&s.closed>prevBook.closed){if(s.wins>prevBook.wins)flash('win');else if(s.losses>prevBook.losses)flash('loss');}
-  prevBook={mode:s.mode,closed:s.closed,wins:s.wins,losses:s.losses};
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
