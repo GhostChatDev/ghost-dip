@@ -122,7 +122,9 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
     days.add(new Date(e.t).toISOString().slice(0,10));
     const m=e.data?.mint;if(m&&(e.type==='token'||e.type==='trade'))coins.add(m);
   }
-  const out={sets:{},days:days.size,coins:coins.size,events:list.length,from:[...days].sort()[0]??null,to:[...days].sort().pop()??null,cash,books:null};
+  const out={sets:{},days:days.size,coins:coins.size,events:list.length,from:[...days].sort()[0]??null,to:[...days].sort().pop()??null,cash,books:null,
+    // Does this tape hold any recorded AI answer? An older tape does not, so it cannot tell whether the AI helped.
+    tapeHasAi:list.some(e=>e.type==='tick'&&Array.isArray(e.data?.ai)&&e.data.ai.length>0)};
   // A scan is stamped with the time its inputs were taken, which can be earlier than events written before it: sort by time
   // (stable, so equal times keep the order received).
   const ordered=list.map((e,i)=>[e,i]).sort((a,c)=>a[0].t-c[0].t||a[1]-c[1]).map(x=>x[0]);
@@ -169,19 +171,19 @@ function approveFor(name,d,books,b){
     const asked=new Set(books?rows.map(x=>x?.mint):[]);
     return async q=>!blocked.has(q?.mint)||asked.has(q?.mint);
   }
-  // Rules+AI book: EVERY recorded answer costs its real cost; the latest answer for a coin is the one that decides.
-  if(!b.aiMemo)b.aiMemo=new Map();
+  // Rules+AI book: every answer recorded on THIS scan costs its real cost, and only an answer from this same scan can approve a
+  // buy. An answer is never carried to a later scan: the live loop asked the AI then, and a real AI book must ask (and pay) again.
+  // A scan with the ai field but no answer for the coin means the AI was not asked: no approval, no buy.
+  // An old tape (no ai field at all) has no answers: it follows the recorded blocks, and the printout says so.
+  const byMint=new Map();
   for(const row of rows){
     if(!row?.mint)continue;
-    b.aiMemo.set(row.mint,row);
+    byMint.set(row.mint,row);
     const cost=Number(row.cost);
     if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
   }
-  return async q=>{
-    const row=b.aiMemo.get(q?.mint);
-    if(!row)return !blocked.has(q?.mint);
-    return row.pass===true;
-  };
+  if(!Array.isArray(d?.ai))return async q=>!blocked.has(q?.mint);
+  return async q=>byMint.get(q?.mint)?.pass===true;
 }
 const aiSpent=new Map();
 function pairBooks(out,events,cash){
@@ -199,13 +201,14 @@ const usdCost=x=>x===0?'$0.00':(x<0?'-$':'$')+Math.abs(x).toFixed(Math.abs(x)<0.
 // Plain-words result. The numbers come from the desk's own report(), so desk and replay never disagree.
 export function formatReplay(out){
   const L=['REPLAY · '+(out.from??'no data')+' to '+(out.to??'no data')+' · '+out.days+' day(s), '+out.coins+' coin(s), '+out.events+' recorded events'];
-  const line=(label,s)=>{
+  const noAi=!!out.books&&!out.tapeHasAi;
+  const line=(label,s,aiUnknown=false)=>{
     const r=report(s.book,[]);
     let cost=0,wins=0;
     for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     const ai=s.aiCost??0;
     return label+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
-      ' · AI cost: '+usdCost(ai)+' · net after fees and AI cost: '+usdCost(r.realized-ai)+' · fees: '+usd(r.fees)+
+      ' · AI cost: '+(aiUnknown?'not recorded':usdCost(ai))+' · net after fees and AI cost: '+(aiUnknown?'not recorded':usdCost(r.realized-ai))+' · fees: '+usd(r.fees)+
       ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0);
   };
   // Named rule sets stay, so an old replay that asks for "today" and "early" still prints them.
@@ -216,7 +219,8 @@ export function formatReplay(out){
     L.push(line('Rule set "'+name+'":',s));
   }
   if(out.books){
-    for(const name of ['Rules','Rules+AI']){const s=out.sets[name];if(s)L.push(line(name+':',s));}
+    for(const name of ['Rules','Rules+AI']){const s=out.sets[name];if(s)L.push(line(name+':',s,noAi&&name==='Rules+AI'));}
+    if(noAi)L.push('WARNING: this recording holds no AI answers (it was made before they were saved, or the AI never ran). Both books follow the recorded blocks, so they show the same trades and the AI cost is not recorded. It cannot show whether the AI helps.');
   }
   L.push('Replay cannot show how our own trades would have moved the price: it uses the recorded prices as they were.');
   L.push('The bot only saw the coins and trades it was watching when it recorded, so this is a sample. Paper results are a guess, not a promise.');
