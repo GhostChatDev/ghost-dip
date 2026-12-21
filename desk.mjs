@@ -7,7 +7,46 @@ export function feedLine(f){
   if(!f.up)return 'FEED DOWN ('+(f.portal.up?'':'PumpPortal: '+f.portal.why+'. ')+(f.rpc.up?'':'Solana RPC: '+f.rpc.why+'. ')+'): no new buys. Exits keep running on DEX Screener prices.';
   return 'Feed live: '+f.mints+' coins watched, last trade '+(f.lastTradeAt?Math.round((Date.now()-f.lastTradeAt)/1000)+' s ago':'none yet')+'.';
 }
-export function report(b,rows,feed=null){
+// Why the first filter fails, in plain words (same numbers as eligible() in strategy.mjs).
+function failReason(q){
+  if(!(q.cap>=8000&&q.cap<=15000))return 'market cap is outside $8k–15k';
+  if(!Number.isInteger(q.buys)||q.buys<15)return 'only '+q.buys+' buys in 5 minutes (needs 15)';
+  if(!(q.buys>=2*q.sells))return 'sells ('+q.sells+') are more than half the buys ('+q.buys+')';
+  if(!(q.change>0))return 'price is not rising';
+  if(q.change>60)return 'price already rose '+Math.round(q.change)+'% (max 60%)';
+  if(!(q.volume>=500))return 'volume is only $'+Math.round(q.volume||0)+' (needs $500)';
+  return 'does not pass the filter';
+}
+// Counts for the desk: how many coins have a fresh (5 s) price, how many sit in $8k–15k, and why the best one was not bought.
+// `decision` = {text,at}: the bot's own last answer from step() (for example "Quote changed"), shown as it is, never guessed.
+export function picks(b,rows,feed,now=Date.now(),decision=null){
+  const age=q=>Number.isFinite(q.priceAt)?now-q.priceAt:null;
+  const isFresh=q=>age(q)!==null&&age(q)>=-1000&&age(q)<=5000;
+  const range=rows.filter(q=>q.cap>=8000&&q.cap<=15000);
+  // Best candidate = the coin the bot can weigh furthest: passes the filter with a fresh price, then passes the filter
+  // with an old price, then the rest; ties go to the most net buys.
+  const rank=q=>eligible(q)?(isFresh(q)?3:2):1;
+  const best=[...range].sort((a,c)=>rank(c)-rank(a)||((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
+  const tag=best?best.mint.slice(0,6)+'…: ':'';
+  let why;
+  if(b.pos)why='holding a coin: no new buys until it is sold';
+  else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
+  else if(!feed.up)why='feed is down: no new buys';
+  else if(!(b.cash>=10))why='cash is below $10: no new buys';
+  else if(b.day===day()&&!(b.daily>-2))why='daily limit reached: no new buys today';
+  else if(!best)why='no coin in the $8k–15k range right now';
+  else if(!eligible(best))why=tag+failReason(best);
+  else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
+  else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
+  else if(!isFresh(best))why=tag+'price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
+  else why=tag+'passes the entry rules and has a fresh price; the bot buys only when its price is above the last scan and the re-check holds';
+  const fresh=rows.filter(isFresh).length;
+  return {total:rows.length,fresh,inRange:range.length,mint:best?.mint??null,why,
+    // The bot's last loop answer is shown on its own, with its age: it may be about another coin.
+    text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'. · '+
+      (decision?.text?'Last loop (any coin, '+Math.max(0,Math.round((now-decision.at)/1000))+' s ago): '+decision.text:'Last loop: none since start')};
+}
+export function report(b,rows,feed=null,decision=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
@@ -19,11 +58,12 @@ export function report(b,rows,feed=null){
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
   }
+  const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
-    feedText:feedLine(feed),
+    feedText:feedLine(feed),picks:pk,picksText:pk.text,
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
@@ -55,7 +95,7 @@ const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:26px}h2{font-size:18px;margin:0 0 12px}small,footer{color:#a7bfd0}strong{color:#66ebbf;letter-spacing:2px;font-size:12px}
 section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
-<section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><div id="stats"></div>
+<section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
 <main><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
@@ -74,7 +114,7 @@ async function load(action='status'){
   el('stats').replaceChildren(...Object.entries({'Cash':s.cash,'Realized':s.realized,'Today UTC':s.today,'Open P&L':s.open,'7 days':s.week,'30 days':s.month,'Closed drawdown':s.drawdown,'Paper fees':s.fees}).map(([label,value])=>{const a=document.createElement('article'),b=document.createElement('b');a.textContent=label;b.textContent=usd(value);a.append(b);return a}));
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   el('line').setAttribute('points',c.map((v,i)=>[300*i/Math.max(1,c.length-1),95-90*(v-lo)/range].join(',')).join(' '));
-  el('feed').textContent=s.feedText;
+  el('feed').textContent=s.feedText;el('picks').textContent=s.picksText||'';
   el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
   el('alert').textContent=s.stuck?'STUCK POSITION: no price for '+s.stuck.mint+'. Check it by hand. ':'';
   el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';
