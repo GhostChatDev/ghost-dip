@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
-import {day,valid,eligible} from './strategy.mjs';
+import {day,valid,eligible,RULES} from './strategy.mjs';
 import {sortZone,followed} from './zone.mjs';
 import {recLine} from './record.mjs';
 
@@ -52,14 +52,14 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
 // `traders` = followed wallets from ~/.ghost-pump/traders.json: a name is shown only when that wallet bought the coin.
 // `rec` = recorder info {bytes,cap,files,errors} or null: shown on the desk as the record size.
-export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null){
-  let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[]){
+  let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
     fees+=fill.fee;
     if(fill.side==='buy'){cost=fill.price*fill.qty+fill.fee;continue;}
     const net=fill.qty*fill.price-fill.fee-cost;
-    realized+=net;closed++;curve.push(realized);
+    realized+=net;closed++;curve.push(realized);if(net>0)wins++;else if(net<0)losses++;
     if(now-fill.time<7*86400000)week+=net;
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
@@ -67,11 +67,19 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
-  return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
+  // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
+  const traded=b.pos?.mint??b.log.at(-1)?.mint??null;
+  const held=live.find(c=>c.mint===b.pos?.mint);
+  return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,wins,losses,
+    start:b.cash-realized+(b.pos?b.pos.cost:0),traded,
+    // Price move of the open position against its entry price, in percent (null when there is no position or no price).
+    move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
+    spark:held?.spark?.map(x=>x.p)??[],
+    roles:aiLog.slice(-15).reverse(),rules:RULES,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
-    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
+    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 

@@ -145,7 +145,7 @@ if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[]),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}
