@@ -8,11 +8,12 @@ Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE
 ## Done
 - Check the branch: run the bot tests again, see if runner.mjs and desk.mjs edits survived
 - runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check; commit with tests
-
-## Left
-- deskpage.mjs: Paper/Bot switch, bot panel with limits, kill switch and risk tick, labelled USDC (in progress)
+- deskpage.mjs: Paper/Bot switch, bot panel with limits, kill switch and risk tick, labelled USDC
 - Remove all motion except graphs; new test file for it; handle locked tests/motion.test.mjs
 - RISKS.md, .env.example, render.yaml, README: bot settings and a small live-test guide
+
+## Left
+- Wallet balance graph: the bot wallet's live USDC balance is the one moving thing (history in the bot book, line in the desk header and bot panel) (in progress)
 - Run related tests, check_app, check_ci; look at screenshots; list what was not checked
 
 ## Decisions
@@ -41,4 +42,6 @@ Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE
 - tests/botkey.test.mjs
 - tests/botroutes.test.mjs
 - tests/motion.test.mjs
+- tests/walletlog.test.mjs
 - usdcbot.mjs
+- walletlog.mjs

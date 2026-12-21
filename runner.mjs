@@ -19,6 +19,7 @@ import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
 import {nextBot,botGate,botView} from './botmode.mjs';
 import {booksBot,booksLine} from './books.mjs';
+import {addWalletPoint,walletSeries} from './walletlog.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
 const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
@@ -126,7 +127,7 @@ async function botTick(){
     const refresh=async mint=>(feed?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const r=await botCycle({b,key:botKey,jupKey:env.JUPITER_API_KEY,rows,approve:async()=>true,refresh,
       running:()=>running&&botOn&&!closing,save,feedUp:!!feed?.status().up});
-    if(r.funds!==undefined&&r.funds!==null)botFundsLast=r.funds;
+    if(r.funds!==undefined&&r.funds!==null){botFundsLast=r.funds;addWalletPoint(b,r.funds);}
     if(r.stop)stop();
     save();lastDecision={text:r.text,at:Date.now()};
     if(r.text!==lastSaid){lastSaid=r.text;say(r.text);}
@@ -230,7 +231,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,state.ai.spent),env)}),
-    botBooks:booksLine(booksBot(state.bot))
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot))
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){
