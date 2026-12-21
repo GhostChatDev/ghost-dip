@@ -19,65 +19,44 @@ const make=()=>{
 // A full snapshot from the desk's own report(), so the page gets every field it expects; only the numbers under test change.
 const snap=(extra={})=>({...report(book(55),[]),running:true,message:'Scanning',at:Date.now(),ai:0,...extra});
 
-test('1. the page marks running and stopped, so the scan motion only plays while the bot runs',()=>{
+// The owner asked for no motion on the desk except the graphs (like design/reference.jpg). These tests keep it that way.
+const css=deskPage.slice(deskPage.indexOf('<style>'),deskPage.indexOf('</style>'));
+
+test('1. the page CSS has no animation, no transition and no keyframes',()=>{
+  assert.doesNotMatch(css,/@keyframes|animation\s*:|animation-name|transition\s*:/);
+});
+
+test('2. the page script sets no motion hooks and no flash classes',()=>{
+  assert.doesNotMatch(deskPage,/dataset\.(run|pl)\b|data-run|data-pl|\bpop[01ab]\b|flash\(|requestAnimationFrame/);
+});
+
+test('3. drawing a running snapshot and then won and lost trades changes no animation state',()=>{
   const p=make();
   p.draw(snap({running:true}));
-  assert.equal(p.body.dataset.run,'on');
-  p.draw(snap({running:false}));
-  assert.equal(p.body.dataset.run,'off');
-});
-
-test('2. a closed winning trade flashes win, a closed losing trade flashes loss',()=>{
-  const p=make();
-  p.draw(snap());
-  assert.equal(p.body.dataset.pl,undefined,'no flash on the first draw');
   p.draw(snap({closed:1,wins:1,cash:57}));
-  assert.equal(p.body.dataset.pl,'win');
-  assert.match(p.el('wl').className,/pop\d win/);
   p.draw(snap({closed:2,wins:1,losses:1,cash:56}));
-  assert.equal(p.body.dataset.pl,'loss');
-  assert.match(p.el('cash').className,/pop\d loss/);
-});
-
-test('3. the same numbers drawn again do not flash, and the first draw after a reload never replays old trades',()=>{
-  const p=make();
-  p.draw(snap({closed:5,wins:3,losses:2}));
+  assert.equal(p.body.dataset.run,undefined);
   assert.equal(p.body.dataset.pl,undefined);
-  p.draw(snap({closed:5,wins:3,losses:2}));
-  assert.equal(p.body.dataset.pl,undefined);
+  assert.doesNotMatch(String(p.el('wl').className),/pop|win|loss/);
 });
 
-test('3b. switching between paper and real is not a new closed trade, so nothing flashes',()=>{
+test('4. the bot panel draws from the bot numbers: real USDC in bot mode, paper again when it is off',()=>{
   const p=make();
-  p.draw(snap({closed:3,wins:2,losses:1}));
-  p.draw(snap({mode:'live',closed:5,wins:4,losses:1,portfolio:null}));
-  assert.equal(p.body.dataset.pl,undefined,'a different book must not flash');
-  p.draw(snap({mode:'live',closed:6,wins:5,losses:1,portfolio:null}));
-  assert.equal(p.body.dataset.pl,'win','a new trade in the same book still flashes');
+  const bot={on:true,armed:true,address:'B'.repeat(44),funds:{usdc:12.5,sol:0.02},gate:{ok:true,reason:'ok'},kill:false,halted:false,daily:0,spent:0,pos:null,pending:null,closed:0,wins:0,losses:0,net:0,curve:[0],log:[],failed:0};
+  p.draw(snap({bot,botBooks:'Books: - (no trades yet)'}));
+  assert.equal(p.el('mode').textContent,'BOT MODE · REAL USDC');
+  assert.match(p.el('foot').textContent,/BOT MODE/);
+  assert.match(p.el('cash').textContent,/12\.5000 USDC/);
+  p.draw(snap({bot:{...bot,on:false}}));
+  assert.equal(p.el('mode').textContent,'PAPER MODE · SIMULATION');
 });
 
-test('4. two wins in a row take turns between two animation names, so the second flash plays too',()=>{
-  const p=make();
-  p.draw(snap());
-  p.draw(snap({closed:1,wins:1}));
-  const a=p.el('wl').className.split(' ')[0];
-  p.draw(snap({closed:2,wins:2}));
-  const b=p.el('wl').className.split(' ')[0];
-  assert.notEqual(a,b);
+test('5. the bot panel has its switch, kill switch and risk tick, all labelled REAL USDC',()=>{
+  for(const id of ['botcard','botsw','botkill','botack'])assert.match(deskPage,new RegExp('id="'+id+'"'));
+  assert.match(deskPage,/I read the risks and accept REAL USDC/);
 });
 
-test('5. the motion CSS moves only transform and opacity, and stops for reduced motion',()=>{
-  const css=deskPage.slice(deskPage.indexOf('/* Motion.'),deskPage.indexOf('</style>'));
-  assert.match(css,/prefers-reduced-motion:reduce/);
-  const frames=[...css.matchAll(/@keyframes (\w+)\{(.*?)\}\n/g)].map(m=>m[0]);
-  assert.ok(frames.length>=7,'the keyframes are there');
-  for(const f of frames)assert.doesNotMatch(f,/\b(width|height|top|left|blur|box-shadow|filter)\s*:/,'a heavy property moves in '+f.slice(0,24));
-  assert.doesNotMatch(css,/backdrop-filter|filter:blur/,'no blur in the motion');
-  assert.equal((css.match(/infinite/g)||[]).length<=4,true,'at most four things loop at once');
-});
-
-test('6. the logo is in the header and nothing in the motion is loaded from outside',()=>{
+test('6. the logo is in the header and nothing in the CSS is loaded from outside',()=>{
   assert.match(deskPage,/<img class="logo" src="\/logo" alt="Ghost Dip logo"/);
-  const css=deskPage.slice(deskPage.indexOf('/* Motion.'),deskPage.indexOf('</style>'));
   assert.doesNotMatch(css,/url\(|@import/);
 });

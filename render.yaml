@@ -41,3 +41,10 @@ services:
         sync: false
       - key: WALLET_ADDRESS
         sync: false
+      # USDC bot (REAL USDC from its own wallet). Needs TRADING_MODE=live too. Set in the dashboard only, never here.
+      # A separate wallet with only money you can lose. Leave unset to keep the bot off.
+      - key: BOT_WALLET_SECRET
+        sync: false
+      # Optional: lower the paper gate (0 to 199 closes) for a tiny live test. Leave unset for the full gate.
+      - key: BOT_MIN_CLOSES
+        sync: false

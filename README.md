@@ -6,6 +6,17 @@ A risk-first bot can be built. It should not be expected to make money. On the n
 
 This is research, not a trading system and not financial, legal, or tax advice. Nothing below is a promise of profit.
 
+## The USDC bot: a small live test
+
+The desk has a Paper/Bot switch and a bot panel. The bot trades REAL USDC from its own server wallet. It is off unless you set it up. Read [RISKS.md](RISKS.md) first. Nothing here was tested with real USDC: the tests use a fake Jupiter and a fake chain.
+
+1. Make a new wallet only for the bot. Send it a little USDC (a few) and about 0.01 SOL for network fees.
+2. On the server (never in the repository) set `TRADING_MODE=live`, `BOT_WALLET_SECRET` (the bot wallet key), `JUPITER_API_KEY` and `OWNER_WALLET` (your public address). See `.env.example`.
+3. For a first tiny test only, you may set `BOT_MIN_CLOSES` (0 to 199) to lower the paper gate. Remove it afterwards; it lowers a safety check.
+4. Open the desk, sign in with the owner wallet, tick "I read the risks and accept REAL USDC", press the bot switch, then Start.
+5. Limits: 1 USDC a buy, 1 open position, 5 USDC a day, buying stops at -0.5 USDC for the day. The kill switch stops all new buys at once.
+6. Check each trade's receipt link on the panel against the chain.
+
 ## 1. How pump.fun works today
 
 A coin is free to create. Supply is 1 billion tokens. Trading starts on a constant-product bonding curve seeded with virtual reserves (about 30 virtual SOL and about 1.073 billion virtual tokens), so the first buy is not infinitely expensive. Real SOL starts at zero. Price is `x / y` and rises with every buy [11].
@@ -225,3 +236,6 @@ Do not trade this live because it is written down. It is a testable hypothesis.
 **Where the evidence is weak:** any claim about average profit after graduation, the exact top-10 cutoff, the 15-minute wait, and the +30/+70 targets. Those are risk constraints chosen so a test can fail cheaply. They are not results. The strong evidence is the base rate, the bundle profits, the dev sell speed, and the cost stack. That evidence says most bots here are exit liquidity.
 
 If you want a next step inside Ghost Chat, the useful one is a one-page backtest spec (fields, filters, and the pass/fail table) before any bot code.
+
+---
+<img src="https://ghostchat.tech/icons/ghost-code-dev.png" width="20" height="20" alt="" align="top"> Built by [Ghost Code Dev](https://ghostchat.tech)
