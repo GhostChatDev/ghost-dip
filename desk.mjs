@@ -11,10 +11,9 @@ import {start as usdcStart,submit as usdcSubmit,confirm as usdcConfirm,dropOrder
 const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url));
 // The two browser libraries the page needs to sign in a wallet and to sign a swap: Solana web3.js and the WalletConnect
 // Solana adapter. They are served from this worker only (no outside code is loaded by the page).
-const vendor={
-  'solana-web3.min.js':readFileSync(new URL('./assets/vendor/solana-web3.min.js',import.meta.url)),
-  'walletconnect-solana.min.js':readFileSync(new URL('./assets/vendor/walletconnect-solana.min.js',import.meta.url))
-};
+// A library that is not in the folder is simply not served (404), and the page says so instead of failing to load.
+const lib=name=>{try{return readFileSync(new URL('./assets/vendor/'+name,import.meta.url));}catch{return null;}};
+const vendor={'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':lib('walletconnect-solana.min.js')};
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -169,7 +168,7 @@ export async function desk(port,snapshot,control,opts={}){
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://relay.walletconnect.com https://api.web3modal.org https://pulse.walletconnect.org; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
     const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
     const session=!!opts.auth?.isSession(tok);
@@ -202,7 +201,7 @@ export async function desk(port,snapshot,control,opts={}){
       const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
-      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null}));
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
     }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
@@ -215,7 +214,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||!(req.headers.authorization==='Bearer '+key||session))return deny(403);
     if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
-    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null}));
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
   if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};

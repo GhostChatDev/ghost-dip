@@ -3,15 +3,17 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Owner signs in with a Solana wallet (signature checked on the server), then sends their own AI key that stays in memory; tests and CI pass
+Real trading works for the signed-in owner on the hosted site under the same locks; a USDC buy can be prepared, signed in the wallet and recorded from its on-chain receipt; WalletConnect button exists when a project ID is set; tests, check_ci and check_app pass on the last commit
 
 ## Done
-- Live portfolio: real profit curve, on-chain receipts, risk limits
-- Service cards show their rule or prompt, plus YOU card
-- Scan FOMO traders and Pump.fun traders
+- (none)
 
 ## Left
-- USDC trading only: needs a real swap route, owner decision (in progress)
+- Real trading on the hosted site for the signed-in owner (armed server, gate, risks ticked) (in progress)
+- USDC end to end: desk endpoints, wallet signing in the page, receipt recorded
+- WalletConnect button (needs your project ID)
+- Privacy, disclaimer and terms of use on the desk
+- Run tests, check_ci and check_app on the last commit
 
 ## Decisions
 - AI on the server is switched on with GHOST_AI=on, with the same $0.10 cap and key checks as `ai on`.
@@ -45,5 +47,7 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - tests/smart.test.mjs
 - tests/traders.test.mjs
 - tests/usdc.test.mjs
+- tests/usdcdesk.test.mjs
 - usdc.mjs
+- usdcdesk.mjs
 - zone.mjs

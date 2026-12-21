@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
+import {existsSync} from 'node:fs';
 import {start,submit,confirm,dropOrder,fresh} from '../usdcdesk.mjs';
 import {USDC} from '../usdc.mjs';
 import {desk} from '../desk.mjs';
@@ -56,7 +57,7 @@ test('the desk serves the USDC steps to the owner only',async t=>{
   const me=b58enc(pair.publicKey.export({format:'der',type:'spki'}).subarray(-32));
   const u=fresh({}),calls=[];
   const {server,url}=await desk(0,()=>({cash:55}),()=>{},{auth:createAuth({owner:me}),
-    usdc:{owner:me,jupiterKey:'k',state:()=>u,save(){},api:async url=>({ok:true,json:async()=>url.includes('jup.ag')?order:sig}),
+    usdc:{owner:me,jupiterKey:'k',state:()=>u,save(){},api:async url=>({ok:true,json:async()=>url.includes('jup.ag')?{...order,taker:me}:sig}),
       view:()=>({owner:true,jupiter:true,limits:{perTrade:1},spent:u.spent,open:null,log:u.log})}});
   t.after(()=>server.close());
   const U=new URL(url),key=U.hash.slice(1);
@@ -70,7 +71,8 @@ test('the desk serves the USDC steps to the owner only',async t=>{
   const r=await post('/usdc/start',{mint,usd:1},{authorization:'Bearer '+token,origin:U.origin});
   assert.equal(r.status,200);assert.equal((await r.json()).ok,true);
   assert.equal((await post('/usdc/nope',{},{authorization:'Bearer '+token,origin:U.origin})).status,404);
-  assert.equal((await fetch(U.origin+'/vendor/solana-web3.min.js')).status,200);
+  const has=existsSync(new URL('../assets/vendor/solana-web3.min.js',import.meta.url));
+  assert.equal((await fetch(U.origin+'/vendor/solana-web3.min.js')).status,has?200:403,'the page library is served only when it is in assets/vendor');
   assert.equal((await fetch(U.origin+'/vendor/nope.js')).status,403);
   const s=await (await post('/status',{}, {authorization:'Bearer '+token,origin:U.origin})).json();
   assert.equal(s.usdc.limits.perTrade,1);

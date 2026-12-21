@@ -11,6 +11,8 @@ import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth} from './auth.mjs';
+import {fresh as usdcFresh} from './usdcdesk.mjs';
+import {LIMITS as USDC_LIMITS} from './usdc.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
@@ -32,6 +34,8 @@ if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid stat
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
 // from then, so both books cover the same time. Nothing is made up for the days before.
 if(!state.rules)state.rules=shadowBook(state.paper);
+// state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
+state.usdc=usdcFresh(state.usdc??{});
 function save(){
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
@@ -192,7 +196,12 @@ if(dashboard){
       const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true});
       live=m.live;say(m.say);
     }
-  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET})});
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET}),
+    // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
+    usdc:{owner:env.OWNER_WALLET,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
+      view:()=>({owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
+        open:state.usdc.open?{mint:state.usdc.open.mint,usd:state.usdc.open.usd,at:state.usdc.open.at,signature:state.usdc.open.signature??null}:null,
+        log:state.usdc.log.slice(-20).reverse()})}});
   server=local.server;
   if(hosted){
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: watch only, nobody can start or stop.'));
