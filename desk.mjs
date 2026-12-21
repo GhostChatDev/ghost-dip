@@ -59,11 +59,19 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[]){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
+  // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
+  // The live book is the only book the desk has, so a trade with no recorded AI answer is not counted for the AI book.
+  let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
   for(const fill of b.log){
     fees+=fill.fee;
-    if(fill.side==='buy'){cost=fill.price*fill.qty+fill.fee;continue;}
+    if(fill.side==='buy'){
+      cost=fill.price*fill.qty+fill.fee;
+      const a=aiLog.filter(x=>x&&x.mint===fill.mint&&!(x.at>fill.time)).at(-1);
+      aiOk=a?.pass===true;continue;
+    }
     const net=fill.qty*fill.price-fill.fee-cost;
     realized+=net;closed++;curve.push(realized);if(net>0)wins++;else if(net<0)losses++;
+    if(aiOk){aiClosed++;aiNet+=net;if(net>0)aiWins++;else if(net<0)aiLosses++;}
     if(now-fill.time<7*86400000)week+=net;
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
@@ -74,14 +82,12 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
   // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
   const start=b.cash-realized+(b.pos?b.pos.cost:0);
-  const lastAi=aiLog.filter(x=>x&&x.mint).at(-1);
-  const aiWaited=!!(lastAi&&lastAi.pass!==true);
   const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);
   const books={
     rules:{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))},
-    ai:{name:'Rules+AI',cash:start,closed:aiWaited?0:closed,wins:aiWaited?0:wins,losses:aiWaited?0:losses,
-      net:aiWaited?0:Number(realized.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
-      netAfterAi:Number(((aiWaited?0:realized)-aiCost).toFixed(6))}
+    ai:{name:'Rules+AI',cash:start,closed:aiClosed,wins:aiWins,losses:aiLosses,
+      net:Number(aiNet.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
+      netAfterAi:Number((aiNet-aiCost).toFixed(6))}
   };
   // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
   const traded=b.pos?.mint??b.log.at(-1)?.mint??null;

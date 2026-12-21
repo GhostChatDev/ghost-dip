@@ -38,12 +38,24 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null}){
-  const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[];
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null}){
+  const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
   const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
+  // The live loop passes its AI log: every answer the paid review wrote during THIS scan is recorded, one row per coin, with
+  // the real cost of all its steps. pass is the review's own verdict (it did not block the coin).
+  if(!ai&&Array.isArray(aiLog)){
+    const by=new Map();
+    for(const x of aiLog.slice(logFrom)){
+      if(!x?.mint)continue;
+      const row=by.get(x.mint)??{mint:x.mint,pass:!blocked.includes(x.mint),cost:0};
+      if(Number.isFinite(x.cost)&&x.cost>=0)row.cost+=x.cost;
+      by.set(x.mint,row);
+    }
+    ai=[...by.values()];
+  }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
   if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(recorded?{ai:recorded}:{})},start);
   return result;
@@ -119,13 +131,15 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
     aiSpent.clear();
     const run=books?{...sets,Rules:sets.Rules??sets.default??{},'Rules+AI':sets['Rules+AI']??sets.default??{}}:sets;
     for(const [name,over] of Object.entries(run)){
-      const rules={...RULES,...over},b=book(cash),feed=createFeed();
+      const rules={...RULES,...over},b=book(cash),feed=createFeed(),startCash=b.cash;
+      let tapeSeen=0,tapeSig=2166136261;
       // The live bot trades only while running. Replay starts "not running" and a scan proves it is: a replay never holds a coin
       // before its first scan, so a Stop or crash before the range cannot matter. Stop and a restart record running:false.
       let running=false,errors=0;
       for(const e of ordered){
         clock.set(e.t);
         const d=e.data;
+        tapeSeen++;for(const ch of e.t+':'+e.type)tapeSig=Math.imul(tapeSig^ch.charCodeAt(0),16777619)>>>0;
         try{
           if(e.type==='run')running=!!d?.running;
           else if(e.type==='token')feed.addToken(d);
@@ -138,7 +152,7 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }
-      out.sets[name]={book:b,rules,errors,aiCost:aiSpent.get(name)??0};
+      out.sets[name]={book:b,rules,errors,aiCost:aiSpent.get(name)??0,startCash,tapeSeen,tapeSig};
     }
     if(books)out.books=pairBooks(out,list.length,cash);
   }finally{clock.restore();}
@@ -148,20 +162,23 @@ export async function replayRun(events,{sets={default:{}},cash=55,books=false}={
 // Old ticks have no recorded answers: both books follow the recorded block, so old replays stay the same.
 function approveFor(name,d,books,b){
   const blocked=new Set(d?.blocked??[]);
-  if(!books||name!=='Rules+AI')return async q=>!blocked.has(q?.mint);
   const rows=Array.isArray(d?.ai)?d.ai:[];
+  // Rules book: a block that has a recorded AI answer was the AI's own block, so it does not apply here. A block with no
+  // AI answer (an old tape, or a rule) stays blocked in both books. Old ticks have no ai field: nothing changes for them.
+  if(!books||name!=='Rules+AI'){
+    const asked=new Set(books?rows.map(x=>x?.mint):[]);
+    return async q=>!blocked.has(q?.mint)||asked.has(q?.mint);
+  }
+  // Rules+AI book: EVERY recorded answer costs its real cost; the latest answer for a coin is the one that decides.
+  if(!b.aiMemo)b.aiMemo=new Map();
   for(const row of rows){
     if(!row?.mint)continue;
-    const prev=b.aiMemo?.get(row.mint);
-    if(!prev){
-      if(!b.aiMemo)b.aiMemo=new Map();
-      b.aiMemo.set(row.mint,row);
-      const cost=Number(row.cost);
-      if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
-    }
+    b.aiMemo.set(row.mint,row);
+    const cost=Number(row.cost);
+    if(Number.isFinite(cost)&&cost>=0){b.aiCost=(b.aiCost??0)+cost;aiSpent.set(name,(aiSpent.get(name)??0)+cost);}
   }
   return async q=>{
-    const row=b.aiMemo?.get(q?.mint)??rows.find(x=>x?.mint===q?.mint);
+    const row=b.aiMemo.get(q?.mint);
     if(!row)return !blocked.has(q?.mint);
     return row.pass===true;
   };
@@ -170,9 +187,10 @@ const aiSpent=new Map();
 function pairBooks(out,events,cash){
   const rules=out.sets.Rules,ai=out.sets['Rules+AI'];
   if(!rules||!ai)return null;
-  const one=(name,s)=>({name,cash,start:cash,events,tape:events,book:s.book,aiCost:s.aiCost,
+  // Cash and tape come from what each book was built from, not from the arguments, so two different tapes cannot look equal.
+  const one=(name,s)=>({name,cash:s.startCash,start:s.startCash,events:s.tapeSeen,tape:s.tapeSig,book:s.book,aiCost:s.aiCost,
     netAfterAi:Number((report(s.book,[]).realized-s.aiCost).toFixed(6))});
-  return {rules:one('Rules',rules),ai:one('Rules+AI',ai),tape:events};
+  return {rules:one('Rules',rules),ai:one('Rules+AI',ai),tape:events,sameTape:rules.tapeSig===ai.tapeSig&&rules.tapeSeen===ai.tapeSeen&&rules.startCash===ai.startCash};
 }
 export const booksFrom=out=>out?.books??null;
 
