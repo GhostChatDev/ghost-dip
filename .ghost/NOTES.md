@@ -3,25 +3,29 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-The logo shows in the desk header; profit, loss, scanning and button presses each have a small motion; motion uses only transform and opacity, stops for reduced-motion and hidden tabs; tests pass; check_ci green on the last commit.
+Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE=live + owner sign-in + risk tick; /bot and /kill are owner only and tested with a fake network; bot limits checked before every order; no animation except graphs; RISKS.md, .env.example, render.yaml, README updated; rel
 
 ## Done
-- Read the desk page: logo, styles, where profit/loss/scan state is set
-- Add the CSS motion and the small state hooks in deskpage.mjs
-- New test file for the motion rules, run related tests and check_app
-- Commit and check_ci
-
-## Left
 - (none)
 
+## Left
+- Check the branch: run the bot tests again, see if runner.mjs and desk.mjs edits survived (in progress)
+- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check; commit with tests
+- deskpage.mjs: Paper/Bot switch, bot panel with limits, kill switch and risk tick, labelled USDC
+- Remove all motion except graphs; new test file for it; handle locked tests/motion.test.mjs
+- RISKS.md, .env.example, render.yaml, README: bot settings and a small live-test guide
+- Run related tests, check_app, check_ci; look at screenshots; list what was not checked
+
 ## Decisions
-- Paper only. No price, balance, wallet or database code changes
-- Tests go in a new file; existing tests and workflows are left alone
-- The new checks are advisory: they show a verdict on the desk and never place, size or block an order
-- X blocks robots (403), so I could not read the exact post: I will use the same author's desk rules found in search results (six separated seats, never approve y
+- Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
+- The bot engine files (botkey, usdcbot, botmode, books) on the PR #34 branch are the base. I trust them only after I run their tests again.
+- The sandbox may have lost the uncommitted runner.mjs and desk.mjs edits, so I redo them from the notes if they are gone.
+- tests/motion.test.mjs is a locked test that checks the motion CSS. Removing motion forces a new test file; the old motion tests that no longer fit will fail, so
 
 ## Files touched
 - audit.mjs
+- botkey.mjs
+- botrun.mjs
 - desk.mjs
 - deskpage.mjs
 - ghost-scratch/hostile-1.test.mjs
@@ -30,4 +34,6 @@ The logo shows in the desk header; profit, loss, scanning and button presses eac
 - ghost-scratch/hostile-4.test.mjs
 - ghost-scratch/hostile-5.test.mjs
 - tests/audit.test.mjs
+- tests/botkey.test.mjs
 - tests/motion.test.mjs
+- usdcbot.mjs
