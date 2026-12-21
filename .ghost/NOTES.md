@@ -23,6 +23,7 @@ Real trading works for the signed-in owner on the hosted site under the same loc
 
 ## Files touched
 - Dockerfile
+- assets/vendor/solana-web3.min.js
 - auth.mjs
 - desk.mjs
 - deskpage.mjs
