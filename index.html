@@ -87,6 +87,8 @@ tr.sel td{background:#14193a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}}
+.pills button,#tfs button{min-width:44px;min-height:44px}
+#tfs{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -494,9 +496,16 @@ $('manualForm').addEventListener('submit', ev => {
 });
 $('resetBtn').addEventListener('click', guard(() => { App.paper = Paper.create(Date.now()); setMsg('tMsg', 'Paper account reset to 5 SOL.'); }));
 $('tRotate').addEventListener('change', () => { App.rotate = $('tRotate').checked; render(); });
-document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => { $('tSize').value = b.getAttribute('data-size'); }));
+document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => {
+  $('tSize').value = b.getAttribute('data-size');
+  setMsg('tMsg', 'Paper order size: ' + $('tSize').value + ' SOL');
+}));
+const windowLabel = document.createElement('small');
+windowLabel.setAttribute('role','status');
+$('tfs').after(windowLabel);
 document.querySelectorAll('#tfs button').forEach(b => b.addEventListener('click', () => {
   App.win = Number(b.getAttribute('data-win'));
+  windowLabel.textContent = 'Chart window: ' + b.textContent;
   document.querySelectorAll('#tfs button').forEach(x => x.classList.toggle('on', x === b));
   render();
 }));
