@@ -10,7 +10,7 @@ b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;
 button{font:600 13px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 18px}
-.id{display:flex;align-items:center;gap:14px}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030;font-size:22px}
+.id{display:flex;align-items:center;gap:14px}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
 h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--bad)}
 .bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:120px;height:26px}
@@ -30,11 +30,11 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 .scroll{max-height:260px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:7px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
 .tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
-@media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:26px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
+@media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 </style>
 <div class="top"><span class="cap">ghost pump · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
 <header>
- <div class="id"><button class="run" id="run" aria-label="Start or stop the paper loop">&#10074;&#10074;</button>
+ <div class="id"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <div><h1>Ghost Pump Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Jev 1.16 decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div></div>
 </header>
@@ -57,6 +57,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 const $=id=>document.getElementById(id),key=location.hash.slice(1);
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
+const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14'};
@@ -70,7 +71,8 @@ function draw(s){
   if(s.running&&!started)started=now;if(!s.running)started=null;
   const secs=started?Math.floor((now-started)/1000):0;
   $('state').textContent=(s.running?'running':'stopped')+' · '+String(Math.floor(secs/3600)).padStart(2,'0')+':'+String(Math.floor(secs%3600/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
-  $('dot').className='dot'+(s.running?'':' off');$('run').innerHTML=s.running?'&#10074;&#10074;':'&#9654;';
+  const RUN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
+  $('dot').className='dot'+(s.running?'':' off');$('run').innerHTML=s.running?PAUSE:RUN;
   $('run').setAttribute('aria-label',s.running?'Stop the paper loop':'Start the paper loop');
   $('coin').textContent='EXEC · '+short(s.traded);
   $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
@@ -86,9 +88,9 @@ function draw(s){
    ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
    ['ai','ANALYST','Jev 1.16 decides on each entry','buys only when p ≥ '+min.toFixed(2),'last: '+(lastRole?lastRole.role+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
-   ['risk','RISK','DeepSeek checks every order first','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
+   ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
    ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd(s.ai),'ok','LOGGING']];
+   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING']];
   $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));return c;}));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
 const count=(n,w)=>n+' '+w+(n===1?'':'s');
@@ -97,7 +99,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   const tc=s.scan.find(q=>q.mint===s.traded);
   $('tabs').replaceChildren(...(s.traded?[(()=>{const d=el('div','tab');d.append(el('b',null,short(s.traded)+' / SOL'),el('small',null,tc?usd(tc.cap)+' · '+pct(tc.change)+' in 5 min':'no current scan row'));return d;})()]:[el('span','sub','No coin traded yet.')]));
   const xtag=s.position&&tc?short(s.traded)+' · '+Math.round(score(tc)):'';
-  $('steps').replaceChildren(step('FEED',count(s.liveTotal,'coin'),'ok'),step('SCAN',count(s.picks.total,'seen'),inRange?'ok':''),step('ANALYST',count(passed(roles),'passed'),lastRole?(lastRole.pass?'ok':'no'):''),step('RISK','stop armed','ok'),step('EXEC',count(s.closed,'close'),s.position?'ok':'',xtag),step('LEDGER',count(s.journal.length,'row'),'ok'));
+  $('steps').replaceChildren(step('FEED',count(s.liveTotal,'coin'),'ok'),step('SCAN',s.picks.total+' seen',inRange?'ok':''),step('ANALYST',passed(roles)+' passed',lastRole?(lastRole.pass?'ok':'no'):''),step('RISK','stop armed','ok'),step('EXEC',count(s.closed,'close'),s.position?'ok':'',xtag),step('LEDGER',count(s.journal.length,'row'),'ok'));
   // Signals for the traded coin only (the open position, else the best candidate). 0-100 each, from real numbers.
   const t=s.scan.find(q=>q.mint===(s.position?.mint??s.picks.mint))??s.scan[0];
   $('sigcoin').textContent=$('scorecoin').textContent=short(t?.mint);
@@ -131,8 +133,8 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
     const mark=(label,v,cls)=>{const t=el('span',null,label);t.style.top=(y(v)/130*100)+'%';if(cls)t.style.color=cls;chart.append(t);};
     mark('entry',p.price,'#2DE0A5');mark('stop −'+s.rules.stopLossPct+'%',p.price*(1-s.rules.stopLossPct/100),'#FF3B6B');
   }else chart.append(el('p','sub',p?'Waiting for the first trades of this coin to draw a line.':'No open position, so no price line.'));
-  $('stats').replaceChildren(...[['pairs scanned',s.picks.total,Math.max(1,s.picks.total)],['in the $8k–15k range',s.picks.inRange,Math.max(1,s.picks.total)],['passed the entry rules',s.scan.filter(q=>q.filter).length,Math.max(1,s.picks.total)],['closed trades',s.closed,Math.max(1,s.closed)]].map(([l,v,m])=>bar(l,v,m)));
-  $('aicost').textContent='AI spent '+usd(s.ai);
+  $('stats').replaceChildren(...[['pairs scanned',s.picks.total,Math.max(1,s.picks.total)],['in the $8k–15k range',s.picks.inRange,Math.max(1,s.picks.total)],['passed the entry rules',s.scan.filter(q=>q.filter).length,Math.max(1,s.picks.total)],['closed trades',s.closed,Math.max(1,s.closed)]].map(([l,v,m])=>bar(l,v,m)),el('p','sub','paper fees '+usd(s.fees)+' · worst drawdown '+usd(s.drawdown)+' · 7 days '+usd(s.week)+' · 30 days '+usd(s.month)));
+  $('aicost').textContent='AI spent '+usd5(s.ai);
   // Log: every AI role answer (newest first), then every paper fill.
   const tag=t=>el('span','tag '+(t==='BUY'||t==='ENTER'||t==='WIN'||t==='PASS'?'ok':t==='SELL'||t==='LOSS'||t==='SKIP'||t==='NO'?'bad':'ai'),t);
   const line=(time,name,cls,text)=>{const r=el('div','row');r.append(tag(name));if(cls)r.append(el('span',cls,time));r.append(document.createTextNode(' '+text));return r;};
