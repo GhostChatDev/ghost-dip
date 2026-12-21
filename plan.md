@@ -28,7 +28,10 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - Reconnect waits grow 1, 2, 4 ... 30 seconds and reset after a good connection.
 - If the feed is down: no new buys, exits keep running, and the desk says `FEED DOWN`.
 - While we hold a coin, the exit rules run on every trade of that coin, not only every 15 seconds.
-- Set `GHOST_FEED=off` to go back to the old DEX Screener-only loop. `state.json` is not changed in format.
+- Set `GHOST_FEED=off` to run without the feed: DEX Screener prices only, so **no new paper buys** (their age is unknown) but exits still run. `state.json` is not changed in format.
+- If the feed's price for a held coin is older than 5 seconds, the 15 s loop uses the DEX Screener price for exits instead.
+- Lookups: the held coin has its own budget (15 per 10 s); other coins share 20 per 10 s. Waiting or failed lookups are queued and retried (3 tries, 30 s at most). Slots: a quarter of the watch slots are kept for brand-new coins; coins that traded in the last 2 minutes keep theirs.
+- Trade size: when the coin's curve account is known, SOL size is that account's balance change, so rent and tips are not counted. If not, it is the trader's own SOL change and is flagged `approx`.
 - Numbers like 30 lookups per 10 s, 12 coins and the 600 s memory window are my guesses, not tested values.
 
 ## First run: private paper dashboard

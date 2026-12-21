@@ -14,7 +14,10 @@ export function parseNewToken(m){
 
 // One trade from a Solana transaction (getTransaction JSON). The fee payer is the trader.
 // Side and token size come from the trader's token balance change; SOL size from its SOL change plus the fee.
-export function parseTrade(tx,mint){
+// If the coin's bonding-curve account is known and in the transaction, the SOL size is that account's balance change:
+// rent, tips and other transfers paid by the trader are then not counted as trade money. Otherwise it falls back to the
+// trader's own SOL change (approx:true), which can be off by rent and tips.
+export function parseTrade(tx,mint,curve=null){
   const meta=tx?.meta;
   if(!meta||meta.err)return null;
   const keys=tx.transaction?.message?.accountKeys?.map(k=>typeof k==='string'?k:k.pubkey);
@@ -22,13 +25,17 @@ export function parseTrade(tx,mint){
   if(!address(wallet)||!address(sig&&sig.slice(0,44)))return null;
   const bal=list=>Number((list||[]).find(t=>t.mint===mint&&t.owner===wallet)?.uiTokenAmount?.uiAmount)||0;
   const tokens=bal(meta.postTokenBalances)-bal(meta.preTokenBalances);
-  const lamports=(meta.postBalances?.[0]-meta.preBalances?.[0])+(meta.fee||0);
+  const ci=curve?keys.indexOf(curve):-1,approx=!(ci>0);
+  const lamports=approx?(meta.postBalances?.[0]-meta.preBalances?.[0])+(meta.fee||0):meta.postBalances?.[ci]-meta.preBalances?.[ci];
   if(!tokens||!Number.isFinite(lamports))return null;
   const side=tokens>0?'buy':'sell',sol=Math.abs(lamports)/1e9;
   if(!(sol>0))return null;
   const time=tx.blockTime?tx.blockTime*1000:Date.now();
-  return {sig,mint,wallet,side,sol,tokens:Math.abs(tokens),price:sol/Math.abs(tokens),time};
+  return {sig,mint,wallet,side,sol,tokens:Math.abs(tokens),price:sol/Math.abs(tokens),time,approx};
 }
+
+// Paper entry options. Paper buys always need a fresh (5 s) feed price; with the feed off or down there are no new buys.
+export const entryOpts=(live,feedStatus)=>live?{}:{fresh:true,feedDown:!feedStatus?.up};
 
 // Feed quote when it is fresh (5 s or less); otherwise the DEX Screener row (the backup) when there is one.
 // So a dead feed never hides a crash that DEX Screener already shows.
@@ -47,10 +54,22 @@ export function createFeed({max=FEED}={}){
   const sigs=new Set(),noticed=new Set(),mints=new Map();
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
+  let heldMint=null;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
+  // When full, forget the least useful coin: never the held one, never the one being added; coins with no recent
+  // trade go first (oldest first), then the coin whose last trade is oldest.
+  const keepScore=(s,now)=>s.lastTrade>now-max.maxAgeMs?1e15+s.lastTrade:s.created;
   const slot=m=>{
     if(!mints.has(m))mints.set(m,{mint:m,curve:null,creator:null,created:Date.now(),trades:[],lastTrade:0});
-    while(mints.size>max.maxMints)mints.delete(mints.keys().next().value);
+    while(mints.size>max.maxMints){
+      let victim=null,low=Infinity;const now=Date.now();
+      for(const s of mints.values()){
+        if(s.mint===m||s.mint===heldMint)continue;
+        const k=keepScore(s,now);if(k<low){low=k;victim=s.mint;}
+      }
+      if(victim===null)break;
+      mints.delete(victim);
+    }
     return mints.get(m);
   };
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
@@ -64,11 +83,14 @@ export function createFeed({max=FEED}={}){
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time});
+      s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
       lastTradeAt=now;lastMsgAt=now;return true;
     },
     claim(sig){if(noticed.has(sig))return false;noticed.add(sig);rem(noticed,max.maxSigs);return true;},
     has(sig){return noticed.has(sig)||sigs.has(sig);},
+    setHeld(m){heldMint=m??null;},
+    curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
@@ -90,10 +112,13 @@ export function createFeed({max=FEED}={}){
     quote(m,now=Date.now()){
       const s=mints.get(m),t=s?recent(s.trades,max.windowMs,now):[];
       if(!t.length||!solUsd)return null;
-      const last=t[t.length-1],price=last.price*solUsd;
+      // Newest trade by time gives priceAt; the price is the middle of the last 3 trades so one odd trade cannot move it.
+      const last=t.reduce((a,x)=>x.time>a.time?x:a,t[0]);
+      const tail=[...t].sort((a,b)=>a.time-b.time).slice(-3).map(x=>x.price).sort((a,b)=>a-b),mid=tail[Math.floor(tail.length/2)];
+      const price=mid*solUsd;
       const buys=t.filter(x=>x.side==='buy'),sells=t.length-buys.length;
-      return {mint:m,price,native:last.price,cap:price*max.supply,at:now,fetchedAt:now,priceAt:last.time,dex:'pumpfun',source:'feed',
-        buys:buys.length,sells,volume:t.reduce((a,x)=>a+x.sol,0)*solUsd,change:(last.price/t[0].price-1)*100,liq:0};
+      return {mint:m,price,native:mid,cap:price*max.supply,at:now,fetchedAt:now,priceAt:last.time,dex:'pumpfun',source:'feed',
+        buys:buys.length,sells,volume:t.reduce((a,x)=>a+x.sol,0)*solUsd,change:(mid/t[0].price-1)*100,liq:0};
     },
     quotes(now=Date.now()){return [...mints.keys()].map(m=>this.quote(m,now)).filter(Boolean);},
     setLink(name,up,why=''){link[name]={up,why};},

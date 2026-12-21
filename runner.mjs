@@ -3,7 +3,7 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
-import {createFeed,mergeRows} from './feed.mjs';
+import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd} from './net.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 
@@ -87,7 +87,7 @@ async function tick(){
     const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
-    const opts=live||!feed?{}:{fresh:true,feedDown:!feed.status().up};
+    const opts=entryOpts(live,feed?.status());
     const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
     save();say(b.pending?'Submitted, awaiting confirmation':result);
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');

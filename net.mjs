@@ -49,7 +49,7 @@ export async function tradeFromSignature(ctx,mint,signature){
       if(!res.ok)return fail('retry');
       tx=(await res.json()).result;
     }catch{return fail('retry');}
-    if(tx){const t=parseTrade(tx,mint);if(t&&feed.ingest(t)){onTrade?.(mint);return true;}return false;}
+    if(tx){const t=parseTrade(tx,mint,feed.curveOf?.(mint));if(t&&feed.ingest(t)){onTrade?.(mint);return true;}return false;}
     await sleep(700); // the node may not have the transaction yet
   }
   return fail('retry');
@@ -58,18 +58,19 @@ export async function tradeFromSignature(ctx,mint,signature){
 // Notices wait in a small queue. The held coin is looked up first; limited or failed lookups stay queued
 // (up to 3 tries, 30 s old at most, 200 items) instead of being lost.
 export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
-  queue.sort((a,b)=>(b.mint===heldMint)-(a.mint===heldMint)||a.at-b.at);
+  // Held coin first, then newest first: a fresh trade is worth more than a 20 s old one (old ones expire after 30 s).
+  queue.sort((a,b)=>(b.mint===heldMint)-(a.mint===heldMint)||b.at-a.at);
   const items=queue.splice(0).filter(i=>now()-i.at<30000);
   const keep=[];
   await Promise.all(items.map(async it=>{
     const r=await tradeFromSignature(ctx,it.mint,it.sig);
     if(r==='limited')keep.push(it);else if(r==='retry'&&++it.tries<3)keep.push(it);
   }));
-  queue.push(...keep.slice(0,200));
+  queue.push(...keep.sort((a,b)=>b.at-a.at).slice(0,200));
 }
 
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
-export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
+export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
   // The held coin has its own lookup budget, so busy new coins can never starve its exit checks. 15 + 20 stays under 40 per 10 s.
   const takeHeld=limiter(15),takeOther=limiter(20),take=m=>m===held()?takeHeld():takeOther();
   const queue=[];let draining=false;
@@ -79,7 +80,8 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
     try{await drain({feed,onTrade,take},queue,held());}finally{draining=false;}
   },500);
   const subs=new Map();let rpc=null,next=1;
-  const portal=connect({url:urls.portal,WS,onState:(up,why)=>feed.setLink('portal',up,why),
+  let rpcUp=false;
+  const portal=connect({url:urls.portal,WS,wait,rand,onState:(up,why)=>feed.setLink('portal',up,why),
     onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
     onMessage:raw=>{
       const t=parseNewToken(JSON.parse(raw));
@@ -89,7 +91,8 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
   const reqs=new Map();           // request id -> mint (waiting for a subscription id)
   const bySub=new Map();          // subscription id -> mint
   function sync(){
-    if(!rpc)return;
+    feed.setHeld?.(held());
+    if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
     const want=new Set(feed.subs(held()));
     for(const [m,s] of subs){
       if(want.has(m))continue;
@@ -102,7 +105,7 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
       rpc.send({jsonrpc:'2.0',id,method:'logsSubscribe',params:[{mentions:[m]},{commitment:'confirmed'}]});
     }
   }
-  rpc=connect({url:urls.rpcWs,WS,onState:(up,why)=>{feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
+  rpc=connect({url:urls.rpcWs,WS,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
     onOpen:()=>sync(),
     onMessage:raw=>{
       const m=JSON.parse(raw);
@@ -116,7 +119,8 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS}={}){
       const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
       feed.touch();
       if(!mint||!v||v.err||typeof v.signature!=='string')return;
-      if(!feed.has(v.signature)&&queue.length<200&&!queue.some(i=>i.sig===v.signature))queue.push({mint,sig:v.signature,at:Date.now(),tries:0});
+      if(queue.length>=200)queue.shift(); // full: the oldest notice is the least useful
+      if(!feed.has(v.signature)&&!queue.some(i=>i.sig===v.signature))queue.push({mint,sig:v.signature,at:Date.now(),tries:0});
     }});
   return {sync,stop(){clearInterval(timer);portal.close();rpc.close();}};
 }
