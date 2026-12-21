@@ -96,6 +96,12 @@ body[data-pl=loss] .logo{animation:shake .5s ease-in-out 2}
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
 <div class="flow" style="margin-top:8px"><label class="sub" for="usdcmint">Coin address</label><input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"> <label class="sub" for="usdcusd">USDC</label><input id="usdcusd" class="in" style="max-width:110px" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"> <button type="button" id="usdcgo">Prepare swap</button> <button type="button" id="usdcdrop" hidden>Drop order</button></div>
 <div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
+ <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC · its own server wallet</span><span class="pill" id="botpill">-</span></div>
+<div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It uses the same entry and exit rules as the paper desk. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
+<div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
+<div class="flow" style="margin-top:8px"><label class="sub" for="botack"><input type="checkbox" id="botack"> I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</label>
+<button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
+<div class="sub" id="botmsg" aria-live="polite">-</div><div class="scroll" id="botlog"></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
@@ -195,7 +201,7 @@ function draw(s){
   $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   $('spark').setAttribute('points',c.map((v,i)=>[120*i/Math.max(1,c.length-1),24-22*(v-lo)/range].join(',')).join(' '));
-  drawUsdc(s.usdc);
+  drawUsdc(s.usdc);drawBot(s);
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -278,10 +284,50 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
 $('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
+// The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
+// The switch and the kill switch are sent with the wallet session token; the server refuses anyone else.
+function drawBot(s){
+  const b=s.bot,c=$('botcard');
+  if(!b){c.hidden=true;return;}
+  c.hidden=false;
+  const on=!!b.on,usdc=n=>(Number.isFinite(n)?n.toFixed(4):'-')+' USDC';
+  $('botpill').textContent=b.kill?'KILL SWITCH ON':on?(s.running?'BOT ON · RUNNING · REAL USDC':'BOT ON · STOPPED · REAL USDC'):b.armed?'OFF · armed':'OFF · server not armed';
+  $('botpill').className='pill '+(b.kill||on?'bad':'ok');
+  $('botlimits').textContent='Limits: 1 USDC a buy · 1 open position · 5 USDC a day · stops buying at -0.5 USDC for the day · 1% slippage · kill switch · one order at a time';
+  $('botfunds').textContent=(b.address?'Bot wallet '+short(b.address)+' · ':'Bot wallet: not set · ')+(b.funds?usdc(b.funds.usdc)+' · '+b.funds.sol.toFixed(4)+' SOL for fees':'balance not read yet')+(b.funds&&b.funds.usdc<1?' · too low to buy':'');
+  $('botday').textContent='Today '+usdc(b.daily)+' · spent '+usdc(b.spent)+' · '+b.closed+' closed · '+b.wins+' W · '+b.losses+' L · net '+usdc(b.net)+(b.halted?' · HALTED: no new buys today':'')+(b.pos?' · open: '+short(b.pos.mint)+' cost '+usdc(b.pos.cost):'')+(b.pending?' · order waiting for the chain':'')+(b.gate?' · gate: '+b.gate.reason:'');
+  $('botbooks').textContent=s.botBooks||'Books: -';
+  $('botsw').textContent=on?'Bot on · switch to paper':'Bot off · switch on';
+  $('botsw').disabled=s.viewer==='public'||s.running;
+  $('botkill').textContent=b.kill?'Kill switch ON · release':'Kill switch';
+  $('botkill').disabled=s.viewer==='public';
+  $('botlog').replaceChildren(...(b.log.length?b.log.map(f=>{
+    const row=el('div','row',(f.side||'?').toUpperCase()+' '+short(f.mint)+' · '+usdc(f.usdc)+' · fee '+(Number.isFinite(f.fee)?f.fee.toFixed(6):'-')+' SOL'+(f.pnl===null||f.pnl===undefined?'':' · profit '+usdc(f.pnl))+' · '+new Date(f.time).toLocaleString()+' · '+(f.reason||'')+' · ');
+    if(f.signature&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(f.signature)){const a=el('a',null,'receipt '+f.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+f.signature;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}
+    return row;
+  }):[el('p','sub','No bot trade yet.')]));
+  if(on){
+    // The header must say the same as the badge: real USDC, the bot's own wallet, never the paper book.
+    $('mode').textContent='BOT MODE · REAL USDC';$('mode').className='pill bad';
+    $('modeline').textContent='BOT · real USDC from the bot wallet · you can lose all of it · every trade logged with its chain receipt';
+    $('foot').textContent='BOT MODE: the bot trades real USDC from its own server wallet (1 USDC a buy). Past results do not predict real ones. Not financial advice.';
+    $('cash').textContent=b.funds?usdc(b.funds.usdc):'- USDC';$('started').textContent='BOT wallet balance · not the paper book';
+    $('wl').textContent=(b.closed===1?'1 trade':b.closed+' trades')+' · '+b.wins+' W · '+b.losses+' L';
+    $('real').disabled=true;$('real').setAttribute('aria-label','Bot is on: switch it to paper first');
+  }
+}
+$('botsw').onclick=async()=>{
+  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  await load('bot');$('botmsg').textContent=last&&last.message||'-';
+};
+$('botkill').onclick=async()=>{
+  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  await load(last&&last.bot&&last.bot.kill?'unkill':'kill');$('botmsg').textContent=last&&last.message||'-';
+};
 async function load(action='status'){
   const n=++seq;
   try{
-    const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
+    const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
