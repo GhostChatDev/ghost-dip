@@ -46,6 +46,7 @@ export function audit(log,pos=null){
 // One line for the desk. Nothing invented: a dash when there is no journal yet.
 export function auditLine(a){
   if(!a)return 'Audit: -';
+  if(!a.ok)return `Audit: ${a.problems.length} problem(s) — ${a.problems.slice(0,3).map(p=>`line ${p.line}: ${p.why}`).join('; ')}`;
   if(!a.lines)return 'Audit: - (no journal yet)';
   if(a.ok)return `Audit: clean (${a.lines} lines, every close has a full journal line)`;
   return `Audit: ${a.problems.length} problem(s) — ${a.problems.slice(0,3).map(p=>`line ${p.line}: ${p.why}`).join('; ')}`;

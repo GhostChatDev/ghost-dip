@@ -54,7 +54,7 @@ test('7. time going backwards is a problem',()=>{
   assert.match(a.problems[0].why,/backwards/);
 });
 
-test('8. the open position must match the journal',()=>{
+test('8. the open position must match the journal, and the desk must say so',()=>{
   const open=audit([buy(1)],null);
   assert.match(open.problems[0].why,/no position is open/);
   const flat=audit([],{mint,qty:10,price:1});
@@ -81,17 +81,15 @@ test('10. mutating the journal after the audit does not change the result (the a
   assert.equal(audit(log).ok,false,'a mutated journal must fail');
 });
 
-test('11. a real position is never judged against the paper journal',()=>{
-  // In real mode the desk passes the live book, and the paper book comes in separately.
-  // A real position with a flat paper book is not a problem.
-  const flat={mode:'live',log:[buy(1,{mode:'live'})],pos:{mint,qty:10,price:1},paperLog:[],paperPos:null};
-  const a=audit(flat.mode==='live'?(flat.paperLog??[]):flat.log,flat.mode==='live'?(flat.paperPos??null):flat.pos);
-  assert.equal(a.ok,true);
-  assert.equal(auditLine(a),'Audit: - (no journal yet)');
-  // An open paper trade, while the desk is in real mode, is still fine: the paper position is passed too.
-  const open={mode:'live',log:[],pos:null,paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}};
-  const b=audit(open.mode==='live'?(open.paperLog??[]):open.log,open.mode==='live'?(open.paperPos??null):open.pos);
-  assert.equal(b.ok,true,'an open paper trade must not be reported as a problem in real mode');
+test('11. the desk itself ignores a real position and keeps the paper book',async()=>{
+  const {report}=await import('../desk.mjs');
+  const live={mode:'live',log:[buy(1,{mode:'live'})],pos:{mint,qty:10,price:1},cash:0,day:'',daily:0,paperLog:[],paperPos:null};
+  const flat=report(live,[]);
+  assert.equal(flat.auditOk,false,'no paper journal is not a pass');
+  assert.match(flat.audit,/no journal yet/);
+  const open=report({...live,paperLog:[buy(1)],paperPos:{mint,qty:10,price:1}},[]);
+  assert.equal(open.auditOk,true,'an open paper trade must not be reported as a problem in real mode');
+  assert.match(open.audit,/clean/);
 });
 
 test('12. one bad line is one problem, and the check stops there',()=>{
@@ -116,21 +114,24 @@ test('13. the desk audits the paper book in real mode, and green means a real ch
   assert.equal(fresh.auditOk,false,'no journal yet is not a pass');
 });
 
-test('14. a fill the bot really writes passes the audit',async()=>{
-  const {book,exitOnTrade}=await import('../strategy.mjs');
+test('14. a buy and a sell the bot really writes both pass the audit',async()=>{
+  const {book,step}=await import('../strategy.mjs');
   const mintA='MintA111111111111111111111111111111111111';
   const b=book(55);
-  const q={mint:mintA,price:0.5,cap:10000,native:0.005,at:Date.now()};
-  b.pos={mint:mintA,time:1,qty:4,price:1,cost:5};
-  const why=await exitOnTrade(b,q,()=>true);
-  assert.equal(why!==null,true,'the real exit path must write a paper sell');
-  const line=b.log.at(-1);
-  assert.equal(line.mode,'paper');
-  assert.equal(typeof line.time,'number');
-  assert.equal(typeof line.reason,'string');
-  assert.equal(line.reason.length>0,true);
-  assert.equal(line.qty,4,'a paper sell is the whole position');
-  const a=audit(b.log,b.pos);
-  assert.equal(a.ok,false,'a sell the bot wrote, with no matching buy, is a real problem');
-  assert.match(a.problems[0].why,/no open buy/);
+  const row={mint:mintA,price:1,cap:10000,native:0.01,at:Date.now(),buys:20,sells:2,change:10,volume:1000};
+  b.seen[mintA]={price:0.9,at:Date.now()};
+  const bought=await step(b,[row],async()=>true,async()=>row,()=>true);
+  assert.equal(bought.startsWith('Buy'),true,'the real entry path must buy');
+  const held=audit(b.log,b.pos);
+  assert.equal(held.ok,true,'a buy the bot wrote, with its position, must pass');
+  const sold=await step(b,[{...row,price:0.8,cap:40000}],async()=>true,async()=>row,()=>true);
+  assert.equal(sold.startsWith('Sell'),true,'the real exit path must sell the whole position');
+  const flat=audit(b.log,b.pos);
+  assert.equal(flat.ok,true,'a real buy and its whole-position sell must pass');
+  for(const line of b.log){
+    assert.equal(line.mode,'paper');
+    assert.equal(typeof line.time,'number');
+    assert.equal(typeof line.reason,'string');
+    assert.equal(line.reason.length>0,true);
+  }
 });
