@@ -46,6 +46,8 @@ button{transition:background .18s,border-color .18s}button:hover:not(:disabled){
 #health{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .row:hover{background:rgba(255,255,255,.02)}
 footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
+body.real #svc,body.real main .right>section:not(#portfolio){display:none}
+#portfolio a{color:var(--accent,#9BB8FF)}
 @media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
 </style>
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
@@ -62,6 +64,7 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
  <section class="card"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
  <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
  <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
@@ -105,6 +108,27 @@ function draw(s){
   rb.disabled=s.viewer==='public'||s.running;
   rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
   if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  // Live portfolio: shown in real mode or once a real trade exists. Real mode hides the scanning panels: only receipts show.
+  const pf=s.portfolio,showPf=!!pf&&(real||pf.receipts.length>0);
+  if(document.body)document.body.classList.toggle('real',real);
+  $('portfolio').hidden=!showPf;
+  if(showPf){
+    const sol=n=>(Number.isFinite(n)?(n>0?'+':'')+n.toFixed(6):'-')+' SOL';
+    $('pfnet').textContent='net '+sol(pf.net)+' · '+pf.closed+' closed · '+pf.wins+' won';
+    $('pfnet').className='pill '+(pf.net>=0?'ok':'bad');
+    const c=pf.curve.length>1?pf.curve:[0,0],lo=Math.min(...c,0),hi=Math.max(...c,0),span=(hi-lo)||1;
+    $('pfline').setAttribute('points',c.map((v,i)=>(i/(c.length-1)*300).toFixed(1)+','+(74-(v-lo)/span*68).toFixed(1)).join(' '));
+    $('pfline').setAttribute('stroke',pf.net>=0?'#2DE0A5':'#FF3B6B');
+    $('pfrisk').textContent='Risk limits: '+pf.limits.perTradeSol+' SOL a buy · '+pf.limits.maxPositions+' open position · stops for the day at -'+pf.limits.dailyLossSol+' SOL · today '+sol(pf.daily)+(pf.halted?' · HALTED: no new buys':'')+' · you can lose all of it';
+    const rows=pf.receipts.map(f=>{
+      const row=document.createElement('div');row.className='sub';
+      row.append((f.side||'?').toUpperCase()+' '+short(f.mint)+' · '+(Number.isFinite(f.sol)?f.sol.toFixed(6):'-')+' SOL · fee '+(Number.isFinite(f.fee)?f.fee.toFixed(6):'-')+' · '+new Date(f.time).toLocaleString()+' · ');
+      if(f.signature&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(f.signature)){const a=document.createElement('a');a.href='https://solscan.io/tx/'+f.signature;a.target='_blank';a.rel='noopener noreferrer';a.textContent='receipt '+f.signature.slice(0,8)+'…';row.append(a);}
+      else row.append('no signature');
+      return row;
+    });
+    $('pfrec').replaceChildren(...(rows.length?rows:[Object.assign(document.createElement('div'),{className:'sub',textContent:'No real trade yet.'})]));
+  }
   if(real){$('cash').textContent=typeof s.balanceSol==='number'?s.balanceSol.toFixed(4)+' SOL':'- SOL';$('started').textContent='REAL wallet balance · not the paper book';}
   else{$('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';}
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
