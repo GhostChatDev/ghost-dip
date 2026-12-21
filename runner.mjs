@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {book,positive,review,scan,step,day} from './strategy.mjs';
-import {armed,rpc,send,settle} from './wallet.mjs';
+import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
+import {armed,funds,send,settle} from './wallet.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -34,9 +34,12 @@ const say=value=>{
 };
 function status(){
   const b=live?state.live:state.paper;
+  const g=liveGate(state.paper,state.ai.spent);
   say({running,balance:live?balance??'not refreshed':b.cash,position:b.pos?.mint??'none',
     pending:b.pending?.signature??(b.pending?'check wallet':'none'),daily:b.day===day()?b.daily:0,
-    halted:!!b.halted,ai:paid?'paid review':'rules only',aiUSD:state.ai.spent,unknownCharge:!!state.ai.pending});
+    halted:!!b.halted,ai:paid&&!state.ai.off?'paid review':'rules only',aiUSD:state.ai.spent,unknownCharge:!!state.ai.pending,
+    paperCloses:g.closes,paperNetAfterFeesAndAI:Number(g.net.toFixed(4)),liveUnlocked:g.ok,
+    stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
 function stop(){running=false;confirming=false;}
@@ -45,28 +48,29 @@ async function tick(){
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
+  let canBuy=true;
   try {
     if(live){
       if(b.pending){
         const filled=await settle(b,env);save();balance=null;
-        say(filled?'Finalized fill recorded':'Waiting for finality — no resubmission');return;
+        say(filled?'Finalized fill recorded':b.pending?'Waiting for finality — no resubmission':'Order proven not landed. Position kept; exit may retry.');
+        if(b.pending)return;
       }
-      const result=await rpc('getBalance',[env.WALLET_ADDRESS,{commitment:'finalized'}]);
-      if(!Number.isSafeInteger(result.value)||result.value<0)throw Error('Invalid balance');
-      balance=result.value/1e9;
+      const f=await funds(b,env); // a failed balance read blocks buys only, never a sell
+      balance=f.balance;canBuy=f.canBuy;
       if(!running)return;
-      if(!b.pos&&(balance<0.01||b.entryDay===day()||b.halted)){say('Buy locked: balance, daily limit or halt');return;}
     }
-    const rows=await scan(b.pos?[b.pos.mint]:[]);
+    const rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);
     if(dashboard){sample=rows;at=Date.now();}
-    const approve=q=>!paid||review(state.ai,q,env.OPENROUTER_API_KEY,save);
-    const refresh=async mint=>(await scan([mint]))[0];
+    const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
+    const refresh=async mint=>(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
-    const result=await step(b,rows,approve,refresh,()=>running,live?order:null);
+    const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy);
     save();say(b.pending?'Submitted, awaiting confirmation':result);
+    if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
-    if(b.pending||state.ai.pending){stop();say('Stopped: check pending order or AI charge before proceeding.');}
+    if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
   } finally {busy=false;if(!running)live=false;}
 }
@@ -105,14 +109,20 @@ terminal.on('line',raw=>{
   }
   if(cmd==='paper'){live=false;return status();}
   if(cmd==='ai off'){paid=false;return status();}
+  if(cmd==='ai clear'){
+    // Safe way out: books a worst-case $0.01 for the unknown charge, keeps AI off. Check your provider bill first.
+    if(!clearAi(state.ai))return say('No unknown AI charge to clear.');
+    paid=false;save();return say('Unknown AI charge cleared with $0.01 booked. AI stays off. Check the provider bill, then type ai on.');
+  }
   if(cmd==='ai on'){
-    if(!env.OPENROUTER_API_KEY||state.ai.pending||state.ai.spent+0.01>0.10)return say('Missing key, unknown charge or AI cap reached.');
-    paid=true;return status();
+    if(!env.OPENROUTER_API_KEY||state.ai.pending||state.ai.spent+0.01>0.10)return say('Missing key, unknown charge (type ai clear) or AI cap reached.');
+    state.ai.off=false;save();paid=true;return status();
   }
   if(cmd==='live'){
     live=false;
     if(!armed(env)||!process.stdin.isTTY||state.live.owner&&state.live.owner!==env.WALLET_ADDRESS)return say('Live locked: check server settings, wallet and interactive terminal.');
-    if(state.paper.log.filter(t=>t.side==='sell').length<200)return say('Live locked: 200 paper closes required.');
+    const g=liveGate(state.paper,state.ai.spent);
+    if(!g.ok)return say('Live locked: '+g.reason+'.');
     console.log(fs.readFileSync(new URL('./RISKS.md',import.meta.url),'utf8'));
     confirming=true;return say('After independent review, type exactly: [x] I read the risks and accept REAL SOL');
   }
@@ -120,7 +130,7 @@ terminal.on('line',raw=>{
     if(live&&!armed(env))return say('Live locked.');
     running=true;say('Started');void tick();return;
   }
-  say('Commands: start | status | stop | paper | ai on (paid) | ai off | live | quit');
+  say('Commands: start | status | stop | paper | ai on (paid) | ai off | ai clear | live | quit');
 });
 status();say('Type start to scan. ai on enables paid OpenRouter calls. Type help for commands.');
 }

@@ -9,7 +9,7 @@ export async function request(url,options={},api=fetch){
   if(!res.ok)throw Error('Service unavailable');
   return res.json();
 }
-export async function scan(mints=[],api=fetch){
+export async function scan(mints=[],api=fetch,held=false){
   if(!mints.length){
     const profiles=await request(endpoint+'/token-profiles/latest/v1',{},api);
     mints=profiles.filter(p=>p.chainId==='solana').map(p=>p.tokenAddress);
@@ -18,11 +18,18 @@ export async function scan(mints=[],api=fetch){
   if(!ids.length)return [];
   const at=Date.now();
   const rows=await request(endpoint+'/tokens/v1/solana/'+ids.join(','),{},api);
-  return rows.filter(r=>r.chainId==='solana'&&r.dexId==='pumpfun'&&ids.includes(r.baseToken?.address)&&
+  // A held coin may have moved to PumpSwap; it is still priced so it can be sold. New entries stay on pumpfun.
+  const venues=held?['pumpfun','pumpswap']:['pumpfun'];
+  const found=rows.filter(r=>r.chainId==='solana'&&venues.includes(r.dexId)&&ids.includes(r.baseToken?.address)&&
     r.quoteToken?.address==='So11111111111111111111111111111111111111112').map(r=>({
       mint:r.baseToken.address,cap:r.marketCap,price:Number(r.priceUsd),native:Number(r.priceNative),at,
+      // DEX Screener gives no trade time: `at` is when WE fetched it, so the price age is unknown.
+      fetchedAt:at,priceAge:'unknown',dex:r.dexId,liq:Number(r.liquidity?.usd)||0,
       buys:r.txns?.m5?.buys,sells:r.txns?.m5?.sells,change:r.priceChange?.m5,volume:r.volume?.m5
     })).filter(valid);
+  const best=new Map();
+  for(const q of found)if(!best.has(q.mint)||q.liq>best.get(q.mint).liq)best.set(q.mint,q);
+  return [...best.values()];
 }
 export function valid(q){return address(q?.mint)&&positive(q.price)&&positive(q.cap)&&
   positive(q.at)&&Date.now()>=q.at&&Date.now()-q.at<12000;}
@@ -48,6 +55,32 @@ export async function review(ai,q,key,save,api=fetch){
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,pass});
   ai.pending=null;save();return pass;
 }
+// Wraps review(): a timeout or unknown charge turns AI off (charge kept for review) and rules-only carries on.
+export function gate(ai,key,save,paid,api=fetch){
+  return async q=>{
+    if(!paid()||ai.off)return true;
+    try{return await review(ai,q,key,save,api);}
+    catch{ai.off=true;save();return false;}
+  };
+}
+// Clears an unknown charge. The worst-case $0.01 is added to spend; AI stays off until `ai on`.
+export function clearAi(ai){
+  if(!ai.pending)return false;
+  ai.spent+=0.01;ai.pending=null;ai.off=true;return true;
+}
+// Live needs 200 paper closes with a net profit after trade fees and paid AI cost.
+export function liveGate(b,aiSpent=0){
+  let cost=0,net=0,closes=0;
+  for(const f of b.log){
+    if(f.mode!=='paper')continue;
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
+    net+=f.qty*f.price-f.fee-cost;closes++;
+  }
+  net-=aiSpent;
+  const ok=closes>=200&&net>0;
+  const reason=closes<200?`Need 200 paper closes (have ${closes})`:net>0?'ok':`Paper net after fees and AI cost is $${net.toFixed(2)}, must be above $0`;
+  return {ok,closes,net,reason};
+}
 function paper(b,q,side,reason){
   const buy=side==='buy',price=q.price*(buy?1.01:0.99);
   const gross=buy?Math.min(5,b.cash*0.1):price*b.pos.qty;
@@ -58,18 +91,22 @@ function paper(b,q,side,reason){
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
 }
-export async function step(b,rows,approve,refresh,running,liveOrder=null){
+export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=true){
   rollover(b);
   if(!running()||b.pending)return 'Stopped or pending';
   const order=(q,side,reason)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason);
   if(b.pos){
     const p=b.pos,q=rows.find(x=>x.mint===p.mint&&valid(x));
-    if(!q)return 'No exit quote — inspect position';
+    if(!q){
+      b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
+      return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
+    }
     const net=liveOrder?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
     const reason=q.cap>=35000?'market cap':net>=50?'profit':q.price<=p.price*0.88?'stop':Date.now()-p.time>=600000?'time':null;
-    if(reason){await order(q,'sell',reason);return 'Sell: '+reason;}
-    return 'Holding';
+    if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
+    b.stuck=null;return 'Holding';
   }
+  if(!canBuy)return 'Buys blocked: balance unknown or too low. Exits still run.';
   if(liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-2&&b.daily<200))return 'Limit reached';
   const candidates=rows.filter(q=>eligible(q)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));

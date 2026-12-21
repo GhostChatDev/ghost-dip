@@ -16,9 +16,9 @@ export function report(b,rows){
   }
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
-  return {cash:b.cash,position:b.pos,open,realized,fees,closed,week,month,drawdown,
+  return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
-    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q)}))};
+    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),priceAge:'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 
 export async function desk(port,snapshot,control){
@@ -50,11 +50,11 @@ section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
 <section aria-live="polite" id="health">Connecting to worker…</section><div id="stats"></div>
 <main><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
-<section><h2>Open position</h2><p id="holding"></p><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
+<section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
-<footer>Delayed DEX Screener sample, not executable quotes. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
+<footer>DEX Screener gives no trade time: price age unknown, not an executable quote. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
 <script>
-const el=id=>document.getElementById(id),key=location.hash.slice(1),usd=n=>n==null?'No fresh quote':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const el=id=>document.getElementById(id),key=location.hash.slice(1),usd=n=>n==null?'No quote':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const list=(id,items,empty)=>{el(id).replaceChildren(...(items.length?items:[empty]).map(s=>{const d=document.createElement('div');d.className='row';d.textContent=s;return d}))};
 let sequence=0;
 async function load(action='status'){
@@ -68,8 +68,9 @@ async function load(action='status'){
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   el('line').setAttribute('points',c.map((v,i)=>[300*i/Math.max(1,c.length-1),95-90*(v-lo)/range].join(',')).join(' '));
   el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
+  el('alert').textContent=s.stuck?'STUCK POSITION: no price for '+s.stuck.mint+'. Check it by hand. ':'';
   el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';
-  list('scan',s.scan.map(q=>q.mint+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · '+(q.filter?'initial filter passed':'waiting or stale')),'No pairs in current sample');
+  list('scan',s.scan.map(q=>q.mint+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age unknown (fetched '+new Date(q.fetchedAt).toLocaleTimeString()+') · '+(q.filter?'initial filter passed':'waiting')),'No pairs in current sample');
   list('journal',s.journal.map(t=>new Date(t.time).toLocaleString()+' · '+t.side+' '+t.mint+' · '+t.reason+' · '+t.qty.toPrecision(5)+' @ $'+t.price.toPrecision(5)+' · fee '+usd(t.fee)),'No simulated fills yet');
  }catch{if(n===sequence){el('health').textContent='Disconnected — readings stale. Check the worker terminal and reopen its private link.';el('start').disabled=true;}}
 }

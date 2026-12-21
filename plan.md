@@ -2,6 +2,12 @@
 
 Build: Node 22, no install. Test: `node --test tests/runner.test.mjs tests/desk.test.mjs`.
 
+**Plain truth: a $5 stake cannot make $50 on one trade.** Going from a $10k to a $35k market cap is 3.5x at most, so $5 gains about $12.50 before fees, slippage and cost. The $50 trigger is a ceiling that this stake will almost never reach. We do not raise the stake to chase it.
+
+**Price age is unknown.** DEX Screener gives no trade time. The time on a quote is when we fetched it, not when the price was true. Nothing here is a fresh or executable quote.
+
+**Live unlock:** 200 paper closes AND a net profit after trade fees and paid AI cost. Status shows `paperCloses` and `paperNetAfterFeesAndAI`.
+
 ## First run: private paper dashboard
 
 1. Run `node runner.mjs --desk` locally. Open the private link printed in the terminal on that computer. Do not share it. With redirected output the link is in `~/.ghost-pump/desk.url`. Each launch creates a new session. Do not expose the port publicly.
