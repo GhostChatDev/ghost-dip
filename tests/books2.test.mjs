@@ -69,6 +69,20 @@ test('R3. same tape and cash are measured from the books, and a different tape i
   assert.equal(rich.books.rules.cash,99);assert.equal(rich.books.ai.cash,99);
 });
 
+test('R5. replay: an old AI "yes" is not reused on a later scan, and a tape with no AI answers says so',async()=>{
+  const {events}=await live();
+  // Keep the AI answers only on the first tick that has one; later scans have the ai field but no answer for the coin.
+  const stale=events.map(e=>e.type==='tick'&&Array.isArray(e.data?.ai)&&e.data.ai.some(x=>x.pass)?e:e.type==='tick'?{...e,data:{...e.data,ai:[]}}:e);
+  const out=await replayRun(stale,{sets:{default:{}},cash:CASH,books:true});
+  const first=events.find(e=>e.type==='tick'&&e.data.ai?.some(x=>x.pass));
+  const aiBuys=out.books.ai.book.log.filter(f=>f.side==='buy');
+  assert.ok(aiBuys.every(f=>f.time<=first.t+1),'the AI book buys only on the scan where the AI answered');
+  const old=events.map(e=>e.type==='tick'?{...e,data:{rows:e.data.rows,feedUp:e.data.feedUp,blocked:e.data.blocked}}:e);
+  const text=(await import('../engine.mjs')).formatReplay(await replayRun(old,{sets:{default:{}},cash:CASH,books:true}));
+  assert.match(text,/WARNING: this recording holds no AI answers/);
+  assert.match(text,/AI cost: not recorded/);
+});
+
 test('R4. desk: a wait on another coin does not wipe the trades the AI approved',()=>{
   const b=book(55),t=Date.now()-10000;
   const fill=(side,m,time,price)=>b.log.push({time,mode:'paper',side,mint:m,qty:10,price,fee:0.1,reason:'x'});
@@ -77,10 +91,12 @@ test('R4. desk: a wait on another coin does not wipe the trades the AI approved'
   b.cash=55+9.8-5.1;
   const aiLog=[{at:t-1,mint,cost:0.002,pass:true},{at:t+1999,mint:other,cost:0.002,pass:false},{at:t+5000,mint:other,cost:0.002,pass:false}];
   const r=report(b,[],null,null,[],[],null,aiLog);
-  assert.equal(r.books.rules.closed,2);
+  assert.equal(r.books.rules,null,'the AI gated this book, so the desk does not pretend it is rules only');
   assert.equal(r.books.ai.closed,1,'only the trade the AI approved');
   assert.equal(r.books.ai.wins,1);
-  assert.ok(r.books.ai.net>0&&r.books.ai.net>r.books.rules.net,'the approved win is kept; the unapproved loss is not counted');
+  assert.ok(r.books.ai.net>0,'the approved win is kept; the unapproved loss is not counted');
+  const off=report(b,[],null,null,[],[],null,[]);
+  assert.equal(off.books.rules.closed,2,'with no AI answers the live book is the rules book');
   assert.ok(Math.abs(r.books.ai.aiCost-0.006)<1e-9);
   assert.ok(Math.abs(r.books.ai.netAfterAi-(r.books.ai.net-0.006))<1e-6);
 });

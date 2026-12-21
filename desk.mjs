@@ -84,7 +84,9 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const start=b.cash-realized+(b.pos?b.pos.cost:0);
   const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);
   const books={
-    rules:{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))},
+    // Once the AI has answered, the live book is gated by the AI, so it is not a rules-only book. The desk does not guess one:
+    // rules is null and the page says to run replay, which holds both books on one tape.
+    rules:aiLog.some(x=>x&&x.mint)?null:{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))},
     ai:{name:'Rules+AI',cash:start,closed:aiClosed,wins:aiWins,losses:aiLosses,
       net:Number(aiNet.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
       netAfterAi:Number((aiNet-aiCost).toFixed(6))}
