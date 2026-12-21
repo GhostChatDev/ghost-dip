@@ -22,6 +22,7 @@ Visitors on a hosted desk get no bot data (test); the bot signs only a transacti
 
 ## Files touched
 - .env.example
+- DESIGN.md
 - README.md
 - RISKS.md
 - audit.mjs
