@@ -3,22 +3,21 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-each list shows 5 rows and scrolls inside its own box; the page height does not grow with more coins; row text is short, aligned and readable; Copy buttons stay on one line; build and browser checks pass
+A plan file with: what the repo has today, what to reuse from GitHub (with links), the model roles, numbered steps each with a done-when, top risks, and the first prompt to paste.
 
 ## Done
 - (none)
 
 ## Left
-- Read the dashboard code that draws the lists (in progress)
-- Show only 5 rows per list inside a fixed-height scroll box
-- Tidy the text, alignment and look of the lists and buttons
-- Run checks and look at the page
+- Read the repo: what exists today (in progress)
+- Research the web and GitHub for Solana bot code and model facts
+- Write the plan file and first prompt
 
 ## Decisions
-- 5 rows visible applies to the coin list, the scanner list and the paper journal
-- Keep the same data and features; only the layout and wording change
-- No new features or files beyond the dashboard page
+- Model access goes through an OpenAI-compatible gateway with keys on the server
+- Paper trading first; real money stays off until you switch it on
+- Plan only this round: no code changes, no pull request
+- The exact DeepSeek model id is checked, not guessed
 
 ## Files touched
-- .github/workflows/ghost-screenshots.yml
-- desk.mjs
+- AI-BOT-PLAN.md
