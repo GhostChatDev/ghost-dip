@@ -6,8 +6,15 @@ import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
 import {deskPage} from './deskpage.mjs';
+import {start as usdcStart,submit as usdcSubmit,confirm as usdcConfirm,dropOrder} from './usdcdesk.mjs';
 // The Ghost Dip logo (assets/ghost-dip-fused.jpg), served from this worker only.
 const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url));
+// The two browser libraries the page needs to sign in a wallet and to sign a swap: Solana web3.js and the WalletConnect
+// Solana adapter. They are served from this worker only (no outside code is loaded by the page).
+const vendor={
+  'solana-web3.min.js':readFileSync(new URL('./assets/vendor/solana-web3.min.js',import.meta.url)),
+  'walletconnect-solana.min.js':readFileSync(new URL('./assets/vendor/walletconnect-solana.min.js',import.meta.url))
+};
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -140,7 +147,7 @@ export async function desk(port,snapshot,control,opts={}){
   const key=hosted?admin:randomBytes(32).toString('hex');
   const readJson=req=>new Promise(done=>{
     let s='';
-    req.on('data',d=>{s+=d;if(s.length>4096)req.destroy();});
+    req.on('data',d=>{s+=d;if(s.length>20000)req.destroy();}); // a signed swap is a few thousand characters
     req.on('end',()=>{try{done(JSON.parse(s||'{}')??{});}catch{done({});}});
     req.on('error',()=>done({}));
   });
@@ -158,7 +165,7 @@ export async function desk(port,snapshot,control,opts={}){
     control('aikey',{key:k});
     return json(200,{ok:true});
   };
-  const server=createServer((req,res)=>{
+  const server=createServer(async(req,res)=>{
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -167,17 +174,35 @@ export async function desk(port,snapshot,control,opts={}){
     const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
     const session=!!opts.auth?.isSession(tok);
     if(req.method==='POST'&&['/auth/challenge','/auth/login','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
+    // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
+    if(req.method==='POST'&&req.url.startsWith('/usdc/')){
+      const U=opts.usdc;
+      const json=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+      if(!U)return deny(404);
+      if(!(session||(!hosted&&key&&sameKey(tok,key))))return deny(403);
+      if(req.headers.origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
+      const body=await readJson(req);
+      const u=U.state();
+      const api=U.api??fetch; // tests pass their own network stand-in; the worker uses the real network
+      const step=req.url==='/usdc/start'?await usdcStart(u,{owner:U.owner,mint:body.mint,usd:Number(body.usd)},U.jupiterKey,api):
+        req.url==='/usdc/submit'?await usdcSubmit(u,body,api):
+        req.url==='/usdc/confirm'?await usdcConfirm(u,api):req.url==='/usdc/drop'?dropOrder(u):null;
+      if(!step)return deny(404);
+      U.save();
+      return json(200,step);
+    }
     if(hosted){
       if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
       if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
       if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
+      if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
       if(req.method!=='POST')return deny(405);
       if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
       const auth=String(req.headers.authorization??'');
       const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
-      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public'}));
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null}));
     }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
@@ -186,10 +211,11 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.method==='GET'&&req.url==='/logo'){
       res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);
     }
+    if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||!(req.headers.authorization==='Bearer '+key||session))return deny(403);
     if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
-    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null}));
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
   if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};
