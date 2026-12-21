@@ -3,18 +3,16 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE=live + owner sign-in + risk tick; /bot and /kill are owner only and tested with a fake network; bot limits checked before every order; no animation except graphs; RISKS.md, .env.example, render.yaml, README updated; rel
+Visitors on a hosted desk get no bot data (test); the bot signs only a transaction whose instructions pass the check (tests that fail on a bad one); live feed removed; wallet balance graph and scrollable on-chain receipts card show; related tests, check_app and check_ci pass
 
 ## Done
-- Check the branch: run the bot tests again, see if runner.mjs and desk.mjs edits survived
-- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check; commit with tests
-- deskpage.mjs: Paper/Bot switch, bot panel with limits, kill switch and risk tick, labelled USDC
-- Remove all motion except graphs; new test file for it; handle locked tests/motion.test.mjs
-- RISKS.md, .env.example, render.yaml, README: bot settings and a small live-test guide
+- (none)
 
 ## Left
-- Wallet balance graph: the bot wallet's live USDC balance is the one moving thing (history in the bot book, line in the desk header and bot panel) (in progress)
-- Run related tests, check_app, check_ci; look at screenshots; list what was not checked
+- Fix review 1: hosted /status hides bot wallet, balance and trades from visitors (owner session only) + test (in progress)
+- Fix review 2: read the transaction's instructions before signing (allowed programs, no direct transfers, owner checks) + tests
+- Desk page: remove the live feed; wallet card with balance graph; scrollable on-chain receipts card
+- Update RISKS.md wording; run related tests, check_app, check_ci, see_app
 
 ## Decisions
 - Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
@@ -42,6 +40,9 @@ Paper/Bot switch and bot panel show on the desk and stay off unless TRADING_MODE
 - tests/botkey.test.mjs
 - tests/botroutes.test.mjs
 - tests/motion.test.mjs
+- tests/txcheck.test.mjs
+- tests/txfixture.mjs
+- tests/usdcbot.test.mjs
 - tests/walletlog.test.mjs
 - usdcbot.mjs
 - walletlog.mjs
