@@ -7,7 +7,7 @@ import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
-import {loadTraders} from './zone.mjs';
+import {loadTraders,followed} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
@@ -121,7 +121,13 @@ async function tick(){
       rows=mergeRows(feed.quotes(),rows);feedLink.sync();
     }
     if(dashboard){sample=rows;at=Date.now();}
-    const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
+    // Smart wallets: when wallets are followed, a coin is bought only if at least one of them bought it in the last 5 minutes.
+    // `smart` = how many followed wallets bought it. The call count (buys in 5 minutes) is sent to the analyst with it.
+    const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
+    for(const r of rows)r.smart=followed(coinBy.get(r.mint),traders.list).length;
+    const aiGate=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
+    const needSmart=!live&&traders.list.length>0;
+    const approve=async q=>{if(needSmart&&!(q.smart>=1))return false;return aiGate(q);};
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
