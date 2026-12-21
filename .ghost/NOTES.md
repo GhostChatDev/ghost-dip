@@ -6,11 +6,10 @@ Written by Ghost Code from the task's records after each save.
 The desk page has a sticky top bar, framed header, consistent cards with hover and focus states, readable on 390 px; every old id and text is kept so tests pass; check_app and CI pass
 
 ## Done
-- (none)
+- 8. Redesign the desk page as a professional trading site (look only, ids and texts kept)
+- Check: tests, check_app, CI, one look at the screenshots
 
 ## Left
-- 8. Redesign the desk page as a professional trading site (look only, ids and texts kept) (in progress)
-- Check: tests, check_app, CI, one look at the screenshots
 - 6 and 7: not built, need the owner's go (money, sign-in)
 
 ## Decisions

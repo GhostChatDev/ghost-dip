@@ -30,9 +30,12 @@ export function loadTraders(text){
   return {list,skipped,error:null};
 }
 
-// Paper entry rule: no coin is bought unless at least one followed smart wallet bought it. An empty wallet list means no buys.
-export const smartApprove=(aiGate,paper=true)=>async q=>{
-  if(paper&&!(Number.isInteger(q?.smart)&&q.smart>=1))return false;
+// Paper entry rule: with a followed-wallet list, no coin is bought unless at least one of those wallets bought it.
+// With NO list the rule is off (rules-only), or a fresh server would never trade and never reach the 200-close gate.
+// `state.blocked` holds the mint of the last coin refused for having no smart wallet, so the desk can say why.
+export const smartApprove=(aiGate,paper=true,hasList=true,state={})=>async q=>{
+  if(paper&&hasList&&!(Number.isInteger(q?.smart)&&q.smart>=1)){state.blocked=q?.mint??null;return false;}
+  state.blocked=null;
   return aiGate(q);
 };
 

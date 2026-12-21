@@ -51,7 +51,7 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · deepseek/deepseek-v4.1-flash-1214 · key stays on the server</div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
@@ -100,7 +100,7 @@ function draw(s){
   rb.className='pill'+(real?' bad':'');
   rb.disabled=s.viewer==='public'||s.running;
   rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real never sends an order from this page.');
-  if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'deepseek/deepseek-v4.1-flash-1214')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);

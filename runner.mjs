@@ -93,6 +93,7 @@ function ensureFeed(){
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
+const smartState={blocked:null};
 async function tick(){
   if(!running||busy)return;
   busy=true;
@@ -126,7 +127,7 @@ async function tick(){
     const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
     for(const r of rows)r.smart=followed(coinBy.get(r.mint),traders.list).length;
     const aiGate=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
-    const approve=smartApprove(aiGate,!live);
+    const approve=smartApprove(aiGate,!live,traders.list.length>0,smartState);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
@@ -139,6 +140,9 @@ async function tick(){
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
+    // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
+    if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
+    if(!live&&!traders.list.length&&result.startsWith('Watching'))result+=' · smart-wallet rule is off: add traders.json to turn it on';
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
