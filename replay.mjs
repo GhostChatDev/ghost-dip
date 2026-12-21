@@ -22,7 +22,7 @@ export async function main(argv,{dir=join(homedir(),'.ghost-pump','record')}={})
   if(rules.error)return {code:2,text:'Rules file refused: '+rules.error};
   const events=[...iterEvents(folder,{from,to})];
   if(!events.length)return {code:1,text:'No recorded events between '+from+' and '+to+' in '+folder+'. Run the desk first so it can record.'};
-  return {code:0,text:formatReplay(await replayRun(events,{sets:rules.sets,cash}))};
+  return {code:0,text:formatReplay(await replayRun(events,{sets:rules.sets,cash,books:true}))};
 }
 
 if(import.meta.url===new URL(process.argv[1]??'','file://').href||process.argv[1]?.endsWith('replay.mjs')){
