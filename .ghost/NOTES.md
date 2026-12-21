@@ -3,14 +3,14 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-The desk page has a sticky top bar, framed header, consistent cards with hover and focus states, readable on 390 px; every old id and text is kept so tests pass; check_app and CI pass
+Owner signs in with a Solana wallet (signature checked on the server), then sends their own AI key that stays in memory; tests and CI pass
 
 ## Done
 - Desk redesign (sticky bar, framed header, cards)
 - Real trading toggle on the desk, SOL, risk tick, gate
+- Wallet sign-in for the owner and the owner's own AI key
 
 ## Left
-- WalletConnect login and per-user AI keys
 - USDC trading
 
 ## Decisions
@@ -25,6 +25,7 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 - desk.mjs
 - deskpage.mjs
 - engine.mjs
+- ghost-checks.json
 - mode.mjs
 - plan.md
 - render.yaml

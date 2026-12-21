@@ -1,0 +1,1 @@
+{"checks":[{"item":1,"for":"Add a paper position by hand and see it in the open positions list","steps":[{"fill":"TOKEN","with":"DIPTEST"},{"fill":"30","with":"25"},{"click":"Add paper position"},{"see":"DIPTEST"},{"reload":true},{"see":"DIPTEST"},{"shot":"paper position added by hand"}]}]}
