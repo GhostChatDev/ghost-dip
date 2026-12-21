@@ -60,6 +60,24 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
   if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(recorded?{ai:recorded}:{})},start);
   return result;
 }
+// One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
+// (after the review approves). The rules-only shadow book then decides on the same rows with no AI gate, and reuses the paper
+// book's quote when that was a good one (a buy and a sell price); otherwise it asks for its own, so one failed quote never
+// fails both books. An error in the shadow book never stops the paper scan.
+export async function scanBoth({shadow=null,quotesFor:qf=null,...scan}){
+  const got=new Map();
+  const quotes=qf?(q,usd)=>{const r=qf(q,usd);got.set(q.mint+':'+usd,r);return r;}:null;
+  const result=await scanPaper({...scan,quotes});
+  if(shadow){
+    try{
+      const d=keepDex(scan.dex??[],shadow.pos?.mint??null);
+      const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
+      await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,
+        refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
+    }catch{}
+  }
+  return result;
+}
 // Written once when the bot starts: a crash records no Stop, so the next start says "stopped" until a scan proves otherwise.
 export const bootMarker=rec=>rec?.record('run',{running:false});
 
@@ -198,8 +216,20 @@ function approveFor(name,d,books,b,tapeHasAi=false,aiSpent=new Map()){
   }
   // A tape with no AI answer anywhere (AI off, or never asked) has nothing to approve with: a scan's empty ai list means
   // "the AI was not running", not "the AI said no". Both books then follow the recorded blocks.
-  if(!tapeHasAi||!Array.isArray(d?.ai))return async q=>!blocked.has(q?.mint);
-  return async q=>byMint.get(q?.mint)?.pass===true;
+  // A coin with no answer on this scan was not asked (AI off, allowance used up, or no candidate): it follows the recorded block,
+  // exactly as the live book did. Only a coin the AI answered is decided by that answer.
+  // A "no" holds for the coin for 60 s of tape time (the same window the bot uses for a fresh price), because the live AI would
+  // be asked again at once; it is never carried longer, and a "yes" is never carried at all (no free buy on an old yes).
+  if(!b.aiNo)b.aiNo=new Map();
+  const now=Date.now();
+  for(const [m,row] of byMint)if(row.pass===true)b.aiNo.delete(m);else b.aiNo.set(m,now);
+  return async q=>{
+    const row=byMint.get(q?.mint);
+    if(row)return row.pass===true;
+    const at=b.aiNo.get(q?.mint);
+    if(at!==undefined&&now-at<60000)return false;
+    return !blocked.has(q?.mint);
+  };
 }
 function pairBooks(out,events,cash){
   const rules=out.sets.Rules,ai=out.sets['Rules+AI'];

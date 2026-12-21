@@ -43,10 +43,9 @@ test('U2. an older saved state gets a shadow book at start, and the AI book coun
   assert.equal(r.books.ai.aiCost,0,'and neither is AI cost from before');
 });
 
-test('U3. runner: the paper book runs first and keeps its own quote call; the shadow reuses only a good quote',()=>{
+test('U3. runner is wired to the tested code: it calls scanBoth and shadowBook (their behaviour is run in books5 and books6)',()=>{
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
-  const live=src.indexOf('result=await scanPaper('),shadow=src.indexOf('await decide({b:state.rules');
-  assert.ok(live>0&&shadow>live,'scanPaper (and its AI review) finishes before the shadow book decides');
-  assert.match(src,/hit\?\.buy&&hit\?\.sell\?hit:qf\(q,usd\)/,'a missing or failed quote is asked again, not shared');
+  assert.match(src,/scanBoth\(\{[^}]*shadow:state\.rules\}\)/,'the live scan runs both books through scanBoth');
+  assert.match(src,/quotesFor:quotesFor\(feed\)/,'the paper book keeps asking for its own quote through scanBoth');
   assert.doesNotMatch(src,/if\(!memo\.has/,'no quote is cached before the review');
 });

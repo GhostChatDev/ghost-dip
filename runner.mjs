@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {tapFeed,scanPaper,bootMarker,exitFromTrade,quotesFor,decide,keepDex,rowsFor,shadowBook} from './engine.mjs';
+import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -126,17 +126,9 @@ async function tick(){
     else{
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
-      // The paper book runs FIRST and asks for its quote exactly as before (after the review approves). The shadow book then
-      // reuses that quote when the paper book got a good one, and asks for its own otherwise: a failed quote never fails both.
-      const qf=quotesFor(feed),got=new Map();
-      const quotes=(q,usd)=>{const r=qf(q,usd);got.set(q.mint+':'+usd,r);return r;};
-      result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,quotes,aiLog:state.ai.log});
-      try{
-        const d=keepDex(dexOnly,state.rules.pos?.mint??null);
-        const shared=async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);};
-        await decide({b:state.rules,feed,dex:d,feedUp:!!feed?.status().up,running:()=>running,canBuy,quotes:shared,
-          refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
-      }catch{} // the shadow book never stops the real paper scan
+      // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
+      result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
+        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
