@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {tapFeed,scanPaper,bootMarker,exitFromTrade,quotesFor} from './engine.mjs';
+import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -22,6 +22,10 @@ const initial=Number(env.PAPER_USD??55);
 const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
   {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
+// state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
+// compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
+// from then, so both books cover the same time. Nothing is made up for the days before.
+if(!state.rules)state.rules=shadowBook(state.paper);
 function save(){
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
@@ -68,7 +72,9 @@ function stop(){const was=running;running=false;confirming=false;lastDecision=nu
 let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
-  if(live||!running||b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
+  if(live||!running)return;
+  if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running))save();}catch{}} // the shadow book exits on its own
+  if(b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
   try{const why=await exitFromTrade(b,feed,mint,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
 }
 function ensureFeed(){
@@ -120,7 +126,9 @@ async function tick(){
     else{
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
-      result=await scanPaper({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,quotes:quotesFor(feed)});
+      // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
+      result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
+        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
@@ -145,7 +153,7 @@ if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[]),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}

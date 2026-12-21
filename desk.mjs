@@ -56,14 +56,36 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
 // `traders` = followed wallets from ~/.ghost-pump/traders.json: a name is shown only when that wallet bought the coin.
 // `rec` = recorder info {bytes,cap,files,errors} or null: shown on the desk as the record size.
-export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[]){
+// Closed trades, wins, losses and net after fees of one paper book (the shadow rules-only book on the desk).
+function bookStats(b){
+  let cost=0,net=0,closed=0,wins=0,losses=0;
+  for(const f of b.log){
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
+    const n=f.qty*f.price-f.fee-cost;net+=n;closed++;if(n>0)wins++;else if(n<0)losses++;
+  }
+  return {closed,wins,losses,net:Number(net.toFixed(6))};
+}
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null,aiActive=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
+  // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
+  // The live book is the only book the desk has, so a trade with no recorded AI answer is not counted for the AI book.
+  // Both books are compared from the day the rules-only book began (rulesBook.since). Earlier trades have no second book.
+  const since=rulesBook?.since??0;
+  let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
   for(const fill of b.log){
     fees+=fill.fee;
-    if(fill.side==='buy'){cost=fill.price*fill.qty+fill.fee;continue;}
+    if(fill.side==='buy'){
+      cost=fill.price*fill.qty+fill.fee;
+      // The live book is the AI-gated book: it bought, so the AI did not stop it. Only a "no" from the AI just before this buy
+      // (within 60 s, the window replay uses) takes the trade out of Rules+AI. No answer, or an old one, means the AI was not
+      // asked on that scan (allowance used up, AI off), so the trade stays, exactly as the paper balance shows.
+      const a=aiLog.filter(x=>x&&x.mint===fill.mint&&!(x.at>fill.time)).at(-1);
+      aiOk=!(a?.pass===false&&fill.time-a.at<=60000);continue;
+    }
     const net=fill.qty*fill.price-fill.fee-cost;
     realized+=net;closed++;curve.push(realized);if(net>0)wins++;else if(net<0)losses++;
+    if(aiOk&&fill.time>=since){aiClosed++;aiNet+=net;if(net>0)aiWins++;else if(net<0)aiLosses++;}
     if(now-fill.time<7*86400000)week+=net;
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
@@ -71,11 +93,30 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
+  // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
+  // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
+  const start=b.cash-realized+(b.pos?b.pos.cost:0);
+  const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0&&!(x.at<since)?x.cost:0),0);
+  // AI on = the AI has answered. Then the live book is the AI-gated one (Rules+AI) and the rules-only book is the shadow book the
+  // runner keeps on the same scans and quotes. Without a shadow book (an older saved state) the desk does not guess one.
+  // AI off: the live book IS the rules book, and there is no AI book to show (never a fake book with 0 trades).
+  // aiActive comes from the runner: the AI review is switched on right now. An old answer in the log does not keep the desk in AI
+  // mode after the AI is switched off. Without the flag (a caller that does not know) the log decides, as before.
+  const aiOn=aiActive??aiLog.some(x=>x&&x.mint);
+  const bookStart=rulesBook?.startCash??start;
+  const rs=aiOn&&rulesBook?bookStats(rulesBook):null;
+  const books={
+    rules:!aiOn?{name:'Rules',cash:start,closed,wins,losses,net:Number(realized.toFixed(6)),aiCost:0,netAfterAi:Number(realized.toFixed(6))}
+      :rs?{name:'Rules',cash:bookStart,...rs,aiCost:0,netAfterAi:rs.net}:null,
+    ai:aiOn?{name:'Rules+AI',cash:bookStart,closed:aiClosed,wins:aiWins,losses:aiLosses,
+      net:Number(aiNet.toFixed(6)),aiCost:Number(aiCost.toFixed(6)),
+      netAfterAi:Number((aiNet-aiCost).toFixed(6))}:null
+  };
   // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
   const traded=b.pos?.mint??b.log.at(-1)?.mint??null;
   const held=live.find(c=>c.mint===b.pos?.mint);
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,wins,losses,
-    start:b.cash-realized+(b.pos?b.pos.cost:0),traded,
+    start,books,traded,
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
