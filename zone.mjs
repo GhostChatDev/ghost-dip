@@ -30,6 +30,12 @@ export function loadTraders(text){
   return {list,skipped,error:null};
 }
 
+// Paper entry rule: no coin is bought unless at least one followed smart wallet bought it. An empty wallet list means no buys.
+export const smartApprove=(aiGate,paper=true)=>async q=>{
+  if(paper&&!(Number.isInteger(q?.smart)&&q.smart>=1))return false;
+  return aiGate(q);
+};
+
 // Followed wallets that BOUGHT this coin (top buyers and the last trades seen). A seller is not named.
 export function followed(c,traders){
   if(!c||!traders?.length)return [];

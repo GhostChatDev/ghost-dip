@@ -24,6 +24,17 @@ test('the desk names the model the agent really calls',async()=>{
   assert.equal(report(book(100),[]).model,MODEL);
 });
 
+test('paper buys need a smart wallet, even with an empty wallet list; the AI is not asked without one',async()=>{
+  const {smartApprove}=await import('../zone.mjs');
+  let asked=0;const gate=async()=>{asked++;return true;};
+  const ap=smartApprove(gate,true);
+  assert.equal(await ap({mint:'m',smart:0}),false);
+  assert.equal(await ap({mint:'m'}),false);
+  assert.equal(asked,0);
+  assert.equal(await ap({mint:'m',smart:1}),true);
+  assert.equal(asked,1);
+});
+
 test('the analyst gets the call count and the smart wallet count',async()=>{
   let sent=null;
   const api=async(url,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({usage:{cost:0.0001,prompt_tokens:1,completion_tokens:1},choices:[{finish_reason:'stop',message:{content:'BUY'}}]})};};

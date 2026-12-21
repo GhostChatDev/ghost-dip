@@ -37,3 +37,4 @@ Paper and Real stay labelled and Real cannot arm without the gates; buys stay $8
 - tests/hosted.test.mjs
 - tests/hostedlock.test.mjs
 - tests/smart.test.mjs
+- zone.mjs
