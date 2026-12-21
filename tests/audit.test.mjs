@@ -88,3 +88,11 @@ test('10. mutating the journal after the audit does not change the result (the a
   log[1].qty=7;
   assert.equal(audit(log).ok,false,'a mutated journal must fail');
 });
+
+test('11. a real position is never judged against the paper journal',()=>{
+  // In real mode the desk passes the live book. A real position with a flat paper book is not a problem.
+  const real={mode:'live',log:[{time:1,mode:'live',side:'buy',mint,qty:1,price:1,fee:0,reason:'live'}],pos:{mint,qty:1,price:1},paperLog:[]};
+  const a=audit(real.mode==='live'?(real.paperLog??[]):real.log,real.mode==='live'?null:real.pos);
+  assert.equal(a.ok,true);
+  assert.equal(auditLine(a),'Audit: - (no journal yet)');
+});
