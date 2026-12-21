@@ -47,6 +47,7 @@ the router bug in the before-signing check has a test that failed before and pas
 - tests/hostile4.test.mjs
 - tests/hostile5.test.mjs
 - tests/motion.test.mjs
+- tests/router.test.mjs
 - tests/txcheck.test.mjs
 - tests/txfixture.mjs
 - tests/usdcbot.test.mjs
