@@ -47,6 +47,15 @@ test('3. the same numbers drawn again do not flash, and the first draw after a r
   assert.equal(p.body.dataset.pl,undefined);
 });
 
+test('3b. switching between paper and real is not a new closed trade, so nothing flashes',()=>{
+  const p=make();
+  p.draw(snap({closed:3,wins:2,losses:1}));
+  p.draw(snap({mode:'live',closed:5,wins:4,losses:1,portfolio:null}));
+  assert.equal(p.body.dataset.pl,undefined,'a different book must not flash');
+  p.draw(snap({mode:'live',closed:6,wins:5,losses:1,portfolio:null}));
+  assert.equal(p.body.dataset.pl,'win','a new trade in the same book still flashes');
+});
+
 test('4. two wins in a row take turns between two animation names, so the second flash plays too',()=>{
   const p=make();
   p.draw(snap());

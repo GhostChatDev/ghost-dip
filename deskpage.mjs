@@ -137,8 +137,9 @@ function flash(kind){
 function draw(s){
   last=s;const now=Date.now();
   if(document.body)document.body.dataset.run=s.running?'on':'off';
-  if(prevBook&&s.closed>prevBook.closed){if(s.wins>prevBook.wins)flash('win');else if(s.losses>prevBook.losses)flash('loss');}
-  prevBook={closed:s.closed,wins:s.wins,losses:s.losses};
+  // Only the same book is compared: switching between paper and real changes the numbers without a new closed trade.
+  if(prevBook&&prevBook.mode===s.mode&&s.closed>prevBook.closed){if(s.wins>prevBook.wins)flash('win');else if(s.losses>prevBook.losses)flash('loss');}
+  prevBook={mode:s.mode,closed:s.closed,wins:s.wins,losses:s.losses};
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
