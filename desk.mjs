@@ -101,20 +101,40 @@ const page=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 *{box-sizing:border-box}body{background:#091119;color:#eff7ff;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1100px}
 header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:26px}h2{font-size:18px;margin:0 0 12px}small,footer{color:#a7bfd0}strong{color:#66ebbf;letter-spacing:2px;font-size:12px}
 section,article{background:#101e2b;border:1px solid #273d4f;padding:18px;border-radius:16px;overflow-wrap:anywhere;min-width:0}main,#stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}b{display:block;font-size:22px;font-variant-numeric:tabular-nums}button{background:#64eabe;color:#071824;font:bold 15px system-ui;border:none;border-radius:12px;min-height:46px;padding:0 18px;cursor:pointer}button+button{background:#ffa5a5}button:disabled{opacity:.55;cursor:default}p{margin:8px 0}div.row{border-top:1px solid #294052;padding:10px 0;font:14px/1.6 monospace}svg{width:100%;height:100px}footer{margin:20px 0;font-size:14px}.wide{grid-column:1/-1}
-#live .row,#detail .row{display:flex;align-items:center;justify-content:space-between;gap:10px}#copyall{margin:8px 0}#detail [role=img]{width:100%;height:140px;display:block;margin:10px 0}
+#copyall{margin:8px 0}#detail [role=img]{width:100%;height:140px;display:block;margin:10px 0}
+/* Every list sits in its own box that shows 5 rows and scrolls, so a long list never makes the page taller. */
+.scroll{max-height:calc(5 * var(--row,76px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3f6a86 transparent;padding-right:6px}
+.scroll .row{height:var(--row,76px);display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden}
+.scroll .row:first-child{border-top:none}
+.scroll .row>div{min-width:0}
+.scroll .addr,.scroll .facts{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll .facts{color:#a7bfd0}
+.scroll .row>button{flex:none;min-width:84px;padding:0 14px;white-space:nowrap}
+.scroll .empty{color:#a7bfd0;font-size:14px}
 section{transition:border-color .2s}section:hover{border-color:#3f6a86}@keyframes pulse{50%{opacity:.55}}@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}#health:empty{animation:pulse 1.2s infinite}#detail polyline{stroke-dasharray:600;animation:draw .9s ease-out}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
 <section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="record"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
-<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><h2>Buy zone · $7k–15k, moving, with volume</h2><small id="zonesum"></small><div id="zone"></div><h2>All live coins · what the free feed sees</h2><div id="live"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
+<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><h2>Buy zone · $7k–15k, moving, with volume</h2><small id="zonesum"></small><div id="zone" class="scroll"></div><h2>All live coins</h2><div id="live" class="scroll"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
-<section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
+<section><h2>Scanner · five-minute flow</h2><div id="scan" class="scroll"></div></section><section><h2>Paper journal</h2><div id="journal" class="scroll"></div></section></main>
 <footer>Live feed prices carry the time of the last trade we saw; DEX Screener gives no trade time: price age unknown, never bought on. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
 <script>
 const el=id=>document.getElementById(id),key=location.hash.slice(1),usd=n=>n==null?'No quote':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
-const list=(id,items,empty)=>{el(id).replaceChildren(...(items.length?items:[empty]).map(s=>{const d=document.createElement('div');d.className='row';d.textContent=s;return d}))};
+// One row = two tidy lines: the address on top, the numbers under it. Long lines are cut with …, never wrapped.
+const row=(addr,facts,button)=>{
+  const d=document.createElement('div'),t=document.createElement('div'),a=document.createElement('span'),f=document.createElement('span');
+  d.className='row';a.className='addr';f.className='facts';a.textContent=addr;f.textContent=facts;t.append(a,f);d.append(t);
+  if(button){d.append(button);d.onclick=()=>{open=addr;draw()}}
+  return d;
+};
+const copyButton=mint=>{const b=document.createElement('button');b.type='button';b.textContent='Copy';b.setAttribute('aria-label','Copy address of '+mint);b.onclick=e=>{e.stopPropagation();copy(mint)};return b};
+const put=(id,items,empty)=>{  if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent=empty;el(id).replaceChildren(p);return}
+  el(id).replaceChildren(...items.map(([addr,facts])=>row(addr,facts)));
+};
 let sequence=0,last=null,open=null;
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
+const blank=text=>{const p=document.createElement('p');p.className='empty';p.textContent=text;return p};
 // Detail view of the clicked coin: address, trading data, top buyers, last trades and a line of the prices we saw.
 const draw=()=>{
   const d=el('detail'),c=last&&last.live.find(x=>x.mint===open);
@@ -153,22 +173,18 @@ async function load(action='status'){
   el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
   const zone=s.zone||[];
   el('zonesum').textContent=zone.length+' coin(s) in the buy zone · the list starts at $7k but the bot buys only from $8k · following '+s.traders+' wallet(s) · a named wallet bought this coin in the last 5 minutes, seen only on the coins the bot already watches';
-  list('zone',zone.map(c=>c.mint+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')),'Nothing in the buy zone right now');
+  const age=q=>typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s'+(q.priceAge>5000?' (too old to buy)':''):'unknown, fetched '+new Date(q.fetchedAt).toLocaleTimeString();
+  const why=t=>({buy:'Buy',sell:'Sell'})[t.side]||t.side;
+  put('zone',zone.map(c=>[c.mint,usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')]),'Nothing in the buy zone right now');
   // Each coin: full address, data, a Copy button. Click the row to open its detail view.
-  el('live').replaceChildren(...live.map(c=>{
-    const d=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
-    d.className='row';
-    t.textContent=c.mint+' · '+(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+' · top buyer '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · creator sold '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid '+c.paid;
-    b.textContent='Copy';b.setAttribute('aria-label','Copy address of '+c.mint);b.onclick=e=>{e.stopPropagation();copy(c.mint)};
-    d.append(t,b);d.onclick=()=>{open=c.mint;draw()};return d;
-  }));
+  el('live').replaceChildren(...(live.length?live.map(c=>row(c.mint,(c.cap==null?'no price yet':usd(c.cap))+' · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+' · top buyer '+(c.topShare==null?'-':Math.round(c.topShare*100)+'%')+' · creator sold '+(c.creatorSold==null?'unknown':c.creatorSold?'yes':'no')+' · DEX paid '+c.paid,copyButton(c.mint))):[blank('No coins yet')]));
   if(open&&!live.some(c=>c.mint===open))open=null;
   draw();
   el('summary').textContent=s.closed+' closed · Rules only · Prior worker AI cost: '+s.ai.toFixed(6)+' USD';
   el('alert').textContent=s.stuck?'STUCK POSITION: no price for '+s.stuck.mint+'. Check it by hand. ':'';
   el('holding').textContent=s.position?s.position.mint+' · '+s.position.qty.toPrecision(6)+' units · cost '+usd(s.position.cost):'No open trade';
-  list('scan',s.scan.map(q=>q.mint+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+(typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s'+(q.priceAge>5000?' (too old to buy)':''):'unknown (fetched '+new Date(q.fetchedAt).toLocaleTimeString()+')')+' · '+(q.filter?'initial filter passed':'waiting')),'No pairs in current sample');
-  list('journal',s.journal.map(t=>new Date(t.time).toLocaleString()+' · '+t.side+' '+t.mint+' · '+t.reason+' · '+t.qty.toPrecision(5)+' @ $'+t.price.toPrecision(5)+' · fee '+usd(t.fee)),'No simulated fills yet');
+  put('scan',s.scan.map(q=>[q.mint,usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+age(q)+' · '+(q.filter?'passed the first filter':'waiting')]),'No pairs in current sample');
+  put('journal',s.journal.map(t=>[t.mint,new Date(t.time).toLocaleString()+' · '+why(t)+' · '+t.reason+' · '+t.qty.toPrecision(5)+' @ $'+t.price.toPrecision(5)+' · fee '+usd(t.fee)]),'No simulated fills yet');
  }catch{if(n===sequence){el('health').textContent='Disconnected — readings stale. Check the worker terminal and reopen its private link.';el('start').disabled=true;}}
 }
 el('start').onclick=()=>load('start');el('stop').onclick=()=>load('stop');load();setInterval(()=>load(),5000);
