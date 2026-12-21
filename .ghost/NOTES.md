@@ -3,16 +3,17 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Visitors on a hosted desk get no bot data (test); the bot signs only a transaction whose instructions pass the check (tests that fail on a bad one); live feed removed; wallet balance graph and scrollable on-chain receipts card show; related tests, check_app and check_ci pass
+the router bug in the before-signing check has a test that failed before and passes after; hostile cases 2 to 5 all run and pass; the new desk page is seen in a real browser picture; the desk design matches the reference photo's look; the checks pass on the last commit
 
 ## Done
 - (none)
 
 ## Left
-- Fix review 1: hosted /status hides bot wallet, balance and trades from visitors (owner session only) + test (in progress)
-- Fix review 2: read the transaction's instructions before signing (allowed programs, no direct transfers, owner checks) + tests
-- Desk page: remove the live feed; wallet card with balance graph; scrollable on-chain receipts card
-- Update RISKS.md wording; run related tests, check_app, check_ci, see_app
+- txcheck.mjs: router bug (failing test first, then fix, commit alone) (in progress)
+- ghost-scratch: run hostile cases 2 to 5 and fix what fails
+- See the new desk page in a real browser picture
+- deskpage.mjs: build the design to match the reference photo
+- Final: full checks green on the last commit
 
 ## Decisions
 - Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
@@ -41,6 +42,10 @@ Visitors on a hosted desk get no bot data (test); the bot signs only a transacti
 - tests/botkey.test.mjs
 - tests/botprivacy.test.mjs
 - tests/botroutes.test.mjs
+- tests/hostile1.test.mjs
+- tests/hostile2.test.mjs
+- tests/hostile4.test.mjs
+- tests/hostile5.test.mjs
 - tests/motion.test.mjs
 - tests/txcheck.test.mjs
 - tests/txfixture.mjs
