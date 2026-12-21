@@ -10,6 +10,7 @@ import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode} from './mode.mjs';
+import {createAuth} from './auth.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
@@ -95,6 +96,9 @@ function ensureFeed(){
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
 const smartState={blocked:null};
+// The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
+let userKey=null;
+const aiKey=()=>userKey||env.OPENROUTER_API_KEY;
 async function tick(){
   if(!running||busy)return;
   busy=true;
@@ -127,7 +131,7 @@ async function tick(){
     // `smart` = how many followed wallets bought it. The call count (buys in 5 minutes) is sent to the analyst with it.
     const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
     for(const r of rows)r.smart=followed(coinBy.get(r.mint),traders.list).length;
-    const aiGate=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
+    const aiGate=gate(state.ai,aiKey(),save,()=>paid);
     const approve=smartApprove(aiGate,!live,traders.list.length>0,smartState);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
@@ -177,13 +181,17 @@ if(dashboard){
     ...report({...state.paper,mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent)},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
+    else if(cmd==='aikey'&&typeof extra?.key==='string'){
+      if(state.ai.pending||state.ai.spent+0.01>0.10)say('AI key not used: unknown charge (type ai clear in the terminal) or AI cap reached.');
+      else {userKey=extra.key;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, capped at $0.10).');}
+    }
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
     else if(cmd==='mode'&&!closing&&!busy&&!running){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
       const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true});
       live=m.live;say(m.say);
     }
-  },{hosted,adminKey:env.GHOST_ADMIN_KEY});
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET})});
   server=local.server;
   if(hosted){
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: watch only, nobody can start or stop.'));

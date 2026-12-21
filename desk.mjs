@@ -138,12 +138,35 @@ export async function desk(port,snapshot,control,opts={}){
   const hosted=!!opts.hosted;
   const admin=hosted&&typeof opts.adminKey==='string'&&opts.adminKey.length>=24?opts.adminKey:null;
   const key=hosted?admin:randomBytes(32).toString('hex');
+  const readJson=req=>new Promise(done=>{
+    let s='';
+    req.on('data',d=>{s+=d;if(s.length>4096)req.destroy();});
+    req.on('end',()=>{try{done(JSON.parse(s||'{}')??{});}catch{done({});}});
+    req.on('error',()=>done({}));
+  });
+  // Wallet sign-in and the owner's own AI key. The key goes to the runner's memory only: never to disk, never in /status.
+  const account=async(req,res,deny,host,tok,session)=>{
+    if(!hosted&&(req.headers.host!==host||req.headers.origin!=='http://'+host))return deny(403);
+    if(!opts.auth)return deny(404);
+    const json=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
+    if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
+    const body=await readJson(req);
+    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):deny(403);}
+    if(!session&&!(key&&sameKey(tok,key)))return deny(403);
+    const k=typeof body.key==='string'?body.key.trim():'';
+    if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
+    control('aikey',{key:k});
+    return json(200,{ok:true});
+  };
   const server=createServer((req,res)=>{
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
+    const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
+    const session=!!opts.auth?.isSession(tok);
+    if(req.method==='POST'&&['/auth/challenge','/auth/login','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
     if(hosted){
       if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
       if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
@@ -151,7 +174,7 @@ export async function desk(port,snapshot,control,opts={}){
       if(req.method!=='POST')return deny(405);
       if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
       const auth=String(req.headers.authorization??'');
-      const isAdmin=!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin);
+      const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});}
       res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...snapshot(),viewer:isAdmin?'owner':'public'}));
     }
@@ -162,7 +185,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.method==='GET'&&req.url==='/logo'){
       res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);
     }
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host||!(req.headers.authorization==='Bearer '+key||session))return deny(403);
     if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted'});
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));

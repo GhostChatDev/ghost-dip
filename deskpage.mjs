@@ -51,7 +51,8 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div>
+  <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
@@ -70,7 +71,7 @@ footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-al
 </div></main>
 <footer class="sub">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
 <script>
-const $=id=>document.getElementById(id),key=location.hash.slice(1);
+const $=id=>document.getElementById(id);let key=location.hash.slice(1);
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
 const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
@@ -186,6 +187,30 @@ async function load(action='status'){
     if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
+const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes){let n=0n;for(const x of bytes)n=n*256n+BigInt(x);let s='';while(n>0n){s=B58[Number(n%58n)]+s;n/=58n;}for(const x of bytes){if(x===0)s='1'+s;else break;}return s;}
+const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(8000)});
+// Wallet sign-in: a browser wallet (Phantom, Solflare) signs a one-time message. No private key and no payment leaves the wallet.
+$('signin').onclick=async()=>{
+  const w=window.solana||window.phantom&&window.phantom.solana;
+  if(!w||!w.signMessage){$('who').textContent='no Solana wallet found in this browser';return;}
+  try{
+    const conn=await w.connect(),address=conn.publicKey.toString();
+    const c=await (await post('/auth/challenge')).json();
+    const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
+    const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
+    if(!r.ok){$('who').textContent='this wallet is not the owner';return;}
+    key=(await r.json()).token;
+    $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
+    $('aikey').disabled=false;$('aisave').disabled=false;load();
+  }catch{$('who').textContent='sign-in cancelled';}
+};
+$('aisave').onclick=async()=>{
+  const r=await post('/aikey',{key:$('aikey').value},key);
+  $('aikey').value='';
+  $('who').textContent=r.ok?'AI key accepted (kept in server memory only)':'AI key refused';
+  load();
+};
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
 $('real').onclick=()=>load('mode');
 load();setInterval(()=>load(),5000);

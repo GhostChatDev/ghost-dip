@@ -6,11 +6,12 @@ Written by Ghost Code from the task's records after each save.
 The desk page has a sticky top bar, framed header, consistent cards with hover and focus states, readable on 390 px; every old id and text is kept so tests pass; check_app and CI pass
 
 ## Done
-- 8. Redesign the desk page as a professional trading site (look only, ids and texts kept)
-- Check: tests, check_app, CI
+- Desk redesign (sticky bar, framed header, cards)
+- Real trading toggle on the desk, SOL, risk tick, gate
 
 ## Left
-- 6 and 7: not built, need the owner's go (money, sign-in)
+- WalletConnect login and per-user AI keys
+- USDC trading
 
 ## Decisions
 - AI on the server is switched on with GHOST_AI=on, with the same $0.10 cap and key checks as `ai on`.
@@ -20,6 +21,7 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 
 ## Files touched
 - Dockerfile
+- auth.mjs
 - desk.mjs
 - deskpage.mjs
 - engine.mjs
@@ -30,6 +32,7 @@ The desk page has a sticky top bar, framed header, consistent cards with hover a
 - roles.mjs
 - runner.mjs
 - strategy.mjs
+- tests/auth.test.mjs
 - tests/books.test.mjs
 - tests/fills.test.mjs
 - tests/hosted.test.mjs
