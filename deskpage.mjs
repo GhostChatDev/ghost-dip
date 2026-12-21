@@ -10,7 +10,7 @@ b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;
 button{font:600 13px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 18px}
-.id{display:flex;align-items:center;gap:14px}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
+.id{display:flex;align-items:center;gap:14px}.logo{width:60px;height:60px;border-radius:14px;object-fit:cover}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
 h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--bad)}
 .bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:120px;height:26px}
@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 </style>
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
 <header>
- <div class="id"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+ <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
   <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Jev 1.16 decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div></div>
 </header>
@@ -87,7 +87,7 @@ function draw(s){
   const svc=[
    ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','Jev 1.16 decides on each entry','buys only when p ≥ '+min.toFixed(2),'last: '+(lastRole?lastRole.role+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
+   ['ai','ANALYST','Jev 1.16 decides on each entry','buys only when p ≥ '+min.toFixed(2),'last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
    ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
    ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING']];
@@ -139,7 +139,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   const tag=t=>el('span','tag '+(t==='BUY'||t==='ENTER'||t==='WIN'||t==='PASS'?'ok':t==='SELL'||t==='LOSS'||t==='SKIP'||t==='NO'?'bad':'ai'),t);
   const line=(time,name,cls,text)=>{const r=el('div','row');r.append(tag(name));if(cls)r.append(el('span',cls,time));r.append(document.createTextNode(' '+text));return r;};
   const fills=s.journal.map(f=>line(new Date(f.time).toLocaleTimeString(),f.side==='buy'?'ENTER':'SELL',f.side==='buy'?'ok':'bad',short(f.mint)+' · '+f.reason+' · '+f.qty.toPrecision(4)+' @ $'+f.price.toPrecision(4)+' · fee '+usd(f.fee)));
-  const calls=(s.roles||[]).map(r=>line(new Date(r.at).toLocaleTimeString(),r.role.toUpperCase(),r.pass?'ok':'bad',short(r.mint)+' · said '+(r.said??'-')+' · cost $'+(r.cost??0).toFixed(6)));
+  const calls=(s.roles||[]).map(r=>line(new Date(r.at).toLocaleTimeString(),(r.role??'review').toUpperCase(),r.pass?'ok':'bad',short(r.mint)+' · said '+(r.said??'-')+' · cost $'+(r.cost??0).toFixed(6)));
   $('log').replaceChildren(...(calls.length||fills.length?[...calls,...fills]:[el('p','sub','No AI calls or paper fills yet.')]));
   $('scan').replaceChildren(...(s.scan.length?s.scan.map(q=>el('div','row',short(q.mint)+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+(typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s':'unknown')+' · '+(q.filter?'passed the rules':'waiting'))):[el('p','sub','No pairs in the current scan.')]));
   // Buy zone (hidden with the scanned coins): each coin with a Copy button, plus one button for every address.

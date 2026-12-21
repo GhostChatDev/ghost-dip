@@ -1,9 +1,12 @@
 import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 import {day,valid,eligible,RULES,JEV_MIN} from './strategy.mjs';
 import {sortZone,followed} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {deskPage} from './deskpage.mjs';
+// The Ghost Dip logo (assets/ghost-dip-fused.jpg), served from this worker only.
+const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url));
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -90,11 +93,14 @@ export async function desk(port,snapshot,control){
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);
+    }
+    if(req.method==='GET'&&req.url==='/logo'){
+      res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
     if(!['/start','/stop','/status'].includes(req.url))return deny(404);
