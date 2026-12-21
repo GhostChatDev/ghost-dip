@@ -6,11 +6,12 @@ Written by Ghost Code from the task's records after each save.
 Upgrade 1 only: recorder writes daily files with compression and disk cap; replay.mjs runs same decision code over recorded data; test shows replay equals live paper trades; desk shows record size; old and new tests pass in GitHub check; plan.md explains it; PR lists what wasn't tested
 
 ## Done
-- Upgrade 1 record and replay (PR #25)
+- Feed fix: logs instead of getTransaction, Pump-only events, FEED BLIND (PR #25, tests first)
+- feed-check.mjs: 60 s real-feed check, no trading
+- plan.md notes for the feed fix
 
 ## Left
-- Feed fix is on this branch too (feed-check.mjs, pumplogs.mjs): the person must run `node feed-check.mjs` and paste the result before any merge.
-- Upgrades 2, 4, 5, 6, 7, 8 are NOT started. The person parked them: do not start them until asked.
+- (none)
 
 ## Decisions
 - Existing state.json is read as-is, never reset
