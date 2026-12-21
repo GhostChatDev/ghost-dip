@@ -31,7 +31,7 @@ async function liveSession(dir,{rising=20}={}){
       const price=i<rising?1e-7*(1+0.004*i):4e-7;
       if(trade(i,price)&&b.pos?.mint===mint)await exitFromTrade(b,feed,mint,()=>true);
       clock.set(T0+i*1000+500);
-      recordTick(rec,[],true);
+      recordTick(rec,[],feed.status().up);
       await decide({b,feed,dex:[],feedUp:true});
     }
     return b;

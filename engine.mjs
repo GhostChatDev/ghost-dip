@@ -2,7 +2,7 @@
 // Both call decide() and exitFromTrade() below, so a replay can never use different rules from the live run.
 // Nothing here reads the network or the real clock directly: the time comes from Date.now(), which replay moves with installClock().
 import {book,step,exitOnTrade,RULES} from './strategy.mjs';
-import {mergeRows,entryOpts} from './feed.mjs';
+import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 
 // DEX Screener rows are kept only when they can matter: in the $6k-15k range (the feed's priority range) or the held coin.
@@ -65,4 +65,50 @@ export function loadRules(text,name='default'){
     if(k==='stopPct'&&v>=100||k==='stakePct'&&v>1)return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
   }
   return {sets,error:null};
+}
+
+// Replay: run the SAME decide() and exitFromTrade() over recorded events, in the order received, one rule set at a time.
+// Each set gets its own fresh paper book and its own feed memory. Before an event is handled the clock is set to the time
+// we received it, so nothing in the code can see a later event: no knowledge of the future.
+// Order inside one event stream: token/sol/trade feed the coin memory (a trade on the held coin runs the exit check),
+// tick = one scan with the recorded DEX Screener rows (the 5 s loop), run = ignored.
+export async function replayRun(events,{sets={default:{}},cash=55}={}){
+  const list=[...events],days=new Set(),coins=new Set();
+  for(const e of list){
+    days.add(new Date(e.t).toISOString().slice(0,10));
+    const m=e.data?.mint;if(m&&(e.type==='token'||e.type==='trade'))coins.add(m);
+  }
+  const out={sets:{},days:days.size,coins:coins.size,events:list.length,from:[...days].sort()[0]??null,to:[...days].sort().pop()??null};
+  const clock=installClock(list[0]?.t??0);
+  try{
+    for(const [name,over] of Object.entries(sets)){
+      const rules={...RULES,...over},b=book(cash),feed=createFeed();
+      for(const e of list){
+        clock.set(e.t);
+        const d=e.data;
+        if(e.type==='token')feed.addToken(d);
+        else if(e.type==='sol')feed.setSolUsd(d);
+        else if(e.type==='trade'){if(feed.ingest(d))await exitFromTrade(b,feed,d.mint,()=>true,rules);}
+        else if(e.type==='tick')await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules});
+      }
+      out.sets[name]={book:b,rules};
+    }
+  }finally{clock.restore();}
+  return out;
+}
+
+const usd=x=>(x<0?'-$':'$')+Math.abs(x).toFixed(2);
+// Plain-words result. The numbers come from the desk's own report(), so desk and replay never disagree.
+export function formatReplay(out){
+  const L=['REPLAY · '+(out.from??'no data')+' to '+(out.to??'no data')+' · '+out.days+' day(s), '+out.coins+' coin(s), '+out.events+' recorded events'];
+  for(const [name,s] of Object.entries(out.sets)){
+    const r=report(s.book,[]);
+    let cost=0,wins=0;
+    for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
+    L.push('Rule set "'+name+'": closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+' · fees: '+usd(r.fees)+
+      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:''));
+  }
+  L.push('Replay cannot show how our own trades would have moved the price: it uses the recorded prices as they were.');
+  L.push('The bot only saw the coins and trades it was watching when it recorded, so this is a sample. Paper results are a guess, not a promise.');
+  return L.join('\n');
 }
