@@ -21,5 +21,8 @@ no sell quote means no buy (test); both quotes means fill at quoted buy price, n
 - Quotes come from Jupiter GET /swap/v2/order (no key), read from the docs page first
 
 ## Files touched
+- deskpage.mjs
+- engine.mjs
+- runner.mjs
 - strategy.mjs
 - tests/fills.test.mjs
