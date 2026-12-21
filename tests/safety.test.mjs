@@ -183,6 +183,15 @@ test('10b. a buy always targets the launch market',async()=>{
   assert.equal(pool,'pump');
 });
 
+test('8b. liveGate: empty log is locked; sells with no buy are not closes or profit',()=>{
+  const sell=i=>({time:i,mode:'paper',side:'sell',mint,qty:1,price:10,fee:0.1,reason:'x'});
+  assert.deepEqual([S.liveGate(S.book(55),0).ok,S.liveGate(S.book(55),0).closes],[false,0]);
+  const b=S.book(55);for(let i=0;i<200;i++)b.log.push(sell(i));
+  const g=S.liveGate(b,0);assert.equal(g.ok,false);assert.equal(g.closes,0);assert.equal(g.net,0);
+  const c=S.book(55);c.log.push({time:0,mode:'paper',side:'buy',mint,qty:1,price:1,fee:0.1,reason:'x'},sell(1),sell(2));
+  assert.equal(S.liveGate(c,0).closes,1,'one buy closes once');
+});
+
 test('9. DEX Screener quotes say the price age is unknown, on the quote, report and page',async()=>{
   const rows=await S.scan([],async url=>ok(url.includes('profiles')?[{chainId:'solana',tokenAddress:mint}]:[row('pumpfun',{marketCap:10000,txns:{m5:{buys:20,sells:5}},priceChange:{m5:12},volume:{m5:900}})]));
   assert.equal(rows[0].priceAge,'unknown');

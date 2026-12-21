@@ -70,11 +70,12 @@ export function clearAi(ai){
 }
 // Live needs 200 paper closes with a net profit after trade fees and paid AI cost.
 export function liveGate(b,aiSpent=0){
-  let cost=0,net=0,closes=0;
+  let cost=0,open=false,net=0,closes=0;
   for(const f of b.log){
     if(f.mode!=='paper')continue;
-    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
-    net+=f.qty*f.price-f.fee-cost;closes++;
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;open=true;continue;}
+    if(!open)continue; // a sell with no open buy is not a close and is never counted as profit
+    net+=f.qty*f.price-f.fee-cost;closes++;open=false;
   }
   net-=aiSpent;
   const ok=closes>=200&&net>0;
