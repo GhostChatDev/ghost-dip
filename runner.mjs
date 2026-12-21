@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {homedir} from 'node:os';
+import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
@@ -13,7 +13,10 @@ import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
 const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
-const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
+// Hosted (GHOST_HOSTED=on): the lock lives in the container's own temp folder, not on the persistent disk, so a lock left by a
+// crash is gone when the host restarts the container. One worker per disk is kept by the host (render.yaml: one instance, a disk
+// attaches to one instance only). Local runs keep the lock next to state.json, as before.
+const file=join(dir,'state.json'), lock=env.GHOST_HOSTED==='on'?join(tmpdir(),'ghost-dip-worker.lock'):join(dir,'worker.lock');
 process.umask(0o077);
 fs.mkdirSync(dir,{recursive:true,mode:0o700});
 try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
