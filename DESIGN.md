@@ -13,7 +13,8 @@ The reference is `design/reference.jpg` (the "AI Trading Desk" screenshot the ow
 | accent | #4C8DFF to #9BB8FF | title gradient, bars |
 | success | #2DE0A5 | running, passed, profit |
 | danger | #FF3B6B | stop, loss, live pill |
-| purple | #B49CFF | run button, bar fill |
+| purple | #B49CFF | run button, bar fill, analyst name |
+| amber | #FFC857 | risk card name |
 | track | #22305E | bar and pill tracks |
 
 ## Type

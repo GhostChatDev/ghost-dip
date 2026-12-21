@@ -2,7 +2,7 @@
 // a missing value shows "-". Scanned coins are hidden until the person presses "Show scanned coins".
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ghost Pump · Paper desk</title><style>
-:root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--track:#22305E}
+:root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
 *{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px}
 b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
@@ -19,18 +19,18 @@ main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .card.on{border-color:var(--ok);box-shadow:0 0 18px rgba(45,224,165,.18)}
 .svc{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center}.svc svg{width:34px;height:34px;padding:8px;border-radius:9px;background:var(--track);stroke:var(--blue2);fill:none;stroke-width:2}
-.svc h2{margin:0;font-size:16px;letter-spacing:.04em}.svc p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}.svc .hl{color:var(--blue2)}.svc .d{color:var(--muted);font-size:12px}
-.flow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.steps{display:flex;justify-content:space-between;gap:6px;margin-top:14px;position:relative}
-.step{text-align:center;flex:1;min-width:0}.step .pill{margin-bottom:6px}.tabs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-style:normal;color:var(--muted)}
-.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
-.bar{display:grid;grid-template-columns:120px 1fr 40px;gap:10px;align-items:center;margin:9px 0}.bar u{display:block;height:7px;border-radius:9px;background:var(--track);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--purple))}
+.svc h2{margin:0;font-size:16px;letter-spacing:.04em}.svc[data-k=feed] h2,.svc[data-k=exec] h2{color:var(--ok)}.svc[data-k=scan] h2{color:var(--bad)}.svc[data-k=ai] h2{color:var(--purple)}.svc[data-k=risk] h2{color:var(--warn)}.svc[data-k=ledger] h2{color:var(--blue2)}.svc p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}.svc .hl{color:var(--blue2)}.svc .d{color:var(--muted);font-size:12px}
+.flow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}
+.step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.tabs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.step b{display:block;font-size:11px;letter-spacing:.02em}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
+.bar{display:grid;grid-template-columns:150px 1fr 40px;gap:10px;align-items:center;margin:9px 0}.bar u{display:block;height:7px;border-radius:9px;background:var(--track);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--purple))}
 .ring{display:grid;place-items:center;width:130px;height:130px;margin:10px auto;border-radius:50%;background:conic-gradient(var(--ok) calc(var(--v,0)*1%),var(--track) 0)}.ring div{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--card);text-align:center}.ring b{font-size:34px;line-height:1}
 table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-align:right}.move{font-size:38px;font-weight:700;color:var(--bad)}.move.up{color:var(--ok)}
 .chart{position:relative;height:130px}.chart svg{width:100%;height:100%}.chart span{position:absolute;right:0;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
 .scroll{max-height:260px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:7px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
 .tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
-@media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:26px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}}
+@media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:26px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 </style>
 <div class="top"><span class="cap">ghost pump · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
 <header>
@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 <div class="right">
  <section class="card wide"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">rules passed</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="jev" style="margin-top:8px">-</div></section>
+ <section class="card"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="jev" style="margin-top:8px">-</div></section>
  <section class="card wide"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
@@ -65,6 +65,8 @@ const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,la
 let last=null,seq=0,started=null;
 function draw(s){
   last=s;const now=Date.now();
+  const cl=v=>Math.max(0,Math.min(100,v||0));
+  const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
   const secs=started?Math.floor((now-started)/1000):0;
   $('state').textContent=(s.running?'running':'stopped')+' · '+String(Math.floor(secs/3600)).padStart(2,'0')+':'+String(Math.floor(secs%3600/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
@@ -72,7 +74,7 @@ function draw(s){
   $('run').setAttribute('aria-label',s.running?'Stop the paper loop':'Start the paper loop');
   $('coin').textContent='EXEC · '+short(s.traded);
   $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
-  $('wl').textContent=s.closed+' trades · '+s.wins+' W · '+s.losses+' L';
+  $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   $('spark').setAttribute('points',c.map((v,i)=>[120*i/Math.max(1,c.length-1),24-22*(v-lo)/range].join(',')).join(' '));
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
@@ -87,25 +89,25 @@ function draw(s){
    ['risk','RISK','DeepSeek checks every order first','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
    ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd(s.ai),'ok','LOGGING']];
-  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));return c;}));
-  const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el('span','pill ok',tag));const i=el('i');i.append(icon(cls==='ok'?'exec':name.toLowerCase()==='scan'?'scan':name.toLowerCase()==='analyst'?'ai':name.toLowerCase()==='risk'?'risk':name.toLowerCase()==='feed'?'feed':'ledger'));d.append(i,el('b',null,name),el('small',null,cap));return d;};
+  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));return c;}));
+  const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
+const count=(n,w)=>n+' '+w+(n===1?'':'s');
+const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el('span','pill ok',tag));const i=el('i');i.append(icon(ICON_OF[name]));d.append(i,el('b',null,name),el('small',null,cap));return d;};
   // Coin tab: the traded coin only (open position, else the last trade). Scanned coins stay behind their button.
   const tc=s.scan.find(q=>q.mint===s.traded);
   $('tabs').replaceChildren(...(s.traded?[(()=>{const d=el('div','tab');d.append(el('b',null,short(s.traded)+' / SOL'),el('small',null,tc?usd(tc.cap)+' · '+pct(tc.change)+' in 5 min':'no current scan row'));return d;})()]:[el('span','sub','No coin traded yet.')]));
   const xtag=s.position&&tc?short(s.traded)+' · '+Math.round(score(tc)):'';
-  $('steps').replaceChildren(step('FEED',s.liveTotal+' coins','ok'),step('SCAN',s.picks.total+' seen',inRange?'ok':''),step('ANALYST',passed(roles)+' passed',lastRole?(lastRole.pass?'ok':'no'):''),step('RISK','stop armed','ok'),step('EXEC',s.closed+' closes',s.position?'ok':'',xtag),step('LEDGER',s.journal.length+' rows','ok'));
+  $('steps').replaceChildren(step('FEED',count(s.liveTotal,'coin'),'ok'),step('SCAN',count(s.picks.total,'seen'),inRange?'ok':''),step('ANALYST',count(passed(roles),'passed'),lastRole?(lastRole.pass?'ok':'no'):''),step('RISK','stop armed','ok'),step('EXEC',count(s.closed,'close'),s.position?'ok':'',xtag),step('LEDGER',count(s.journal.length,'row'),'ok'));
   // Signals for the traded coin only (the open position, else the best candidate). 0-100 each, from real numbers.
   const t=s.scan.find(q=>q.mint===(s.position?.mint??s.picks.mint))??s.scan[0];
   $('sigcoin').textContent=$('scorecoin').textContent=short(t?.mint);
-  const cl=v=>Math.max(0,Math.min(100,v||0));
-  const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   $('signals').replaceChildren(...(t?[
-   ['Market cap in $8k–15k',cl(100-Math.abs((t.cap-11500)/3500)*50)],
-   ['Buys in 5 min (needs 15)',cl(t.buys/60*100)],
-   ['Buy/sell ratio (needs 2:1)',cl(t.sells>0?t.buys/t.sells/4*100:t.buys/4*100)],
+   ['Market cap $8k–15k',cl(100-Math.abs((t.cap-11500)/3500)*50)],
+   ['Buys in 5 min (15+)',cl(t.buys/60*100)],
+   ['Buy/sell ratio (2:1+)',cl(t.sells>0?t.buys/t.sells/4*100:t.buys/4*100)],
    ['5-min price change',cl(t.change/60*100)],
-   ['5-min volume (needs $500)',cl(t.volume/5000*100)],
-   ['Passes all entry rules',t.filter?100:0]]:[]).map(([l,v])=>bar(l,v,100)));
+   ['5-min volume ($500+)',cl(t.volume/5000*100)],
+   ['Passes entry rules',t.filter?100:0]]:[]).map(([l,v])=>bar(l,v,100)));
   $('ring').style.setProperty('--v',t?score(t):0);$('score').textContent=t?String(score(t)):'-';
   $('verdict').textContent=t?(t.filter?'passes the rules → risk → execution':'below the entry rules → no trade'):'no coin in range';
   $('verdict').className='pill '+(t&&t.filter?'ok':'bad');
