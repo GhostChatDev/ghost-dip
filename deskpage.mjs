@@ -32,10 +32,10 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
 @media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 </style>
-<div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill">PAPER MODE · SIMULATION</span></div>
+<div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div><div class="sub">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button></div><div class="sub" id="agent">Ghost Dip · deepseek/deepseek-v4.1-flash-1214 · key stays on the server · every decision logged</div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
@@ -76,6 +76,15 @@ function draw(s){
   $('run').setAttribute('aria-label',s.viewer==='public'?'Watch only: the owner starts and stops the paper loop':s.running?'Stop the paper loop':'Start the paper loop');
   $('run').disabled=s.viewer==='public'; // hosted site: visitors watch, only the owner's admin key can start or stop
   $('coin').textContent='EXEC · '+short(s.traded);
+  const real=s.mode==='live';
+  $('mode').textContent=real?'REAL MODE · NOT ARMED FROM HERE':'PAPER MODE · SIMULATION';
+  $('mode').className='pill'+(real?' bad':'');
+  const rb=$('real');
+  rb.textContent=real?'Real':'Paper';
+  rb.className='pill'+(real?' bad':'');
+  rb.disabled=s.viewer==='public'||s.running;
+  rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real never sends an order from this page.');
+  if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'deepseek/deepseek-v4.1-flash-1214')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked')+' · every decision logged';
   $('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);
@@ -162,5 +171,6 @@ async function load(action='status'){
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
+$('real').onclick=()=>load('mode');
 load();setInterval(()=>load(),5000);
 </script></html>`;
