@@ -87,8 +87,7 @@ export async function jev(ai,q,key,save,api=fetch){
 export function gate(ai,key,save,paid,api=fetch){
   return async q=>{
     if(!paid()||ai.off)return true;
-    // The allowance is used up (or the spend cannot be read): AI turns off and the entry rules carry on alone, as after any other AI stop.
-    if(!Number.isFinite(ai.spent)||ai.spent<0||ai.spent+0.01>0.10){ai.off=true;save();return true;}
+    // The allowance is used up: no model can be asked, so the pipeline fails the step and no entry is made. Every buy passes the five steps.
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };

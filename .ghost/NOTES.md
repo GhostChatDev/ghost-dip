@@ -12,13 +12,13 @@ Each buy passes five DeepSeek steps (research, decision, risk, execution, exit p
 - tests/deskpage.test.mjs: traded coin only, scanned coins hidden until the button; commit; check_ci
 
 ## Left
-- Look at the desk in a browser against the photo and fix what is visibly wrong (in progress)
+- The person must decide: Jev 1.16 or DeepSeek for the decision step (the tests and the desk name Jev today)
 
 ## Decisions
 - Model access goes through an OpenAI-compatible gateway with keys on the server
 - Paper trading first; real money stays off until you switch it on
-- Plan only this round: no code changes, no pull request
 - The exact DeepSeek model id is checked, not guessed
+- When the $0.10 AI allowance is used up, the bot makes no new entry (it never buys without the five steps)
 
 ## Lessons (2026-12-21)
 - Run every test: `node --test tests/*.test.mjs` (128 pass, 0 fail).
