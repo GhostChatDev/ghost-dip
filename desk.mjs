@@ -146,11 +146,14 @@ export async function desk(port,snapshot,control,opts={}){
   const hosted=!!opts.hosted;
   const admin=hosted&&typeof opts.adminKey==='string'&&opts.adminKey.length>=24?opts.adminKey:null;
   const key=hosted?admin:randomBytes(32).toString('hex');
+  // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
   const readJson=req=>new Promise(done=>{
-    let s='';
-    req.on('data',d=>{s+=d;if(s.length>20000)req.destroy();}); // a signed swap is a few thousand characters
-    req.on('end',()=>{try{done(JSON.parse(s||'{}')??{});}catch{done({});}});
-    req.on('error',()=>done({}));
+    let s='',over=false;
+    const finish=v=>{if(!over){over=true;done(v);}};
+    req.on('data',d=>{if(over)return;s+=d;if(s.length>20000){finish(null);req.pause();}}); // a signed swap is a few thousand characters
+    req.on('end',()=>{if(over)return;try{finish(JSON.parse(s||'{}')??{});}catch{finish({});}});
+    req.on('error',()=>finish({}));
+    req.on('close',()=>finish({}));
   });
   // Wallet sign-in and the owner's own AI key. The key goes to the runner's memory only: never to disk, never in /status.
   const account=async(req,res,deny,host,tok,session)=>{
@@ -159,6 +162,7 @@ export async function desk(port,snapshot,control,opts={}){
     const json=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o));};
     if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
     const body=await readJson(req);
+    if(!body)return deny(413);
     if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):deny(403);}
     // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
     // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
@@ -188,6 +192,7 @@ export async function desk(port,snapshot,control,opts={}){
       if(!(session||(!hosted&&key&&sameKey(tok,key))))return deny(403);
       if(req.headers.origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
       const body=await readJson(req);
+      if(!body)return deny(413);
       const u=U.state();
       const api=U.api??fetch; // tests pass their own network stand-in; the worker uses the real network
       const step=req.url==='/usdc/start'?await usdcStart(u,{owner:U.owner,mint:body.mint,usd:Number(body.usd)},U.jupiterKey,api):

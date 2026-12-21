@@ -1,4 +1,4 @@
-# Ghost Dip hosted paper desk. Paper only: real orders are never armed in hosted mode.
+# Ghost Dip hosted desk. Paper by default. Real orders need TRADING_MODE=live, the wallet secrets, and the owner signed in with their wallet.
 # Node 22, no npm packages (the worker uses only Node's built-in modules).
 FROM node:22-slim
 WORKDIR /app

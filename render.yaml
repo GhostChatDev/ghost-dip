@@ -1,4 +1,4 @@
-# Render blueprint for the hosted paper desk (paper only). Paid: a disk needs a paid instance.
+# Render blueprint for the hosted desk. Paper by default. Paid: a disk needs a paid instance.
 # Secrets are set in the Render dashboard, never here: GHOST_ADMIN_KEY, OPENROUTER_API_KEY.
 services:
   - type: web
@@ -27,3 +27,17 @@ services:
         sync: false
       - key: GHOST_AI
         value: "off"
+      # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
+      - key: JUPITER_API_KEY
+        sync: false
+      # WalletConnect sign-in from a phone. Set in the dashboard (a free project id from Reown); without it the button stays hidden.
+      - key: WALLETCONNECT_PROJECT_ID
+        sync: false
+      # Real SOL is off unless all three are set in the dashboard AND the owner signs in with OWNER_WALLET, the paper gate is open
+      # and the risks are ticked. Keep "paper" here: leaving these unset keeps the hosted site paper only.
+      - key: TRADING_MODE
+        value: "paper"
+      - key: PUMPPORTAL_API_KEY
+        sync: false
+      - key: WALLET_ADDRESS
+        sync: false

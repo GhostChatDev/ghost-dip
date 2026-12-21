@@ -9,10 +9,11 @@ Real trading works for the signed-in owner on the hosted site under the same loc
 - (none)
 
 ## Left
-- Fix 1 and 2: wallet address read for WalletConnect, mainnet network value (in progress)
-- Fix 3: hosted desk boots with a saved real position and keeps managing it
-- Fix 4: AI key endpoint accepts only the owner's wallet session
-- Tests for the four fixes, then check_ci and check_app
+- Check the 5 review points against the real files (in progress)
+- desk.mjs: answer an oversized body instead of hanging
+- deskpage.mjs: check wallet and library before opening a USDC order
+- plan.md, Dockerfile, render.yaml: tell the truth about hosted real trading and list the settings
+- tests/review4.test.mjs for the fixes, then tests, check_ci, check_app
 
 ## Decisions
 - AI on the server is switched on with GHOST_AI=on, with the same $0.10 cap and key checks as `ai on`.

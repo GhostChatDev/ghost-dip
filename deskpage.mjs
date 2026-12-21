@@ -296,12 +296,13 @@ function drawUsdc(u){
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
 $('usdcgo').onclick=async()=>{
+  // Checked first, so nothing is opened on the server without a wallet to sign it: the order would only have to be dropped.
+  if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent='Sign in with a wallet first: the swap is signed in your own wallet. Nothing was prepared.';return;}
   $('usdcmsg').textContent='Asking Jupiter for a swap…';
   try{
     const r=await post('/usdc/start',{mint:$('usdcmint').value.trim(),usd:Number($('usdcusd').value)},key),j=await r.json();
     if(!j.ok){$('usdcmsg').textContent=j.why||'refused';return;}
     const o=j.order;$('usdcmsg').textContent='Jupiter: '+o.usdc+' USDC → '+o.tokens.toPrecision(6)+' tokens · slippage up to '+o.slippageBps/100+'% · now confirm in your wallet.';
-    if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent+=' Sign in with a wallet first, then press Prepare swap again.';return;}
     const W=window.solanaWeb3,tx=W.VersionedTransaction.deserialize(Uint8Array.from(atob(o.transaction),c=>c.charCodeAt(0)));
     const signed=await wallet.signTransaction(tx);
     const s=await post('/usdc/submit',{requestId:o.requestId,signed:b64(signed.serialize())},key),sj=await s.json();
