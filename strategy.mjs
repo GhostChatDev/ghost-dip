@@ -126,7 +126,7 @@ export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.price
 export function exitReason(b,q,live=false,r=RULES){
   const p=b.pos;
   const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
-  const stop=Math.min(r.stopPct,r.stopLossPct??r.stopPct);
+  const stop=Number.isFinite(r.stopLossPct)?r.stopLossPct:r.stopPct; // stopLossPct is the stop; stopPct only when it is missing
   const target=Number.isFinite(r.takeProfitPct)&&q.price>=p.price*(1+r.takeProfitPct/100);
   return q.cap>=r.exitCap?'market cap':net>=r.profitUsd||target?'profit'
     :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;

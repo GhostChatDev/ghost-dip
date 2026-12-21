@@ -30,6 +30,12 @@ test('replay refuses 0 for takeProfitPct and stopLossPct',async()=>{
   assert.equal(loadRules('{"takeProfitPct":15,"stopLossPct":5}').error,null);
 });
 
+test('a wider stopLossPct is used, not cut back to 12%',()=>{
+  const r={...RULES,stopLossPct:15};
+  assert.equal(exitReason(held(),at(entry*0.87),false,r),null,'-13% holds with a 15% stop');
+  assert.equal(exitReason(held(),at(entry*0.84),false,r),'stop');
+});
+
 test('time rule still sells after 10 minutes',()=>{
   const b=held();b.pos.time=Date.now()-600001;
   assert.equal(exitReason(b,at(entry)),'time');
