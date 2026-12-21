@@ -1,5 +1,6 @@
 // Live trade tape for Pump.fun coins. Pure data code: no network here (net.mjs does that), so tests use fake data.
 import {address} from './strategy.mjs';
+import {inZone} from './zone.mjs';
 
 export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
 export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
@@ -113,7 +114,9 @@ export function createFeed({max=FEED}={}){
       // the newest coins fill those, so new launches never push out a coin that is being traded.
       const n=max.maxSubs,now=Date.now(),reserve=Math.floor(n/4);
       const all=[...mints.values()].filter(s=>s.mint!==held);
-      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>b.lastTrade-a.lastTrade);
+      // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
+      const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));
+      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>(zone.has(b.mint)-zone.has(a.mint))||b.lastTrade-a.lastTrade);
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
       const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
         (isPrio(b,now)?b.prio-a.prio:b.created-a.created));
@@ -149,6 +152,7 @@ export function createFeed({max=FEED}={}){
         return {mint:s.mint,creator:s.creator,created:s.created,lastTrade:s.lastTrade,trades:t.length,buys:buys.length,sells:t.length-buys.length,
           buyers30:new Set(buys.filter(x=>now-x.time<=30000).map(x=>x.wallet)).size,
           topShare:total>0?Math.max(...by.values())/total:null,
+          volSol:t.reduce((a,x)=>a+x.sol,0),           // SOL traded in the 5 minute window
           // The three biggest buyers with their full wallet addresses (SOL bought in the 5 minute window).
           topBuyers:[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([wallet,sol])=>({wallet,sol})),
           // Price points (oldest first) and the last trades (newest first) for the detail view.
@@ -158,6 +162,7 @@ export function createFeed({max=FEED}={}){
           cap:this.quote(s.mint,now)?.cap??null,
           // paidAt = when we last asked DEX Screener (also when the answer failed), so a failing coin is not asked again at once.
           paidAt:p?.at??0,
+          zone:inZone({cap:this.quote(s.mint,now)?.cap??null,volSol:t.reduce((a,x)=>a+x.sol,0),lastTrade:s.lastTrade},now),
           paid:p&&p.status!=='unknown'&&now-p.at<max.paidMs?p.status:'unknown'};
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },

@@ -44,6 +44,20 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - A real connection attempt from the build sandbox failed with `fetch failed`: the sandbox has no internet. So **the live feed is not verified**. The first run on your Mac is the first real test. Copy the Terminal line and the desk line if it stays down.
 - Scan loop: paper every 5 seconds (`SCAN_MS`, was 15). **Live mode keeps 15 seconds** and is never made faster by this setting. A faster loop does not make the free Solana lookup answer faster.
 
+## Buy zone and followed wallets (added 2026-12-21)
+
+- **Buy zone list** on the desk: coins with market cap $7k-$15k, a trade in the last 60 seconds and at least 1 SOL traded in 5 minutes, biggest volume first. A zone coin keeps a watch slot ahead of coins outside the zone. This is a view and a watch priority only: **the bot still buys only inside its own $8k-$15k entry rule**, and the 12-watch limit and lookup limits are unchanged.
+- **Followed wallets:** create `~/.ghost-pump/traders.json` on your Mac:
+
+  ```json
+  [{"name":"Alice","address":"PUBLIC_SOLANA_ADDRESS"},
+   {"name":"Bob","address":"ANOTHER_PUBLIC_ADDRESS"}]
+  ```
+
+  Use public addresses only. Never put a private key or a seed phrase in this file. At most 20; an address that is not a valid Solana address, a duplicate, or an entry without a name is skipped, never corrected. The file is read when the bot starts: edit it, then stop and restart the desk.
+- A followed wallet is named on a coin only when that wallet **bought** it in the last 5 minutes. With no file the bot says `No followed wallets: no traders.json yet`. I never add a wallet myself and never guess an address.
+- What this does not do yet: it does not buy when a followed wallet buys, does not sell when one sells, and does not score wallets. No "smart wallet" or "KOL" list is built in, because such a list would have to come from a paid or private source.
+
 ## Not built yet
 
 - Getting fresher prices: the paper loop is faster (5 s), but the limit is how fast the free Solana lookup delivers trades. Not measured yet, so real speed is not proven.
