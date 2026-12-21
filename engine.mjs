@@ -187,7 +187,7 @@ export function formatReplay(out){
     for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     const ai=s.aiCost??0;
     return label+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
-      ' · AI cost: '+usdCost(ai)+' · net after fees and AI cost: '+usd(r.realized-ai)+' · fees: '+usd(r.fees)+
+      ' · AI cost: '+usdCost(ai)+' · net after fees and AI cost: '+usdCost(r.realized-ai)+' · fees: '+usd(r.fees)+
       ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0);
   };
   // Named rule sets stay, so an old replay that asks for "today" and "early" still prints them.
