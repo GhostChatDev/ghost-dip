@@ -1,0 +1,139 @@
+// Network side of the live feed. Free sources only, no keys:
+//  - PumpPortal wss://pumpportal.fun/api/data  subscribeNewToken (free)
+//  - Solana public RPC websocket logsSubscribe (one subscription per watched coin) + getTransaction
+// subscribeTokenTrade / subscribeAccountTrade on PumpPortal are metered and need a key and a funded wallet: NOT used.
+import {backoff,parseNewToken,parseTrade} from './feed.mjs';
+
+export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainnet-beta.solana.com',rpcHttp:'https://api.mainnet-beta.solana.com'};
+
+// One socket that reconnects forever with growing waits. Waits reset after a good open.
+export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d),rand=Math.random,onOpen,onMessage,onState}){
+  let fails=0,sock=null,closed=false;
+  const open=()=>{
+    if(closed)return;
+    sock=new WS(url);
+    sock.onopen=()=>{fails=0;onState?.(true,'open');onOpen?.(sock);};
+    sock.onmessage=e=>{try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
+    sock.onerror=()=>{};
+    sock.onclose=()=>{
+      onState?.(false,'closed, retry '+(fails+1));
+      if(closed)return;
+      wait(open,backoff(fails++,rand));
+    };
+  };
+  open();
+  return {send:m=>{try{if(sock?.readyState===1)sock.send(JSON.stringify(m));}catch{}},close(){closed=true;try{sock?.close();}catch{}}};
+}
+
+// At most n calls per ms window (public RPC allows 40 per 10 s for one method; we stay below).
+export function limiter(n=30,ms=10000,now=()=>Date.now()){
+  const t=[];
+  return ()=>{const x=now();while(t.length&&x-t[0]>=ms)t.shift();if(t.length>=n)return false;t.push(x);return true;};
+}
+
+// A log notice (signature) becomes one stored trade. Duplicate notices cost nothing; the limiter protects the RPC.
+// Returns true (stored), false (done, nothing to store), 'limited' (over the lookup budget: nothing was claimed, try later)
+// or 'retry' (a failed lookup: the signature is released so it can be tried again).
+export async function tradeFromSignature(ctx,mint,signature){
+  const {feed,fetchFn=fetch,onTrade,take=()=>true,sleep=ms=>new Promise(r=>setTimeout(r,ms)),http=URLS.rpcHttp}=ctx;
+  if(feed.has(signature))return false;
+  if(!take(mint))return 'limited';
+  if(!feed.claim(signature))return false;
+  const fail=r=>{feed.unclaim(signature);return r;};
+  for(let i=0;i<3;i++){
+    if(i&&!take(mint))return fail('limited');
+    let tx=null;
+    try{
+      const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+      if(!res.ok)return fail('retry');
+      tx=(await res.json()).result;
+    }catch{return fail('retry');}
+    if(tx){const t=parseTrade(tx,mint,feed.curveOf?.(mint));if(t&&feed.ingest(t)){onTrade?.(mint);return true;}return false;}
+    await sleep(700); // the node may not have the transaction yet
+  }
+  return fail('retry');
+}
+
+// Notices wait in a small queue. The held coin is looked up first; limited or failed lookups stay queued
+// (up to 3 tries, 30 s old at most, 200 items) instead of being lost.
+export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
+  // Held coin first, then newest first: a fresh trade is worth more than a 20 s old one (old ones expire after 30 s).
+  queue.sort((a,b)=>(b.mint===heldMint)-(a.mint===heldMint)||b.at-a.at);
+  const items=queue.splice(0).filter(i=>now()-i.at<30000);
+  const keep=[];
+  await Promise.all(items.map(async it=>{
+    const r=await tradeFromSignature(ctx,it.mint,it.sig);
+    if(r==='limited')keep.push(it);else if(r==='retry'&&++it.tries<3)keep.push(it);
+  }));
+  queue.push(...keep.sort((a,b)=>b.at-a.at).slice(0,200));
+}
+
+// Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
+export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
+  // The held coin has its own lookup budget, so busy new coins can never starve its exit checks. 15 + 20 stays under 40 per 10 s.
+  const takeHeld=limiter(15),takeOther=limiter(20),take=m=>m===held()?takeHeld():takeOther();
+  const queue=[];let draining=false;
+  const timer=setInterval(async()=>{
+    if(draining||!queue.length)return;
+    draining=true;
+    try{await drain({feed,onTrade,take},queue,held());}finally{draining=false;}
+  },500);
+  const subs=new Map();let rpc=null,next=1;
+  let rpcUp=false;
+  const portal=connect({url:urls.portal,WS,wait,rand,onState:(up,why)=>feed.setLink('portal',up,why),
+    onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
+    onMessage:raw=>{
+      const t=parseNewToken(JSON.parse(raw));
+      if(t){feed.addToken(t);sync();}else feed.touch();
+    }});
+  // Solana public RPC websocket: one logsSubscribe per watched coin. A trade notice only carries a signature.
+  const reqs=new Map();           // request id -> mint (waiting for a subscription id)
+  const bySub=new Map();          // subscription id -> mint
+  function sync(){
+    feed.setHeld?.(held());
+    if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
+    const want=new Set(feed.subs(held()));
+    for(const [m,s] of subs){
+      if(want.has(m))continue;
+      if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}
+      subs.delete(m);
+    }
+    for(const m of want){
+      if(subs.has(m))continue;
+      const id=next++;subs.set(m,{subId:null});reqs.set(id,m);
+      rpc.send({jsonrpc:'2.0',id,method:'logsSubscribe',params:[{mentions:[m]},{commitment:'confirmed'}]});
+    }
+  }
+  rpc=connect({url:urls.rpcWs,WS,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
+    onOpen:()=>sync(),
+    onMessage:raw=>{
+      const m=JSON.parse(raw);
+      if(m.id!=null&&reqs.has(m.id)){
+        const mint=reqs.get(m.id);reqs.delete(m.id);
+        if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);}}
+        else subs.delete(mint);
+        return;
+      }
+      if(m.method!=='logsNotification')return;
+      const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
+      feed.touch();
+      if(!mint||!v||v.err||typeof v.signature!=='string')return;
+      if(queue.length>=200)queue.shift(); // full: the oldest notice is the least useful
+      if(!feed.has(v.signature)&&!queue.some(i=>i.sig===v.signature))queue.push({mint,sig:v.signature,at:Date.now(),tries:0});
+    }});
+  return {sync,stop(){clearInterval(timer);portal.close();rpc.close();}};
+}
+
+// SOL price in USD from DEX Screener (free). The feed cannot turn SOL prices into dollars without it.
+export async function refreshSolUsd(feed,fetchFn=fetch){
+  try{
+    const res=await fetchFn('https://api.dexscreener.com/tokens/v1/solana/So11111111111111111111111111111111111111112',{signal:AbortSignal.timeout(8000)});
+    if(!res.ok)return false;
+    const rows=await res.json();
+    const best=rows.filter(r=>r.quoteToken?.symbol==='USDC'||r.quoteToken?.symbol==='USDT').sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];
+    const p=Number(best?.priceUsd);
+    if(!(p>20&&p<2000))return false;
+    feed.setSolUsd(p);return true;
+  }catch{return false;}
+}
