@@ -164,10 +164,17 @@ if(dashboard){
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, capped at $0.10).');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
+    ...report({...state.paper,mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent)},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}
+    else if(cmd==='mode'&&!closing&&!busy&&!running){
+      const g=liveGate(state.paper,state.ai.spent);
+      if(live){live=false;say('Paper mode. No real order is sent.');}
+      else if(!armed(env))say('Real stays off: TRADING_MODE is not live, or the wallet key is missing. No order sent.');
+      else if(!g.ok)say('Real stays off: '+g.reason+'. No order sent.');
+      else say('Real is ready on the server, but this desk will not arm it. Type live in the terminal and accept the risks there. No order sent.');
+    }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY});
   server=local.server;
   if(hosted){

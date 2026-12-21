@@ -120,7 +120,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
-    roles:aiLog.slice(-15).reverse(),rules:RULES,
+    roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:'deepseek/deepseek-v4.1-flash-1214',
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
@@ -148,7 +148,7 @@ export async function desk(port,snapshot,control,opts={}){
       if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
       if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
       if(req.method!=='POST')return deny(405);
-      if(!['/start','/stop','/status'].includes(req.url))return deny(404);
+      if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
       const auth=String(req.headers.authorization??'');
       const isAdmin=!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin);
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1));}
@@ -162,7 +162,7 @@ export async function desk(port,snapshot,control,opts={}){
       res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers.authorization!=='Bearer '+key)return deny(403);
-    if(!['/start','/stop','/status'].includes(req.url))return deny(404);
+    if(!['/start','/stop','/status','/mode'].includes(req.url))return deny(404);
     if(req.url!=='/status')control(req.url.slice(1));
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot()));
   });

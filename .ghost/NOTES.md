@@ -3,16 +3,16 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-In hosted mode the server listens on 0.0.0.0 and anyone can load the desk and its status; start and stop work only with the admin key; the default local mode is unchanged (existing tests pass); a Dockerfile and render.yaml start `node runner.mjs --desk` on a server; checks pass
+Paper and Real are labelled separately on the desk; Real cannot turn on without TRADING_MODE=live, the risks tick, and the 200-close gate; no real order is sent from here; AI model id is the published DeepSeek id and the key stays on the server
 
 ## Done
-- desk.mjs + deskpage.mjs: hosted mode (public watch, admin key for start/stop)
-- runner.mjs: GHOST_HOSTED, data folder, GHOST_AI=on
-- Dockerfile + render.yaml + docs
-- tests/hosted.test.mjs, commit, check_ci
+- (none)
 
 ## Left
-- (none)
+- Read live gate, wallet send, desk commands, model id (in progress)
+- Add Paper/Real toggle that cannot arm live unless gates pass
+- Set Ghost Dip + DeepSeek model id; key stays server-side
+- Test the toggle, commit, run checks
 
 ## Decisions
 - AI on the server is switched on with GHOST_AI=on, with the same $0.10 cap and key checks as `ai on`.
