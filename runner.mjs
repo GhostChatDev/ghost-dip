@@ -29,7 +29,7 @@ const dashboard=process.argv.includes('--desk');
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
-let balance=null;
+let balance=null,lastDecision=null;
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(live?'[REAL SOL]':'[PAPER USD]',value);
@@ -91,7 +91,7 @@ async function tick(){
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     const opts=entryOpts(live,feed?.status());
     const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
-    save();say(b.pending?'Submitted, awaiting confirmation':result);
+    save();lastDecision=result;say(b.pending?'Submitted, awaiting confirmation':result);
     if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
     if(paid&&state.ai.spent+0.01>0.10)say('AI cap: no further entries with AI. Exits still run.');
   } catch {
@@ -106,7 +106,7 @@ if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}

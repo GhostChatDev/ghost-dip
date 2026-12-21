@@ -18,25 +18,33 @@ function failReason(q){
   return 'does not pass the filter';
 }
 // Counts for the desk: how many coins have a fresh (5 s) price, how many sit in $8k–15k, and why the best one was not bought.
-export function picks(b,rows,feed,now=Date.now()){
+// `decision` is the bot's own last answer from step() (for example "Quote changed"): shown as it is, never guessed.
+export function picks(b,rows,feed,now=Date.now(),decision=null){
   const age=q=>Number.isFinite(q.priceAt)?now-q.priceAt:null;
   const isFresh=q=>age(q)!==null&&age(q)>=-1000&&age(q)<=5000;
   const range=rows.filter(q=>q.cap>=8000&&q.cap<=15000);
-  const best=[...range].sort((a,c)=>((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
+  // Best candidate = the coin the bot can weigh furthest: passes the filter with a fresh price, then passes the filter
+  // with an old price, then the rest; ties go to the most net buys.
+  const rank=q=>eligible(q)?(isFresh(q)?3:2):1;
+  const best=[...range].sort((a,c)=>rank(c)-rank(a)||((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
+  const tag=best?best.mint.slice(0,6)+'…: ':'';
   let why;
   if(b.pos)why='holding a coin: no new buys until it is sold';
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
   else if(!feed.up)why='feed is down: no new buys';
+  else if(!(b.cash>=10))why='cash is below $10: no new buys';
+  else if(!(b.daily>-2))why='daily limit reached: no new buys today';
   else if(!best)why='no coin in the $8k–15k range right now';
-  else if(!eligible(best))why=best.mint.slice(0,6)+'…: '+failReason(best);
-  else if(age(best)===null)why=best.mint.slice(0,6)+'…: price age is unknown (DEX Screener only), so not bought';
-  else if(!isFresh(best))why=best.mint.slice(0,6)+'…: price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
-  else why=best.mint.slice(0,6)+'…: passes the entry rules; waiting for its price to rise above the last scan';
+  else if(!eligible(best))why=tag+failReason(best);
+  else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
+  else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
+  else if(!isFresh(best))why=tag+'price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
+  else why=tag+'passes the entry rules; last decision: '+(decision||'no decision yet');
   const fresh=rows.filter(isFresh).length;
   return {total:rows.length,fresh,inRange:range.length,mint:best?.mint??null,why,
     text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'.'};
 }
-export function report(b,rows,feed=null){
+export function report(b,rows,feed=null,decision=null){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
@@ -48,7 +56,7 @@ export function report(b,rows,feed=null){
     if(now-fill.time<30*86400000)month+=net;
     peak=Math.max(peak,realized);drawdown=Math.max(drawdown,peak-realized);
   }
-  const pk=picks(b,rows,feed,now);
+  const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
