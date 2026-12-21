@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {day,valid,eligible} from './strategy.mjs';
+import {sortZone,followed} from './zone.mjs';
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -47,7 +48,8 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
       (decision?.text?'Last loop (any coin, '+Math.max(0,Math.round((now-decision.at)/1000))+' s ago): '+decision.text:'Last loop: none since start')};
 }
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
-export function report(b,rows,feed=null,decision=null,live=[]){
+// `traders` = followed wallets from ~/.ghost-pump/traders.json: a name is shown only when that wallet bought the coin.
+export function report(b,rows,feed=null,decision=null,live=[],traders=[]){
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0;
   const curve=[0],now=Date.now();
   for(const fill of b.log){
@@ -65,6 +67,7 @@ export function report(b,rows,feed=null,decision=null,live=[]){
   return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
+    zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,filter:eligible(q),
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
@@ -100,7 +103,7 @@ section{transition:border-color .2s}section:hover{border-color:#3f6a86}@keyframe
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:700px){body{padding:14px}main{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article{padding:12px}}
 </style><header><div><strong>GHOST / PAPER USD</strong><h1>Rotation desk</h1></div><nav><button id="start" disabled>Start paper</button><button id="stop" disabled>Stop loop</button></nav></header>
 <section aria-live="polite" id="health">Connecting to worker…</section><section aria-live="polite" id="feed"></section><section aria-live="polite" id="picks"></section><div id="stats"></div>
-<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><div id="live"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
+<main><section class="wide"><h2>Live coins · what the free feed sees</h2><small id="livesum"></small><button id="copyall" type="button">Copy all addresses</button><h2>Buy zone · $7k–15k, moving, with volume</h2><small id="zonesum"></small><div id="zone"></div><h2>All live coins · what the free feed sees</h2><div id="live"></div><div id="detail" hidden></div></section><section><h2>Settled profit · last 100 points</h2><svg viewBox="0 0 300 100" role="img" aria-label="Cumulative settled profit trend"><polyline id="line" fill="none" stroke="#64eabe" stroke-width="2"/></svg><small id="summary"></small></section>
 <section><h2>Open position</h2><p id="holding"></p><small id="alert"></small><small>$5 max stake · $8k–15k entry · $35k exit or $50 net · 12% price stop · 10 minute timeout. Stop freezes the loop, not a sale.</small></section>
 <section><h2>Scanner · five-minute flow</h2><div id="scan"></div></section><section><h2>Paper journal</h2><div id="journal"></div></section></main>
 <footer>Live feed prices carry the time of the last trade we saw; DEX Screener gives no trade time: price age unknown, never bought on. Simulated fills only. No wallet or paid calls from this desk. Not financial advice.</footer>
@@ -145,6 +148,9 @@ async function load(action='status'){
   el('feed').textContent=s.feedText;el('picks').textContent=s.picksText||'';
   const live=s.live||[];
   el('livesum').textContent=s.liveTotal+' coins in memory · showing the '+live.length+' with the newest trades · DEX paid = DEX Screener paid orders (unknown until checked, never "safe")';
+  const zone=s.zone||[];
+  el('zonesum').textContent=zone.length+' coin(s) in the buy zone · the list starts at $7k but the bot buys only from $8k · following '+s.traders+' wallet(s) · a named wallet bought this coin in the last 5 minutes, seen only on the coins the bot already watches';
+  list('zone',zone.map(c=>c.mint+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+' · buyers 30 s: '+c.buyers30+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')),'Nothing in the buy zone right now');
   // Each coin: full address, data, a Copy button. Click the row to open its detail view.
   el('live').replaceChildren(...live.map(c=>{
     const d=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
