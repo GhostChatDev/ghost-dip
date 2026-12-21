@@ -6,12 +6,12 @@ Written by Ghost Code from the task's records after each save.
 Owner signs in with a Solana wallet (signature checked on the server), then sends their own AI key that stays in memory; tests and CI pass
 
 ## Done
-- Desk redesign (sticky bar, framed header, cards)
-- Real trading toggle on the desk, SOL, risk tick, gate
-- Wallet sign-in for the owner and the owner's own AI key
+- Live portfolio: real profit curve, on-chain receipts, risk limits
+- Service cards show their rule or prompt, plus YOU card
+- Scan FOMO traders and Pump.fun traders
 
 ## Left
-- USDC trading
+- USDC trading only: needs a real swap route, owner decision (in progress)
 
 ## Decisions
 - AI on the server is switched on with GHOST_AI=on, with the same $0.10 cap and key checks as `ai on`.
@@ -44,4 +44,6 @@ Owner signs in with a Solana wallet (signature checked on the server), then send
 - tests/rules.test.mjs
 - tests/smart.test.mjs
 - tests/traders.test.mjs
+- tests/usdc.test.mjs
+- usdc.mjs
 - zone.mjs
