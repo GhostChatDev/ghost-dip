@@ -6,6 +6,7 @@ import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
 import {robust,robustLine} from './robust.mjs';
+import {audit,auditLine} from './audit.mjs';
 import {deskPage} from './deskpage.mjs';
 import {start as usdcStart,submit as usdcSubmit,confirm as usdcConfirm,dropOrder} from './usdcdesk.mjs';
 // The Ghost Dip logo (assets/ghost-dip-fused.jpg), served from this worker only.
@@ -133,6 +134,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     // Was the paper book real, or luck? Pure code on the paper journal: it shows only, it gates nothing.
     proof:robustLine(robust(b.log)),proofOf:robust(b.log).verdict,
+    // The reviewer seat: reads the paper journal, never edits it, never blocks an order.
+    audit:auditLine(audit(b.log,b.pos)),auditOk:audit(b.log,b.pos).ok,
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),

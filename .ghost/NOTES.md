@@ -3,17 +3,16 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-robust.mjs has one pure function that reads the paper log and returns {closes, tune, holdout, score, verdict, missing}; it uses whole cents and never guesses; tests/robust.test.mjs passes on exact numbers (0 closes, 1 close, luck-only scores under 3.0, a real edge scores over 3.0, holdout worse than
+audit.mjs returns ok and a list of problems from the paper journal and open position, with no network; tests/audit.test.mjs passes and a broken journal fails each rule; the desk shows an Audit line; related tests and check_app pass; check_ci green on the last commit; no existing test, workflow, pric
 
 ## Done
-- robust.mjs: pair buys with sells (same as liveGate), split 70/30, whole cents, mean + standard error + t, verdict real/luck/failed/not enough, missing-journal-l
-- desk.mjs + deskpage.mjs: put robust on the status and print one line with '-' when there are no closes
-- tests/robust.test.mjs: exact numbers for the six cases, plus taking the formula out makes the real-edge case fail
-- Sandbox: run tests/robust.test.mjs, tests/safety.test.mjs, tests/desk.test.mjs, then check_app
-- Commit to the ghost-code branch, run check_ci, fix what it names
+- (none)
 
 ## Left
-- (none)
+- audit.mjs: pure check of the paper journal (full line, reason, buy/sell order, same coin, time order, open position matches the last buy) (in progress)
+- desk.mjs + deskpage.mjs: show one Audit line, green when clean
+- tests/audit.test.mjs with exact cases; a mutated journal must fail
+- Run related tests + check_app, commit, check_ci
 
 ## Decisions
 - Paper only. No price, balance, wallet or database code changes
@@ -22,7 +21,7 @@ robust.mjs has one pure function that reads the paper log and returns {closes, t
 - X blocks robots (403), so I could not read the exact post: I will use the same author's desk rules found in search results (six separated seats, never approve y
 
 ## Files touched
+- audit.mjs
 - desk.mjs
 - deskpage.mjs
-- robust.mjs
-- tests/robust.test.mjs
+- tests/audit.test.mjs
