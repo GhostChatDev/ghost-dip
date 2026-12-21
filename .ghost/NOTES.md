@@ -9,10 +9,8 @@ Upgrade 1 only: recorder writes daily files with compression and disk cap; repla
 - Upgrade 1 record and replay (PR #25)
 
 ## Left
-- Tests first for upgrades 4, 5, 6, 7 (show failing) (in progress)
-- 4 rug.mjs + 5 books.mjs + 6 pause.mjs + ctx.mjs wired into engine, strategy step, runner
-- 7 report.mjs: daily report card, alerts, desk panel
-- plan.md, check_ci, final answer with What you asked
+- Feed fix is on this branch too (feed-check.mjs, pumplogs.mjs): the person must run `node feed-check.mjs` and paste the result before any merge.
+- Upgrades 2, 4, 5, 6, 7, 8 are NOT started. The person parked them: do not start them until asked.
 
 ## Decisions
 - Existing state.json is read as-is, never reset
