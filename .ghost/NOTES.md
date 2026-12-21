@@ -6,12 +6,11 @@ Written by Ghost Code from the task's records after each save.
 old AI log entries draw without crashing; no entry is made without the five AI steps; the fused logo is shown on the desk; the decision-model question is put to you
 
 ## Done
-- (none)
+- index.html: fused picture inside the drawn logo mark on the terminal page
+- index.html: phone header no longer wraps
 
 ## Left
-- index.html: fused picture inside the drawn logo mark on the terminal page (in progress)
-- index.html: phone header no longer wraps
-- Run the checks, commit, look at the pictures
+- Run the checks, commit, look at the pictures (in progress)
 
 ## Decisions
 - Model access goes through an OpenAI-compatible gateway with keys on the server
