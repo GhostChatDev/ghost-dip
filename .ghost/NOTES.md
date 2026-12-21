@@ -13,7 +13,11 @@ the router bug in the before-signing check has a test that failed before and pas
 - Final: full checks green on the last commit
 
 ## Left
-- (none)
+- strategy.mjs/mode.mjs/audit.mjs: USDC option in step, nextBot rules, books check + tests (in progress)
+- runner.mjs + desk.mjs: bot book, /bot and /kill routes (owner only), funds check
+- deskpage.mjs: Paper/Bot switch, bot panel; remove all motion except graphs; update motion test
+- RISKS.md, .env.example, render.yaml, README live-test steps
+- Run related tests + check_app + check_ci; look at screenshots
 
 ## Decisions
 - Bot is off unless the server has TRADING_MODE=live, the owner is signed in with OWNER_WALLET and the risk box is ticked. Small limits: 1 USDC a trade, 1 positio
