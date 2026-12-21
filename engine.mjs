@@ -13,8 +13,14 @@ export const rowsFor=(feed,dex)=>feed?mergeRows(feed.quotes(),dex):dex;
 // Wrap a feed so every accepted event is also handed to emit(type,data). The feed itself is not changed in what it does.
 export function tapFeed(feed,emit){
   const {addToken,setSolUsd,ingest}=feed;
+  // A DEX Screener priority coin is recorded too (with prio:true), at most once per 30 s per coin, because the runner
+  // renews the mark every scan. Without it a replay would not know the coin the live bot was trading.
+  const lastPrio=new Map();
   feed.addToken=t=>{
-    if(t&&!t.prio&&t.mint)emit('token',{mint:t.mint,curve:t.curve??null,creator:t.creator??null});
+    if(t&&t.mint){
+      if(!t.prio)emit('token',{mint:t.mint,curve:t.curve??null,creator:t.creator??null});
+      else if(!(Date.now()-(lastPrio.get(t.mint)??-Infinity)<30000)){lastPrio.set(t.mint,Date.now());emit('token',{mint:t.mint,prio:true});}
+    }
     return addToken.call(feed,t);
   };
   feed.setSolUsd=v=>{if(Number.isFinite(v)&&v>0)emit('sol',v);return setSolUsd.call(feed,v);};
@@ -26,6 +32,13 @@ export function tapFeed(feed,emit){
   return feed;
 }
 export const recordTick=(rec,dex,feedUp,held=null)=>rec.record('tick',{rows:keepDex(dex,held),feedUp:!!feedUp});
+// Wraps the entry review (the optional paid check). A BLOCKED answer is recorded, so replay blocks the same coin;
+// no record means "approved" (rules-only mode records nothing).
+export const recordReview=(rec,approve)=>!rec?approve:async q=>{
+  const pass=await approve(q);
+  if(!pass)rec.record('review',{mint:q?.mint,pass:false});
+  return pass;
+};
 
 // The clock replay uses: Date.now() returns the time we set. restore() puts the real clock back.
 export function installClock(start){
@@ -83,13 +96,20 @@ export async function replayRun(events,{sets={default:{}},cash=55}={}){
   try{
     for(const [name,over] of Object.entries(sets)){
       const rules={...RULES,...over},b=book(cash),feed=createFeed();
+      // The live bot trades only while running. A recording that starts mid-session is assumed running until a run event says otherwise.
+      let running=true;const blocked=new Set(); // coins the live review blocked since the last scan
       for(const e of list){
         clock.set(e.t);
         const d=e.data;
-        if(e.type==='token')feed.addToken(d);
+        if(e.type==='run')running=!!d?.running;
+        else if(e.type==='review'){if(d?.pass===false)blocked.add(d.mint);}
+        else if(e.type==='token')feed.addToken(d);
         else if(e.type==='sol')feed.setSolUsd(d);
-        else if(e.type==='trade'){if(feed.ingest(d))await exitFromTrade(b,feed,d.mint,()=>true,rules);}
-        else if(e.type==='tick')await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules});
+        else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
+        else if(e.type==='tick'){
+          if(running)await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:async q=>!blocked.has(q.mint)});
+          blocked.clear();
+        }
       }
       out.sets[name]={book:b,rules};
     }

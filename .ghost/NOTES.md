@@ -6,13 +6,13 @@ Written by Ghost Code from the task's records after each save.
 Upgrade 1 only: recorder writes daily files with compression and disk cap; replay.mjs runs same decision code over recorded data; test shows replay equals live paper trades; desk shows record size; old and new tests pass in GitHub check; plan.md explains it; PR lists what wasn't tested
 
 ## Done
-- (none)
-
-## Left
-- Upgrade 1 tests first (fake data), show them failing (in progress)
+- Upgrade 1 tests first (fake data), show them failing
 - Build: strategy RULES, engine.mjs (shared path), record.mjs, replay.mjs, runner + desk wiring
 - Show tests passing, run runner smoke, update plan.md
 - Commit, new CI workflow for all tests, check_ci, PR notes (not tested list)
+
+## Left
+- (none)
 
 ## Decisions
 - Existing state.json is read as-is, never reset
@@ -22,8 +22,11 @@ Upgrade 1 only: recorder writes daily files with compression and disk cap; repla
 
 ## Files touched
 - .github/workflows/paper-worker.yml
+- engine.mjs
 - plan.md
 - replay.mjs
 - runner.mjs
+- tests/record.test.mjs
+- tests/replay-review.test.mjs
 - tests/replay.test.mjs
 - tests/replaycli.test.mjs

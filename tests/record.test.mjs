@@ -60,14 +60,15 @@ test('R4. the desk shows the record size and the cap',()=>{
   assert.match(r.recordText,/5\.0 MB/);
 });
 
-test('R5. the feed tap records new coins, accepted trades and the SOL price, once, and never a priority mark',()=>{
+test('R5. the feed tap records new coins, accepted trades and the SOL price once; a priority mark is recorded with prio:true',()=>{
   const seen=[];const feed=createFeed();tapFeed(feed,(type,data)=>seen.push([type,data]));
   const mint='A'.repeat(40)+'pump',wallet='W'.repeat(44);
   feed.addToken({mint,curve:null,creator:null});
-  feed.addToken({mint,prio:true});
+  feed.addToken({mint,prio:true});feed.addToken({mint,prio:true}); // renewed every scan: recorded once per 30 s
   feed.setSolUsd(100);feed.setSolUsd(-5);
   const t={sig:'S'.repeat(60),mint,wallet,side:'buy',sol:1,tokens:1e7,price:1e-7,time:Date.now()};
   assert.equal(feed.ingest(t),true);assert.equal(feed.ingest(t),false);assert.equal(feed.ingest({...t,sol:0}),false);
-  assert.deepEqual(seen.map(x=>x[0]),['token','sol','trade']);
-  assert.equal(seen[2][1].sig,t.sig);assert.equal(seen[1][1],100);
+  assert.deepEqual(seen.map(x=>x[0]),['token','token','sol','trade']);
+  assert.equal(seen[1][1].prio,true);
+  assert.equal(seen[3][1].sig,t.sig);assert.equal(seen[2][1],100);
 });

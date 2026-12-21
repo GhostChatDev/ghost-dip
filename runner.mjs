@@ -9,7 +9,7 @@ import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
-import {tapFeed,recordTick,decide,exitFromTrade} from './engine.mjs';
+import {tapFeed,recordTick,recordReview,decide,exitFromTrade} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -61,7 +61,8 @@ function status(){
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
 // Stop forgets the last printed answer, so the first scan after Start updates the status line again.
-function stop(){running=false;confirming=false;lastDecision=null;lastSaid=null;}
+const recordRun=on=>recorder?.record('run',{running:on}); // replay must know when the bot was stopped
+function stop(){const was=running;running=false;confirming=false;lastDecision=null;lastSaid=null;if(was)recordRun(false);}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
 let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
@@ -118,8 +119,9 @@ async function tick(){
     else{
       // Same inputs replay gets: the feed's own quotes plus the DEX rows recorded in the tick. Paper buys need a fresh feed
       // price, so the re-check uses the feed quote and needs no extra network call.
-      recorder&&recordTick(recorder,dexOnly,!!feed?.status().up,b.pos?.mint);
-      result=await decide({b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy});
+      // Order matters for replay: a blocked review is recorded while deciding, then the scan itself. Stop and Start are recorded too.
+      result=await decide({b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve:recordReview(recorder,approve),running:()=>running,canBuy});
+      if(running)recorder&&recordTick(recorder,dexOnly,!!feed?.status().up,b.pos?.mint);
     }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
@@ -147,7 +149,7 @@ if(dashboard){
     ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
-    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}
+    else if(cmd==='start'&&!closing&&!busy&&!running){running=true;recordRun(true);say('Scanning');void tick();}
   });
   server=local.server;
   if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
@@ -191,7 +193,7 @@ terminal.on('line',raw=>{
   }
   if(cmd==='start'){
     if(live&&!armed(env))return say('Live locked.');
-    running=true;say('Started');void tick();return;
+    running=true;if(!live)recordRun(true);say('Started');void tick();return;
   }
   say('Commands: start | status | stop | paper | ai on (paid) | ai off | ai clear | live | quit');
 });
