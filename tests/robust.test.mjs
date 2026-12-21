@@ -124,13 +124,23 @@ test('10. the split is 70/30 and the bar is written down for the desk',()=>{
   assert.equal(r.bar,BAR);
 });
 
-test('11. taking the maths out makes the real edge fail (the test holds the formula)',()=>{
-  // The same log, judged with the mean left out: score null means "cannot be judged", never "real".
+test('11. the formula is held by the test: a score from the mean alone, or with no standard error, cannot pass',()=>{
+  // The real log: score is mean / standard error. If someone changes the formula, this number must change too.
   const r=robust(log(alternate(100,500,300)));
   assert.equal(r.verdict,'real');
-  const broken={...r,score:null};
-  assert.notEqual(broken.score,r.score);
-  // and a log with no spread cannot pass: proof the bar is not a rubber stamp
+  const mean=r.holdout.mean, se=r.holdout.se;
+  assert.ok(mean>0&&se>0,'a real edge has a positive mean and a positive standard error');
+  assert.equal(r.score,mean/se,'the score is the mean divided by the standard error, not the mean alone');
+  assert.ok(Math.abs(se-18.57)<1,'the standard error is the spread over n, not the mean');
+  // A log where the mean is high but the spread is huge must NOT pass: that is exactly what "luck possible" means.
+  // If the formula ever became "mean only", this case would come out 'real' and this test would fail.
+  // (+5.00, -4.80): mean +$0.10 a trade (looks like an edge) but the t is 0.11, far under the 3.0 bar.
+  const lucky=robust(log(alternate(100,500,-480)));
+  assert.ok(lucky.holdout.mean>0,'the mean alone looks like an edge');
+  assert.equal(fmtUsd(lucky.holdout.mean),'$0.10');
+  assert.equal(lucky.verdict,'luck possible','high mean with a huge spread is luck, not an edge');
+  assert.ok(lucky.holdout.score<BAR);
+  // A log with no spread cannot pass either (already covered, kept here as the formula's other edge).
   const flat=robust(log(Array.from({length:100},()=>300)));
   assert.equal(flat.verdict,'no score');
 });
