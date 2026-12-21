@@ -31,6 +31,22 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 .tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
 #health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
 @media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
+/* Professional look: framed app shell, sticky status bar, calm cards. Look only: no ids or texts changed. */
+body{max-width:1320px;margin:0 auto;padding:0 20px 28px;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg)}
+.top{position:sticky;top:0;z-index:5;padding:12px 0;background:rgba(5,11,30,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{background:linear-gradient(135deg,#0E1B42,var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:18px 0 16px}
+.card{background:linear-gradient(180deg,#0D1838,var(--card));transition:border-color .18s,transform .18s}
+.card:hover{border-color:#2f4285}
+.card .cap,.flow .cap{color:var(--blue2)}
+.svc h2{font-weight:700}
+button{transition:background .18s,border-color .18s}button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
+.run{box-shadow:0 0 0 4px rgba(180,156,255,.18)}
+.pill{background:rgba(255,255,255,.03);font-weight:600}
+.bal b{letter-spacing:-.02em}
+#health{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.row:hover{background:rgba(255,255,255,.02)}
+footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
+@media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
 </style>
 <div class="top"><span class="cap">ghost dip · solana · six services · hard handoffs</span><span class="pill" id="mode">PAPER MODE · SIMULATION</span></div>
 <header>
