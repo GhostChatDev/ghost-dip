@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {book,positive,gate,clearAi,liveGate,scan,step,day,exitOnTrade} from './strategy.mjs';
+import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders} from './zone.mjs';
+import {createRecorder,DEFAULT_CAP} from './record.mjs';
+import {tapFeed,recordTick,decide,exitFromTrade} from './engine.mjs';
 
 const env=process.env, dir=join(homedir(),'.ghost-pump');
 const file=join(dir,'state.json'), lock=join(dir,'worker.lock');
@@ -35,6 +37,11 @@ const traderFile=join(dir,'traders.json');
 const traders=loadTraders(fs.existsSync(traderFile)?fs.readFileSync(traderFile,'utf8'):null);
 if(traders.error)console.log('[PAPER USD] No followed wallets: '+traders.error+'.');
 else console.log('[PAPER USD] Following '+traders.list.length+' wallet(s)'+(traders.skipped?', '+traders.skipped+' entry skipped (invalid or over 20)':'')+'.');
+// Recorder (upgrade 1): every event the feed accepts and every scan is saved in ~/.ghost-pump/record/ for replay.mjs.
+// GHOST_RECORD=off turns it off. The cap is GHOST_RECORD_CAP_BYTES (default 2 GB). A write error never stops the bot.
+const capEnv=Number(env.GHOST_RECORD_CAP_BYTES);
+const recorder=env.GHOST_RECORD==='off'?null:createRecorder({dir:join(dir,'record'),capBytes:Number.isFinite(capEnv)&&capEnv>0?capEnv:DEFAULT_CAP});
+recorder?.maintain();const maintainTimer=recorder?setInterval(()=>recorder.maintain(),3600000):null;
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
@@ -60,13 +67,12 @@ let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||!running||b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
-  const q=feed.quote(mint);
-  if(!q)return;
-  try{const why=await exitOnTrade(b,q,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
+  try{const why=await exitFromTrade(b,feed,mint,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
 }
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
   feed=createFeed();
+  if(recorder)tapFeed(feed,(type,data)=>recorder.record(type,data));
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
@@ -96,6 +102,7 @@ async function tick(){
     if(!live)ensureFeed();
     let rows=[];
     try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;} // DEX Screener is the backup for prices
+    const dexOnly=rows; // what DEX Screener said, before the feed quotes are merged in
     if(feed&&!live){
       // DEX Screener coins priced $6k-15k join the feed with priority, so they get watch slots and fresh prices.
       feed.addDex(rows);
@@ -105,8 +112,15 @@ async function tick(){
     const approve=gate(state.ai,env.OPENROUTER_API_KEY,save,()=>paid);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
-    const opts=entryOpts(live,feed?.status());
-    const result=await step(b,rows,approve,refresh,()=>running,live?order:null,canBuy,opts);
+    // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
+    let result;
+    if(live)result=await step(b,rows,approve,refresh,()=>running,order,canBuy,entryOpts(true,feed?.status()));
+    else{
+      // Same inputs replay gets: the feed's own quotes plus the DEX rows recorded in the tick. Paper buys need a fresh feed
+      // price, so the re-check uses the feed quote and needs no extra network call.
+      recorder&&recordTick(recorder,dexOnly,!!feed?.status().up,b.pos?.mint);
+      result=await decide({b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy});
+    }
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
@@ -124,13 +138,13 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);feedLink?.stop();terminal?.close();server?.close();}
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   if(state.live.pos||state.live.pending)throw Error('Reconcile real wallet before running the paper desk');
   const {desk,report}=await import('./desk.mjs');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list),at,message,running,busy,ai:state.ai.spent
+    ...report(state.paper,sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null),at,message,running,busy,ai:state.ai.spent
   }),cmd=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='start'&&!closing&&!busy&&!running){running=true;say('Scanning');void tick();}
