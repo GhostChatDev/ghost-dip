@@ -138,6 +138,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // paper position come from the caller (paperLog, paperPos). A real position is never judged against the paper journal.
     ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos);return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
+    // The FEED card reads the real age of the last message the feed stored (null: no feed or no message yet).
+    feed:feed?{up:!!feed.up,blind:!!feed.blind,ageSec:Number.isFinite(feed.tradeAge)?Math.max(0,Math.round(feed.tradeAge/1000)):null}:null,
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),smart:Number.isInteger(q.smart)?q.smart:null,

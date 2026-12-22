@@ -50,7 +50,7 @@ button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
 #health{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .row:hover{background:rgba(255,255,255,.02)}
 footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
-body.real #svc,body.real main .right>section:not(#portfolio){display:none}
+body.real #svc,body.real main .right>section:not(#portfolio):not(#pgraph){display:none}
 #portfolio a{color:var(--accent,#9BB8FF)}
 @media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
 /* Default view is the wallet: the balance, its line, the receipts on chain and the bot controls. The live feed is not shown.

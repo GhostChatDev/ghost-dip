@@ -10,11 +10,12 @@ Mobile and desktop layout aligns every card and text cleanly with zero clipping 
 - 900px and below: body.details main one column, start button stays 60x60
 - Card statuses from real state (stopped, feed down, no position) and FEED card with last message age
 - Paper balance graph always shown with empty state
+- Remove OWNER_WALLET and worker texts from the public page
+- Keep one stop only (8%) and document it
+- Run desk tests, commit, check_ci, show the diff (no merge)
 
 ## Left
-- Remove OWNER_WALLET and worker texts from the public page (in progress)
-- Keep one stop only (check 8% vs 12% against tests)
-- Run desk tests, commit, check_ci, show the diff (no merge)
+- (none)
 
 ## Decisions
 - Keep paper mode as the safe default and preserve all existing server-side safety gates (TRADING_MODE=live, owner wallet sign-in, daily loss limit, kill switch,
@@ -25,10 +26,12 @@ Mobile and desktop layout aligns every card and text cleanly with zero clipping 
 ## Files touched
 - VERCEL.md
 - api/index.mjs
+- desk.mjs
 - deskpage.mjs
 - ghost-scratch/hostile-2.test.mjs
 - ghost-scratch/hostile-3.test.mjs
 - strategy.mjs
+- tests/deskfix.test.mjs
 - tests/deskviewer.test.mjs
 - tests/vercel-review.test.mjs
 - tests/vercel.test.mjs
