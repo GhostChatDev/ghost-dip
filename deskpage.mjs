@@ -61,6 +61,8 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
 body.details #svc{display:grid}
 main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
+/* Phone and small tablet: one column even with the paper details open, so no card is squeezed beside an empty column. */
+@media(max-width:900px){body.details main{grid-template-columns:minmax(0,1fr)}}
 #botlog{max-height:340px}
 /* Desktop: title block on the left, balance block in its own column on the right (as in the reference photo).
    Phone: one column, balance under the title. */
