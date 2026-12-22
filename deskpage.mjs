@@ -11,6 +11,7 @@ b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;
 .pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}
 button{font:600 13px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 18px}
 .id{display:flex;align-items:center;gap:14px}.logo{width:60px;height:60px;border-radius:14px;object-fit:cover}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
 h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -143,7 +144,13 @@ function draw(s){
   rb.className='pill'+(real?' bad':'');
   rb.disabled=s.viewer==='public'||s.running;
   rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
-  if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  // A visitor on the hosted page sees only what is true there: paper, AI off, nobody can start the bot or spend money.
+  if(s.viewer==='public')$('modeline').textContent='paper only on this hosted page · AI is off here · watch only: nobody can start the bot or spend money';
+  const pub=s.viewer==='public';
+  for(const id of ['real','aikey','aisave'])$(id).hidden=pub;
+  const ackBox=document.querySelector('label[for=ack]');if(ackBox)ackBox.hidden=pub;
+  if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper rules only · no AI model is called from this page';}
+  else if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
   $('proof').className='sub'+(s.proofOf==='real'?' ok':s.proofOf==='luck possible'||s.proofOf==='failed on new data'?' bad':'');
