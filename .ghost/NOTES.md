@@ -3,39 +3,21 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-design/reference.jpg is the original 283,986-byte file with a test; equity snapshots are recorded, capped and survive restarts; GET /portfolio returns the listed fields and never gives visitors bot data; the four HTML experiments are in labs/ with links fixed; Vercel files are removed and RENDER.md 
+Repo checked: tests and desk run verified with real results; a complete build plan file committed listing every gap, ordered steps with files and proofs, owner-only decisions named; checks pass on the commit
 
 ## Done
-- (none)
+- Check repo health: run desk locally, run desk/portfolio tests
+- List every gap between today's code and a finished product
 
 ## Left
-- Read the code and run the tests as they are (in progress)
-- Restore design/reference.jpg + test
-- Portfolio history and GET /portfolio (tests first)
-- Page names no AI model (test first)
-- Move experiments to labs/
-- Remove Vercel, add RENDER.md, run all tests
+- Write BUILD-PLAN.md with ordered steps, proofs, owner decisions (in progress)
+- Commit plan, run checks, report
 
 ## Decisions
-- No redesign in this PR
-- The portfolio history starts from now; past values are not invented
-- labs/ keeps the experiment pages working from there
+- Paper mode stays the default; real USDC only after your explicit ok
+- Render hosting costs money on your own account, so deploying is a step you approve
+- The deliverable this round is the plan itself, saved in the repo; building it comes in following rounds
+- The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
 
 ## Files touched
-- README.md
-- RENDER.md
-- VERCEL.md
-- api/index.mjs
-- design/reference.jpg
-- desk.mjs
-- deskpage.mjs
-- portfolio.mjs
-- runner.mjs
-- serviceRules.mjs
-- tests/deskpage.test.mjs
-- tests/portfolio.test.mjs
-- tests/productpage.test.mjs
-- tests/rules.test.mjs
-- tests/vercel-review.test.mjs
-- tests/vercel.test.mjs
-- vercel.json
+- BUILD-PLAN.md
