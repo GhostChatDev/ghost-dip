@@ -6,6 +6,10 @@ A risk-first bot can be built. It should not be expected to make money. On the n
 
 This is research, not a trading system and not financial, legal, or tax advice. Nothing below is a promise of profit.
 
+## Run the desk
+
+The desk is the product. To keep it running on Render, see [RENDER.md](RENDER.md).
+
 ## The USDC bot: a small live test
 
 The desk has a Paper/Bot switch and a bot panel. The bot trades REAL USDC from its own server wallet. It is off unless you set it up. Read [RISKS.md](RISKS.md) first. Nothing here was tested with real USDC: the tests use a fake Jupiter and a fake chain.

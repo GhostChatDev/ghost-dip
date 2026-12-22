@@ -22,7 +22,10 @@ design/reference.jpg is the original 283,986-byte file with a test; equity snaps
 - labs/ keeps the experiment pages working from there
 
 ## Files touched
+- README.md
 - RENDER.md
+- VERCEL.md
+- api/index.mjs
 - design/reference.jpg
 - desk.mjs
 - deskpage.mjs
@@ -33,3 +36,6 @@ design/reference.jpg is the original 283,986-byte file with a test; equity snaps
 - tests/portfolio.test.mjs
 - tests/productpage.test.mjs
 - tests/rules.test.mjs
+- tests/vercel-review.test.mjs
+- tests/vercel.test.mjs
+- vercel.json
