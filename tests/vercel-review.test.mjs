@@ -91,6 +91,13 @@ test('an encoded address is passed on as the visitor wrote it, never decoded',()
   assert.equal(deskPath('/api/index?p=a%3Fb%3D1%26c%3D2'),'/a%3Fb%3D1%26c%3D2');
   // The route's own `p` decides the address; a second `p` (the visitor's) is dropped and never reaches the desk.
   assert.equal(deskPath('/api/index?p=status&p=start'),'/status');
+  // The visitor's own address sent straight to the function (no host route, so there is no route parameter): the address is
+  // the path, and a `p` the visitor wrote in the query is the visitor's own parameter: it is dropped and never picks the address.
+  // Before: `/status?p=start` became `/start` (the bot's start address) and `/auth/login?...` became `//auth/login?...`.
+  assert.equal(deskPath('/status?p=start'),'/status');
+  assert.equal(deskPath('/status?p=start&x=1'),'/status?x=1');
+  assert.equal(deskPath('/auth/login?next=/a?b=1&c=2'),'/auth/login?next=/a?b=1&c=2');
+  assert.equal(deskPath('/auth/login'),'/auth/login');
   // Every answer is a request line http.request accepts: no space, no control character, nothing outside ASCII.
   for(const u of ['/api/index?p=foo%20bar','/api/index?p=status%3Fx=1','/api/index?p=foo bar','/api/index?p=café','/api/index?p=a\tb','/api/index?p=x&y=1 2'])
     assert.match(deskPath(u),/^[\x21-\x7E]*$/,u+' gives a valid request line: '+deskPath(u));

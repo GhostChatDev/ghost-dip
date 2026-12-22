@@ -49,12 +49,16 @@ const decodeRoute=v=>v.replace(/%2[Ff]/g,'/');
 export function deskPath(url){
   const s=String(url),at=s.indexOf('?');
   const addr=at<0?s:s.slice(0,at),query=at<0?'':s.slice(at+1);
+  // The route's own `p` exists only when the request came through the host's route, which always addresses the function
+  // itself (/api/index). Any other address is the visitor's own: a `p` in its query is the visitor's own parameter and
+  // never chooses the address, so it is dropped like a second `p` beside the route's.
+  const routed=addr.startsWith('/api/index');
   let p=null;const rest=[];
   for(const pair of query.split('&').filter(Boolean)){
     if(!(pair==='p'||pair.startsWith('p='))){rest.push(keep(pair,SAFE_QUERY));continue;}
-    if(p===null)p=decodeRoute(pair.slice(2));
+    if(routed&&p===null)p=decodeRoute(pair.slice(2));
   }
-  const path=p!==null&&p!==''?p.replace(/^\/+/,''):addr.replace(/^\/api\/index/,'');
+  const path=p!==null&&p!==''?p.replace(/^\/+/,''):addr.replace(/^\/api\/index/,'').replace(/^\/+/,'');
   return safeAddress('/'+(path||''))+(rest.length?'?'+rest.join('&'):'');
 }
 
