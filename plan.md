@@ -86,6 +86,8 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 
 ## Not built yet
 
+- Bot, real USDC: a Start sent with the shared admin link on the hosted site still reaches the runner and gets a 200 answer. The runner refuses it while the bot is on (`canStart` in botmode.mjs), so the bot loop does not start; refusing it at the desk with 403 is not done. `txcheck.mjs` and `usdcbot.mjs` (the code that signs real swaps) are tested only against a fake Jupiter and a fake chain.
+
 - Upgrades 2 to 8 of the list (random-buyer book, honest fills, rug checks, smarter exits, no-trade times, loss reasons). Each comes as its own pull request.
 
 - Getting fresher prices: the paper loop is faster (5 s), but the limit is how fast the free Solana lookup delivers trades. Not measured yet, so real speed is not proven.
