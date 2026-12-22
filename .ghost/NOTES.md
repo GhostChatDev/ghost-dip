@@ -3,19 +3,16 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-paper-report.mjs prints per-exit-reason and per-UTC-day paper results from the saved paper journal; tests/paper-report.test.mjs calls it with made-up journals (sell with no buy, fees, day change, bot rows, empty) and passes in the sandbox and in the checks; the feed-check verdict is reported exactly
+the Vercel wrapper is committed and its tests and the repository checks pass; VERCEL.md gives the deploy steps and says what a function host cannot do; the deploy itself is the person's own Vercel login, and I give the exact steps
 
 ## Done
-- (none)
+- hostile-2: fix deskPath so a question mark inside a query value reaches the desk whole
+- Run hostile-1, hostile-3, hostile-4 and hostile-5 and fix whatever fails
+- Commit the fix and run the repository checks
+- Check the live GitHub Pages site and give the link
 
 ## Left
-- Read the real journal row shape (strategy.mjs paper(), runner.mjs save) and the existing ghost-scratch files (in progress)
-- ghost-scratch/hostile-1.test.mjs: real state.json after paper trades, run the command
-- ghost-scratch/hostile-2.test.mjs: buy coin A then sell coin B is a problem, not a close
-- ghost-scratch/hostile-3.test.mjs: ISO date strings give a clear problem per line
-- ghost-scratch/hostile-4.test.mjs: same command twice gives identical output, file unchanged
-- ghost-scratch/hostile-5.test.mjs: empty paper log with a full bot log prints nothing from the bot
-- Fix any real bug the cases find, re-run the cases, run the report tests, commit, check_ci
+- (none)
 
 ## Decisions
 - "Daily report" means a per-UTC-day summary printed from the saved paper journal, not an emailed or saved file
@@ -24,9 +21,10 @@ paper-report.mjs prints per-exit-reason and per-UTC-day paper results from the s
 - Paper only: the report never reads bot or real-money rows and never uses the network
 
 ## Files touched
-- ghost-scratch/hostile-1.test.mjs
+- VERCEL.md
+- api/index.mjs
 - ghost-scratch/hostile-2.test.mjs
 - ghost-scratch/hostile-3.test.mjs
-- paper-report.mjs
-- plan.md
-- tests/paper-report.test.mjs
+- tests/vercel-review.test.mjs
+- tests/vercel.test.mjs
+- vercel.json
