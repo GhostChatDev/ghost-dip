@@ -81,9 +81,12 @@ Not used: fomo.family (no scraping, no private API). Followed traders (PR 3) wil
 - **Exits:** strict stop at 8% under entry; take profit when the price is 20% over the entry price (fees still come off that gain); sell after 10 minutes; the market cap and $50 rules stay. Replay names: `takeProfitPct`, `stopLossPct`.
 - Model ids: both exist on OpenRouter's live model list (checked 2026-12-21, each returned 200). What is not checked: a real call with a key. Tests use mocked replies, so the real cost of one entry is not measured; the xAI endpoints list web search at $0.005 a search. Grok's X search is not used (web search only).
 
+// Paper report: what the exit rules did, per exit reason and per UTC day. Run `node paper-report.mjs` (reads the saved
+// paper journal in `~/.ghost-pump/state.json`, or `--file <path>`). Paper rows only; no network; nothing is written.
+
 ## Not built yet
 
-- Upgrades 2 to 8 of the list (random-buyer book, honest fills, rug checks, smarter exits, no-trade times, daily report, loss reasons). Each comes as its own pull request.
+- Upgrades 2 to 8 of the list (random-buyer book, honest fills, rug checks, smarter exits, no-trade times, loss reasons). Each comes as its own pull request.
 
 - Getting fresher prices: the paper loop is faster (5 s), but the limit is how fast the free Solana lookup delivers trades. Not measured yet, so real speed is not proven.
 - PR 2 precise entries (buyer counts, creator sold, top holders, simulated buy and sell).
