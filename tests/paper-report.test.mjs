@@ -112,6 +112,32 @@ test('12. readJournal reads only paper.log from the file it is given',()=>{
   fs.writeFileSync(file,JSON.stringify({paper:{}}));
   assert.match(readJournal(file).error,/no paper journal/);
 });
+test('14. a sell of another coin than the open buy is a problem, never a closed trade',()=>{
+  const other='B'.repeat(44);
+  const r=paperReport([buy(T),sell(T+1,{mint:other,price:2})]);
+  assert.equal(r.total.closes,0);assert.equal(r.total.net,0);assert.equal(r.total.fees,0);
+  assert.deepEqual(r.byReason,[]);assert.deepEqual(r.byDay,[]);assert.equal(r.open,false);
+  assert.equal(r.problems.length,1);
+  assert.match(r.problems[0],/different coin than the open buy/);
+  assert.match(formatReport(r),/Problem: line 2: the sell is for a different coin/);
+});
+test('15. a sell of another size than the open buy is a problem: no half position is booked as a loss',()=>{
+  // The paper book always sells the whole position. Half a position, then the rest, must not show 2 closes.
+  const r=paperReport([buy(T),sell(T+1,{qty:5,price:1.2}),sell(T+2,{qty:5,price:1.2})]);
+  assert.equal(r.total.closes,0);assert.equal(r.total.net,0);assert.equal(r.total.losses,0);
+  assert.equal(r.problems.length,2);
+  assert.match(r.problems[0],/sell size does not match the open buy/);
+  assert.match(r.problems[1],/a sell with no open buy/);
+});
+test('16. a row whose time is a date string says which field is wrong',()=>{
+  const r=paperReport([buy(T,{time:'2026-12-21T12:00:00.000Z'}),sell(T+1,{time:'2026-12-21T12:00:05.000Z'})]);
+  assert.equal(r.total.closes,0);
+  assert.equal(r.problems.length,2);
+  assert.match(r.problems[0],/not a full journal line \(time is a string, not a number of milliseconds\)/);
+  assert.match(r.problems[1],/time is a string/);
+  const p=paperReport([buy(T,{mint:''})]);
+  assert.match(p.problems[0],/the coin \(mint\) is missing/);
+});
 test('13. the command prints the report for a saved state and fails cleanly when there is none',()=>{
   const dir=tmp(),file=join(dir,'state.json');
   // A journal that also holds a bot row: it must be ignored, counted, and never printed.

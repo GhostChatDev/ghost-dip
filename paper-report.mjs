@@ -23,15 +23,26 @@ export function paperReport(log){
   rows.forEach((f,i)=>{
     const line=i+1;
     if(f?.mode!=='paper'){ignored++;return;} // the real SOL book and the USDC bot book are not paper
-    if(!num(f.time)||f.time<=0||!num(f.qty)||f.qty<=0||!num(f.price)||f.price<=0||!num(f.fee)){
-      problems.push(`line ${line}: not a full journal line`);open=null;return;
+    if(!num(f.time)||f.time<=0||!num(f.qty)||f.qty<=0||!num(f.price)||f.price<=0||!num(f.fee)||typeof f.mint!=='string'||!f.mint){
+      // Say which field is wrong, so a row that stores time as a date string is not a silent empty report.
+      const bad=typeof f?.time==='string'?'time is a string, not a number of milliseconds'
+        :!num(f?.time)||!(f.time>0)?'time is not a positive number'
+        :!num(f?.qty)||!(f.qty>0)?'qty is not a positive number'
+        :!num(f?.price)||!(f.price>0)?'price is not a positive number'
+        :!num(f?.fee)?'fee is not a number of 0 or more'
+        :'the coin (mint) is missing';
+      problems.push(`line ${line}: not a full journal line (${bad})`);open=null;return;
     }
     if(f.side==='buy'){
       if(open){problems.push(`line ${line}: a buy while a position is already open`);return;}
-      open={cost:f.qty*f.price+f.fee,fee:f.fee};return;
+      open={mint:f.mint,qty:f.qty,cost:f.qty*f.price+f.fee,fee:f.fee};return;
     }
     if(f.side!=='sell'){problems.push(`line ${line}: side is not buy or sell`);return;}
     if(!open){problems.push(`line ${line}: a sell with no open buy`);return;}
+    // A close is the whole position of the same coin (strategy.mjs paper(): a sell is always b.pos.qty of b.pos.mint).
+    // A sell of another coin, or of another size, is not that close: it is reported and the open buy is dropped, never netted.
+    if(f.mint!==open.mint){problems.push(`line ${line}: the sell is for a different coin than the open buy`);open=null;return;}
+    if(f.qty!==open.qty){problems.push(`line ${line}: the sell size does not match the open buy`);open=null;return;}
     const net=f.qty*f.price-f.fee-open.cost,reason=typeof f.reason==='string'&&f.reason?f.reason:'(no reason)',day=dayOf(f.time);
     add(total,net,open.fee+f.fee);
     if(!byReason.has(reason))byReason.set(reason,blank());
