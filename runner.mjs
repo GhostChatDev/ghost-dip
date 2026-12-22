@@ -20,6 +20,7 @@ import {botCycle} from './botrun.mjs';
 import {nextBot,botGate,botView,canStart} from './botmode.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
+import {record,portfolioView} from './portfolio.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
 const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
@@ -48,7 +49,10 @@ state.bot=freshBot(state.bot??botBook());
 const botKey=loadBotKey(env.BOT_WALLET_SECRET);
 const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!env.JUPITER_API_KEY&&!!env.OWNER_WALLET;
 let botOn=false,botFundsLast=null;
+// Set once the worker's prices exist (below): every save then records the value history.
+let observe=()=>false;
 function save(){
+  observe();
   try {
     fs.writeFileSync(file+'.new',JSON.stringify(state),{flush:true});
     fs.renameSync(file+'.new',file);
@@ -112,6 +116,11 @@ function ensureFeed(){
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
 const smartState={blocked:null};
+// Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
+// Rows from the last scan are used when the feed has no price for the held coin.
+const lastPrice=pos=>pos?(feed?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
+observe=()=>record(state,{running,price:lastPrice(state.paper.pos),botOn,botUsdc:botFundsLast?.usdc??null,botPrice:lastPrice(state.bot.pos)});
+const historyTimer=setInterval(()=>{if(observe())save();},5000);
 // The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
 let userKey=null;
 const aiKey=()=>userKey||env.OPENROUTER_API_KEY;
@@ -203,7 +212,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);feedLink?.stop();terminal?.close();server?.close();}
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   // A real position or order in the saved state. On your own machine the desk still refuses: reconcile in the terminal first.
@@ -261,6 +270,7 @@ if(dashboard){
       live=m.live;say(m.say);
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET}),
+    portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:env.OWNER_WALLET,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
       view:()=>({owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,

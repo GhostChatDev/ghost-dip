@@ -22,10 +22,10 @@ test('the desk shows the traded coin only; the scan list lives behind the button
   assert.ok(i>0&&j>i,'the scanner list sits inside the hidden box');
 });
 
-test('the desk names the two models as they are used',async t=>{
+test('the desk says what the two AI roles do, without naming models',async t=>{
   const page=await html(t);
-  assert.match(page,/Grok 4\.7 researches and decides · DeepSeek V4\.1 Flash executes/);
-  assert.match(page,/'Grok 4\.7 last decided '/,'Grok\'s own decision is shown');
+  assert.match(page,/AI analyst researches and decides · AI risk check before every order/);
+  assert.match(page,/'AI analyst last decided '/,'the analyst\'s own decision is shown');
   assert.doesNotMatch(page,/Jev/,'the model the owner did not choose is gone');
 });
 
