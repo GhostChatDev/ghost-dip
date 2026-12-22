@@ -29,6 +29,17 @@ test('a start that times out kills the child and the next request starts again',
   assert.equal(kids[1].killed,1);
 });
 
+test('a worker that is up is reused: a second request never starts a second worker',async()=>{
+  const kids=[];
+  const run=(...a)=>{const c=fakeChild();kids.push(c);return c;};
+  const p=startWorker({}, {timeoutMs:2000,run});
+  kids[0].stdout.emit('data',Buffer.from('Hosted desk on port 5001'));
+  assert.equal(await p,5001);
+  assert.equal(await startWorker({}, {timeoutMs:2000,run}),5001,'the same desk answers');
+  assert.equal(kids.length,1,'no second worker is started');
+  stopWorker();
+});
+
 test('a worker that exits after the desk is up is not kept as a dead port',async()=>{
   const c=fakeChild();
   const p=startWorker({}, {timeoutMs:2000,run:()=>c});
@@ -60,6 +71,10 @@ test('vercel.json ships the worker with the function and serves no repository fi
   assert.match(inc,/^\*\*$|\.\.\/\*\*|\*\*/,'the whole project (worker, desk code, assets/vendor) is included');
   const routes=v.routes??[];
   assert.ok(!routes.some(r=>r.handle==='filesystem'),'repository files are not served by a filesystem fallback');
+  // Nothing reaches the host's file serving: every address not listed above goes to the desk, which refuses what it does not know.
+  assert.deepEqual(routes[routes.length-1],{src:'^/(.*)$',dest:'/api/index?p=$1'},'the last route sends every other address to the desk');
+  for(const r of routes)assert.ok(String(r.dest).startsWith('/api/index'),'every route goes to the function: '+r.src);
+  assert.ok(!('builds' in v),'no builds block: the host serves no project file as a static asset');
   // The worker is found inside the function bundle, not at a path taken from outside.
   assert.ok(runnerPath.endsWith('/runner.mjs'));
   assert.equal(pathToFileURL(runnerPath).protocol,'file:');

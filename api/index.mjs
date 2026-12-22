@@ -5,7 +5,7 @@
 // Paper numbers here are a live view, not a record. For a bot that must keep running, use the always-on host (render.yaml).
 // vercel.json lists the worker, the desk code and the vendor files in includeFiles: they are shipped inside this bundle.
 import {spawn} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {existsSync,rmSync} from 'node:fs';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
@@ -40,25 +40,31 @@ export function deskPath(url){
 }
 
 // Starts `node runner.mjs --desk` and resolves with the port its desk listens on. Never resolves twice.
+// A worker that is already up is reused: every request goes to the same desk, never to a second one.
 // A start that fails (missing file, slow start, the worker exits) clears itself: the child is killed and the next
 // request tries again, instead of being handed the same rejected promise for the life of the instance.
 export function startWorker(env=process.env,{timeoutMs=20000,run=spawn}={}){
+  if(child&&port!==null)return Promise.resolve(port); // its exit handler clears both, so a dead worker is never reused
   if(starting)return starting;
   starting=new Promise((resolve,reject)=>{
     const file=findRunner();
     if(!file){starting=null;return reject(Error('The worker file is not in this bundle: '+runnerPath+' or '+join(process.cwd(),'runner.mjs')));}
-    const data=join(tmpdir(),'ghost-dip-'+process.pid);
+    const data=join(tmpdir(),'ghost-dip-'+process.pid),lock=join(data,'worker.lock');
+    // No worker of this instance is running (see above), so a lock left behind by one that was killed is stale: clear it,
+    // or the new worker refuses to start. The folder and lock belong to this instance only.
+    rmSync(lock,{force:true});
     const c=run(process.execPath,[file,'--desk'],{cwd:dirname(file),
       // A lock and a data folder of this instance only: two instances must never share one state file.
-      env:{...env,GHOST_HOSTED:'on',GHOST_DATA_DIR:data,GHOST_LOCK_FILE:join(data,'worker.lock'),PORT:'0',GHOST_RECORD:'off'},
+      env:{...env,GHOST_HOSTED:'on',GHOST_DATA_DIR:data,GHOST_LOCK_FILE:lock,PORT:'0',GHOST_RECORD:'off'},
       stdio:['ignore','pipe','pipe']});
     child=c;held={c,env,timeoutMs,run};
     let out='',done=false;
     const finish=(err,value)=>{
-      // Already settled and the worker has now exited: it is gone, so the next request starts a new one.
-      if(done){if(err){starting=null;child=null;port=null;held=null;}return;}
+      // Already settled and this worker has now exited or been killed: forget it, but only if it is still the current one,
+      // so a late event from an old worker never clears a newer one.
+      if(done){if(err&&child===c){child=null;port=null;}return;}
       done=true;clearTimeout(timer);starting=null;held=null;
-      if(err){try{c.kill('SIGKILL');}catch{}child=null;reject(err);}else{port=value;resolve(value);}
+      if(err){try{c.kill('SIGKILL');}catch{}if(child===c)child=null;reject(err);}else{port=value;resolve(value);}
     };
     const timer=setTimeout(()=>finish(Error('The worker did not start within '+Math.round(timeoutMs/1000)+' seconds: '+out.slice(-300))),timeoutMs);
     // The runner prints "Hosted desk on port N" once the desk is listening.
