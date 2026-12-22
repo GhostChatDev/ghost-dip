@@ -3,28 +3,26 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-the Vercel wrapper is committed and its tests and the repository checks pass; VERCEL.md gives the deploy steps and says what a function host cannot do; the deploy itself is the person's own Vercel login, and I give the exact steps
+the live Vercel site is opened and what it shows is listed; the desk cleanup is committed on the branch and its checks pass; live trading stays off by default with the gate locked; paper and real balances are separate and labelled; the person is told what is left (merge, redeploy, live trading needs
 
 ## Done
-- hostile-2: fix deskPath so a question mark inside a query value reaches the desk whole
-- Run hostile-1, hostile-3, hostile-4 and hostile-5 and fix whatever fails
-- Commit the fix and run the repository checks
-- Check the live GitHub Pages site and give the link
+- List what is broken on the live Vercel site and why
+- deskpage.mjs: clean up the desk (visitor view, honest AI line, wallet first)
+- Run the desk tests in the sandbox, commit, run the checks and look at the page
 
 ## Left
-- (none)
+- Say plainly what live trading needs and what is left (in progress)
 
 ## Decisions
-- "Daily report" means a per-UTC-day summary printed from the saved paper journal, not an emailed or saved file
-- First version is a command you run (node paper-report.mjs), not a new desk panel, so it does not collide with PR #35's desk rewrite
-- I do not merge PR #35; you do that
-- Paper only: the report never reads bot or real-money rows and never uses the network
+- the picture you attached is a GitHub pull request page, not a desk design, so the look follows DESIGN.md (wallet first)
+- your Vercel deploy is built from the main branch, so anything on my branch stays off the live site until you merge it
 
 ## Files touched
 - VERCEL.md
 - api/index.mjs
 - ghost-scratch/hostile-2.test.mjs
 - ghost-scratch/hostile-3.test.mjs
+- tests/deskviewer.test.mjs
 - tests/vercel-review.test.mjs
 - tests/vercel.test.mjs
 - vercel.json
