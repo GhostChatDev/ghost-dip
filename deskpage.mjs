@@ -195,12 +195,12 @@ function draw(s){
   // Always drawn. Until the first closed trade it shows an empty state instead of a blank box.
   const eq=s.curve.map(v=>s.start+v);
   if(s.position&&Number.isFinite(s.open))eq.push(s.start+s.realized+s.open);
-  const total=s.start+s.realized+(s.position&&Number.isFinite(s.open)?s.open:0),lo=Math.min(...eq),hi=Math.max(...eq);
+  const total=s.start+s.realized+(s.position&&Number.isFinite(s.open)?s.open:0),low=Math.min(...eq),high=Math.max(...eq);
   $('pgpill').textContent=usd(total)+' now';
   $('pgpill').className='pill '+(total>=s.start?'ok':'bad');
-  $('pgline').setAttribute('points',eq.map((v,i)=>[600*i/Math.max(1,eq.length-1),hi===lo?60:110-100*(v-lo)/(hi-lo)].join(',')).join(' '));
+  $('pgline').setAttribute('points',eq.map((v,i)=>[600*i/Math.max(1,eq.length-1),high===low?60:110-100*(v-low)/(high-low)].join(',')).join(' '));
   $('pgline').setAttribute('stroke',total>=s.start?'#2DE0A5':'#FF3B6B');
-  $('pgmsg').textContent=s.closed?'Start '+usd(s.start)+' · low '+usd(lo)+' · high '+usd(hi)+' · '+(total-s.start>=0?'up ':'down ')+usd(Math.abs(total-s.start))+' since start'
+  $('pgmsg').textContent=s.closed?'Start '+usd(s.start)+' · low '+usd(low)+' · high '+usd(high)+' · '+(total-s.start>=0?'up ':'down ')+usd(Math.abs(total-s.start))+' since start'
     :'No closed paper trade yet: the line starts with the first one. Paper wallet value now '+usd(total)+'.';
   drawUsdc(s.usdc);drawBot(s);
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
