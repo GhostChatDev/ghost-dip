@@ -73,6 +73,24 @@ test('an encoded address is passed on as the visitor wrote it, never decoded',()
   assert.equal(deskPath('/api/index?p=foo bar'),'/foo%20bar');
   assert.equal(deskPath('/api/index?p=caf%C3%A9 x'),'/caf%C3%A9%20x');
   assert.equal(deskPath('/api/index?p=a&c=d e'),'/a?c=d%20e');
+  // A question mark inside a query value is part of that value (the query starts at the first `?` only): nothing is dropped.
+  // Before: the address was cut at the second `?`, so `next=/a?b=1&c=2` reached the desk as `next=/a`.
+  assert.equal(deskPath('/api/index?p=auth/login&next=/a?b=1&c=2'),'/auth/login?next=/a?b=1&c=2');
+  assert.equal(deskPath('/api/index?next=/a?b=1&c=2&p=auth/login'),'/auth/login?next=/a?b=1&c=2');
+  // A host that encodes the slash inside its own route value still means the same address: `/usdc%2Fstart` is `/usdc/start`.
+  // Before: it reached the desk unchanged and every address with a slash (auth, usdc, vendor files) answered 404.
+  assert.equal(deskPath('/api/index?p=usdc%2Fstart'),'/usdc/start');
+  assert.equal(deskPath('/api/index?p=auth%2Flogin&x=1'),'/auth/login?x=1');
+  assert.equal(deskPath('/api/index?p=vendor%2Fsolana-web3.min.js'),'/vendor/solana-web3.min.js');
+  // Only the host's slash encoding is undone. An escape that stands for something not allowed in an address is never turned
+  // into that character: %25 (a percent sign) stays, so a double-encoded slash stays encoded and is refused by the desk.
+  assert.equal(deskPath('/api/index?p=usdc%252Fstart'),'/usdc%252Fstart');
+  assert.equal(deskPath('/api/index?p=a%2Fb%20c'),'/a/b%20c');
+  // In the address itself a question mark is not allowed: it would start a query the visitor never asked for, so it stays encoded.
+  assert.equal(deskPath('/api/index?p=a?b=1&c=2'),'/a%3Fb=1?c=2');
+  assert.equal(deskPath('/api/index?p=a%3Fb%3D1%26c%3D2'),'/a%3Fb%3D1%26c%3D2');
+  // The route's own `p` decides the address; a second `p` (the visitor's) is dropped and never reaches the desk.
+  assert.equal(deskPath('/api/index?p=status&p=start'),'/status');
   // Every answer is a request line http.request accepts: no space, no control character, nothing outside ASCII.
   for(const u of ['/api/index?p=foo%20bar','/api/index?p=status%3Fx=1','/api/index?p=foo bar','/api/index?p=café','/api/index?p=a\tb','/api/index?p=x&y=1 2'])
     assert.match(deskPath(u),/^[\x21-\x7E]*$/,u+' gives a valid request line: '+deskPath(u));

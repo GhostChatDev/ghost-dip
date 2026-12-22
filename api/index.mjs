@@ -25,25 +25,34 @@ export function findRunner(){
 
 let child=null,starting=null,port=null,held=null;
 
-// Characters that may stay as they are in the address line. Everything else (space, ?, #, control and non-ASCII characters)
-// is percent-encoded byte by byte, so the desk receives exactly the address the visitor asked for and the request line is
-// always a valid one. An already encoded part stays encoded: %20 is never turned into a space, %2F never into a real slash.
-const SAFE=/[A-Za-z0-9._~!$&'()*+,;=:@%/-]/;
+// Characters that may stay as they are in the address line. Everything else is percent-encoded byte by byte, so the
+// request line is always a valid one and the desk receives exactly the address the visitor asked for.
+// Path: `?` and `#` are encoded, so nothing in it can start a query or a fragment. Query: `?` is legal inside a value
+// (RFC 3986) and stays as the visitor wrote it; `&` and `=` are the separators and are not touched either.
+// An already encoded part stays encoded: %20 is never turned into a space, %2F never into a real slash.
+const SAFE_PATH=/[A-Za-z0-9._~!$&'()*+,;=:@%/-]/;
+const SAFE_QUERY=/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]/;
 const encodeChar=ch=>{let out='';for(const b of Buffer.from(ch,'utf8'))out+='%'+b.toString(16).toUpperCase().padStart(2,'0');return out;};
-export function safeAddress(address){
-  let out='';for(const ch of String(address))out+=SAFE.test(ch)?ch:encodeChar(ch);return out;
-}
+const keep=(text,ok)=>{let out='';for(const ch of String(text))out+=ok.test(ch)?ch:encodeChar(ch);return out;};
+export function safeAddress(address){return keep(address,SAFE_PATH);}
+
+// `p` is the address the host's route asked for: a path, so its only reserved character that needs undoing is the slash.
+// A host that encodes the slash (`usdc%2Fstart` instead of `usdc/start`) still means the same address, so `%2F` becomes
+// `/`. Nothing else is decoded: `%20`, `%3F`, `%23`, `%3D`, `%26`, `%25` and the rest stay as the visitor wrote them,
+// so nothing can turn into a space, a second query string, a fragment or an extra parameter.
+const decodeRoute=v=>v.replace(/%2[Ff]/g,'/');
 
 // The address the desk must see. Vercel sends every address here as /api/index?p=<address> and keeps the visitor's own
 // query string beside it, so everything except `p` goes on to the desk as it came (only unsafe characters are encoded).
-// `p` is passed on as the visitor wrote it: it is never decoded, so an encoded space or question mark cannot become a
-// space or a second query string on the way.
+// The query starts at the FIRST `?` only: a later `?` belongs to a query value and must reach the desk with nothing dropped.
+// A visitor's own `p` beside the route's is dropped: the first `p` is the route's address.
 export function deskPath(url){
-  const [addr,query='']=String(url).split('?');
+  const s=String(url),at=s.indexOf('?');
+  const addr=at<0?s:s.slice(0,at),query=at<0?'':s.slice(at+1);
   let p=null;const rest=[];
   for(const pair of query.split('&').filter(Boolean)){
-    if(!(pair==='p'||pair.startsWith('p='))){rest.push(safeAddress(pair));continue;}
-    if(p===null)p=pair.slice(2);
+    if(!(pair==='p'||pair.startsWith('p='))){rest.push(keep(pair,SAFE_QUERY));continue;}
+    if(p===null)p=decodeRoute(pair.slice(2));
   }
   const path=p!==null&&p!==''?p.replace(/^\/+/,''):addr.replace(/^\/api\/index/,'');
   return safeAddress('/'+(path||''))+(rest.length?'?'+rest.join('&'):'');
