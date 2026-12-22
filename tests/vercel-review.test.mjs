@@ -5,9 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
+import {PassThrough} from 'node:stream';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {deskPath,startWorker,stopWorker,runnerPath,findRunner} from '../api/index.mjs';
+import {deskPath,startWorker,stopWorker,runnerPath,findRunner,forward} from '../api/index.mjs';
 
 // A fake child process: it never prints "Hosted desk on port", so the start always times out.
 const fakeChild=()=>{
@@ -61,6 +62,39 @@ test('the whole query string goes to the desk, the route parameter p does not',(
   assert.equal(deskPath('/api/index?p=status'),'/status');
   assert.equal(deskPath('/api/index'),'/');
   assert.equal(deskPath('/api/index?p=health&keep=1%202'),'/health?keep=1%202');
+});
+
+test('an encoded address is passed on as the visitor wrote it, never decoded',()=>{
+  // Before: `%20` became a space, which made http.request throw ERR_UNESCAPED_CHARACTERS, and `%3F` became a second query string.
+  assert.equal(deskPath('/api/index?p=foo%20bar'),'/foo%20bar');
+  assert.equal(deskPath('/api/index?p=status%3Fx=1'),'/status%3Fx=1');
+  assert.equal(deskPath('/api/index?p=a%23b'),'/a%23b');
+  // An address that arrives with a raw space (or any other unsafe character) is encoded, so the request line is valid.
+  assert.equal(deskPath('/api/index?p=foo bar'),'/foo%20bar');
+  assert.equal(deskPath('/api/index?p=caf%C3%A9 x'),'/caf%C3%A9%20x');
+  assert.equal(deskPath('/api/index?p=a&c=d e'),'/a?c=d%20e');
+  // Every answer is a request line http.request accepts: no space, no control character, nothing outside ASCII.
+  for(const u of ['/api/index?p=foo%20bar','/api/index?p=status%3Fx=1','/api/index?p=foo bar','/api/index?p=café','/api/index?p=a\tb','/api/index?p=x&y=1 2'])
+    assert.match(deskPath(u),/^[\x21-\x7E]*$/,u+' gives a valid request line: '+deskPath(u));
+});
+
+test('a request http.request refuses never crashes the function: the caller gets an answer',async()=>{
+  // No desk is needed: one failure happens before anything is sent, the other when nothing listens on the port.
+  const call=(method,url)=>new Promise((resolve,reject)=>{
+    const req=new PassThrough();req.method=method;req.url=url;req.headers={};req.end();
+    const res={statusCode:0,body:'',headersSent:false,setHeader(){},writeHead(c){this.statusCode=c;this.headersSent=true;return this;},end(t=''){this.body+=t;resolve(this);}};
+    try{forward(1,req,res);}catch(e){reject(e);}
+  });
+  // Before: a raw space in the address made http.request throw ERR_UNESCAPED_CHARACTERS out of the function (a crashed or
+  // hanging request with no answer). Now the address is encoded and sent, so the caller gets the "desk not reachable" answer.
+  const spaced=await call('GET','/api/index?p=foo bar');
+  assert.equal(spaced.statusCode,502);assert.match(spaced.body,/could not be reached/);
+  // A method name with a space cannot be sent at all: answered with 400, not thrown.
+  const badMethod=await call('BAD METHOD','/api/index?p=health');
+  assert.equal(badMethod.statusCode,400);assert.match(badMethod.body,/could not be passed to the desk/);
+  // A normal request to a port where nothing listens: 502 from the error handler, not a crash.
+  const down=await call('GET','/api/index?p=health');
+  assert.equal(down.statusCode,502);assert.match(down.body,/could not be reached/);
 });
 
 test('vercel.json ships the worker with the function and serves no repository file',()=>{
