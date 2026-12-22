@@ -3,7 +3,8 @@
   "framework": null,
   "functions": {
     "api/index.mjs": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "**"
     }
   },
   "routes": [
@@ -14,6 +15,6 @@
     { "src": "^/auth/([^/]+)$", "dest": "/api/index?p=auth/$1" },
     { "src": "^/usdc/([^/]+)$", "dest": "/api/index?p=usdc/$1" },
     { "src": "^/(start|stop|status|mode|bot|kill|unkill|aikey)$", "dest": "/api/index?p=$1" },
-    { "handle": "filesystem" }
+    { "src": "^/(.*)$", "dest": "/api/index?p=$1" }
   ]
 }
