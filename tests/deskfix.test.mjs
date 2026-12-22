@@ -20,5 +20,6 @@ test('one stop only: a rule set without stopLossPct still stops at 8%',()=>{
 });
 
 test('real mode keeps the paper portfolio graph on the page',()=>{
-  assert.match(deskPage,/body\.real main \.right>section:not\(#portfolio\):not\(#pgraph\)/);
+  // Real mode hides every right-column panel except the receipts; the next rule puts the paper portfolio graph back.
+  assert.match(deskPage,/body\.real main \.right>section:not\(#portfolio\)\{display:none\}\s*\/\*[^]*?\*\/\s*body\.real main \.right>section#pgraph\{display:block\}/);
 });
