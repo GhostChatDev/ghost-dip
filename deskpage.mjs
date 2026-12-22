@@ -77,7 +77,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
   <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
-<p id="health" aria-live="polite">Connecting to worker…</p>
+<p id="health" aria-live="polite">Loading the desk…</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
@@ -395,7 +395,7 @@ function drawUsdc(u){
   $('usdcpill').textContent=u.open?(u.open.signature?'sent · waiting for the chain':'prepared · not sent'):'no open order';
   $('usdcpill').className='pill '+(u.open?'bad':'ok');
   $('usdcgo').disabled=!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||!!u.open.signature;
-  if(!u.owner)$('usdcmsg').textContent='Set OWNER_WALLET on the server first: that wallet is the only one that can buy.';
+  if(!u.owner)$('usdcmsg').textContent='Buying is not switched on for this desk yet.';
   else if(!u.jupiter)$('usdcmsg').textContent='Set JUPITER_API_KEY on the server first: it is needed to ask Jupiter for a swap.';
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }

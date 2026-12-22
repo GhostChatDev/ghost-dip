@@ -3,25 +3,32 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-the live Vercel site is opened and what it shows is listed; the desk cleanup is committed on the branch and its checks pass; live trading stays off by default with the gate locked; paper and real balances are separate and labelled; the person is told what is left (merge, redeploy, live trading needs
+Mobile and desktop layout aligns every card and text cleanly with zero clipping or overflow; all desk buttons work with clear feedback; Total Wallet Portfolio graph shows real value history with live motion; feed, runtime, and one paper cycle verified; all existing and new tests pass in sandbox and 
 
 ## Done
-- List what is broken on the live Vercel site and why
-- deskpage.mjs: clean up the desk (visitor view, honest AI line, wallet first)
-- Run the desk tests in the sandbox, commit, run the checks and look at the page
+- Inspect deskpage.mjs CSS/HTML/JS and run existing desk tests
+- 900px and below: body.details main one column, start button stays 60x60
+- Card statuses from real state (stopped, feed down, no position) and FEED card with last message age
+- Paper balance graph always shown with empty state
 
 ## Left
-- Say plainly what live trading needs and what is left (in progress)
+- Remove OWNER_WALLET and worker texts from the public page (in progress)
+- Keep one stop only (check 8% vs 12% against tests)
+- Run desk tests, commit, check_ci, show the diff (no merge)
 
 ## Decisions
-- the picture you attached is a GitHub pull request page, not a desk design, so the look follows DESIGN.md (wallet first)
-- your Vercel deploy is built from the main branch, so anything on my branch stays off the live site until you merge it
+- Keep paper mode as the safe default and preserve all existing server-side safety gates (TRADING_MODE=live, owner wallet sign-in, daily loss limit, kill switch,
+- Keep wallet-first layout while fixing the broken mobile grid so cards stack cleanly in 1 column on phones and align evenly on desktop/tablet
+- Show the Total Wallet Portfolio graph right in the main wallet view using real paper equity history (and real bot wallet portfolio history when signed in as own
+- Update DESIGN.md to document the new portfolio graph and live motion since you asked for both
 
 ## Files touched
 - VERCEL.md
 - api/index.mjs
+- deskpage.mjs
 - ghost-scratch/hostile-2.test.mjs
 - ghost-scratch/hostile-3.test.mjs
+- strategy.mjs
 - tests/deskviewer.test.mjs
 - tests/vercel-review.test.mjs
 - tests/vercel.test.mjs
