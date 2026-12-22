@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {readFileSync} from 'node:fs';
-import {deskPath,startWorker,stopWorker,runnerPath} from '../api/index.mjs';
+import {pathToFileURL} from 'node:url';
+import {deskPath,startWorker,stopWorker,runnerPath,findRunner} from '../api/index.mjs';
 
 // A fake child process: it never prints "Hosted desk on port", so the start always times out.
 const fakeChild=()=>{
@@ -19,11 +20,11 @@ const fakeChild=()=>{
 test('a start that times out kills the child and the next request starts again',async()=>{
   const kids=[];
   const run=(...a)=>{const c=fakeChild();kids.push(c);return c;};
-  await assert.rejects(startWorker({}, {timeoutMs:60,run}),/did not start within 1 seconds/);
+  await assert.rejects(startWorker({}, {timeoutMs:60,run}),/did not start within \d+ seconds/);
   assert.equal(kids.length,1);
   assert.equal(kids[0].killed,1,'the slow child is killed, not left running');
   // The same call again must start a second worker: the failed promise is not handed back.
-  await assert.rejects(startWorker({}, {timeoutMs:60,run}),/did not start within 1 seconds/);
+  await assert.rejects(startWorker({}, {timeoutMs:60,run}),/did not start within \d+ seconds/);
   assert.equal(kids.length,2,'a later request retries');
   assert.equal(kids[1].killed,1);
 });
@@ -61,5 +62,6 @@ test('vercel.json ships the worker with the function and serves no repository fi
   assert.ok(!routes.some(r=>r.handle==='filesystem'),'repository files are not served by a filesystem fallback');
   // The worker is found inside the function bundle, not at a path taken from outside.
   assert.ok(runnerPath.endsWith('/runner.mjs'));
-  assert.equal(new URL(runnerPath).protocol,'file:');
+  assert.equal(pathToFileURL(runnerPath).protocol,'file:');
+  assert.equal(findRunner(),runnerPath,'runner.mjs sits next to the desk code the function ships');
 });

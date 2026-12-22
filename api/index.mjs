@@ -8,7 +8,7 @@ import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const config={maxDuration:60};
@@ -16,16 +16,27 @@ export const config={maxDuration:60};
 // The worker file inside this function's own bundle (next to the desk code), never a path from the request.
 export const runnerPath=fileURLToPath(new URL('../runner.mjs',import.meta.url));
 
+// Where the worker file really is: next to the desk code in the bundle (the bundle keeps the project layout), or at the
+// project root the function runs from. The same file, two ways to name it: whichever exists is used to start the worker.
+export function findRunner(){
+  for(const p of [runnerPath,join(process.cwd(),'runner.mjs')])if(existsSync(p))return p;
+  return null;
+}
+
 let child=null,starting=null,port=null,held=null;
 
 // The address the desk must see. Vercel sends every address here as /api/index?p=<address> and keeps the visitor's own
-// query string beside it, so everything except `p` goes on to the desk unchanged.
+// query string beside it, so everything except `p` goes on to the desk unchanged (byte for byte: no re-encoding).
 export function deskPath(url){
-  const u=new URL(url,'http://x');
-  const p=u.searchParams.get('p');
-  u.searchParams.delete('p');
-  const path=p!==null&&p!==''?'/'+p.replace(/^\/+/,''):u.pathname.replace(/^\/api\/index/,'');
-  return (path||'/')+u.search;
+  const [addr,query='']=String(url).split('?');
+  let p=null;const rest=[];
+  for(const pair of query.split('&').filter(Boolean)){
+    const eq=pair.indexOf('='),key=eq<0?pair:pair.slice(0,eq);
+    if(key!=='p'){rest.push(pair);continue;}
+    if(p===null){const raw=eq<0?'':pair.slice(eq+1);try{p=decodeURIComponent(raw);}catch{p=raw;}}
+  }
+  const path=p!==null&&p!==''?'/'+p.replace(/^\/+/,''):addr.replace(/^\/api\/index/,'');
+  return (path||'/')+(rest.length?'?'+rest.join('&'):'');
 }
 
 // Starts `node runner.mjs --desk` and resolves with the port its desk listens on. Never resolves twice.
@@ -34,9 +45,10 @@ export function deskPath(url){
 export function startWorker(env=process.env,{timeoutMs=20000,run=spawn}={}){
   if(starting)return starting;
   starting=new Promise((resolve,reject)=>{
-    if(!existsSync(runnerPath)){starting=null;return reject(Error('The worker file is not in this bundle: '+runnerPath));}
+    const file=findRunner();
+    if(!file){starting=null;return reject(Error('The worker file is not in this bundle: '+runnerPath+' or '+join(process.cwd(),'runner.mjs')));}
     const data=join(tmpdir(),'ghost-dip-'+process.pid);
-    const c=run(process.execPath,[runnerPath,'--desk'],{cwd:fileURLToPath(new URL('..',import.meta.url)),
+    const c=run(process.execPath,[file,'--desk'],{cwd:dirname(file),
       // A lock and a data folder of this instance only: two instances must never share one state file.
       env:{...env,GHOST_HOSTED:'on',GHOST_DATA_DIR:data,GHOST_LOCK_FILE:join(data,'worker.lock'),PORT:'0',GHOST_RECORD:'off'},
       stdio:['ignore','pipe','pipe']});
