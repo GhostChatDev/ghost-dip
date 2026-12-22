@@ -168,8 +168,8 @@ function draw(s){
     const sol=n=>(Number.isFinite(n)?(n>0?'+':'')+n.toFixed(6):'-')+' SOL';
     $('pfnet').textContent='net '+sol(pf.net)+' · '+pf.closed+' closed · '+pf.wins+' won';
     $('pfnet').className='pill '+(pf.net>=0?'ok':'bad');
-    const c=pf.curve.length>1?pf.curve:[0,0],lo=Math.min(...c,0),hi=Math.max(...c,0),span=(hi-lo)||1;
-    $('pfline').setAttribute('points',c.map((v,i)=>(i/(c.length-1)*300).toFixed(1)+','+(74-(v-lo)/span*68).toFixed(1)).join(' '));
+    const pc=pf.curve.length>1?pf.curve:[0,0],plo=Math.min(...pc,0),phi=Math.max(...pc,0),pspan=(phi-plo)||1;
+    $('pfline').setAttribute('points',pc.map((v,i)=>(i/(pc.length-1)*300).toFixed(1)+','+(74-(v-plo)/pspan*68).toFixed(1)).join(' '));
     $('pfline').setAttribute('stroke',pf.net>=0?'#2DE0A5':'#FF3B6B');
     $('pfrisk').textContent='Risk limits: '+pf.limits.perTradeSol+' SOL a buy · '+pf.limits.maxPositions+' open position · stops for the day at -'+pf.limits.dailyLossSol+' SOL · today '+sol(pf.daily)+(pf.halted?' · HALTED: no new buys':'')+' · you can lose all of it';
     const rows=pf.receipts.map(f=>{
