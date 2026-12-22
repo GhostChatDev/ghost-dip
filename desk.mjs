@@ -5,6 +5,7 @@ import {day,valid,eligible,RULES} from './strategy.mjs';
 import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
+import {isRange} from './portfolio.mjs';
 import {robust,robustLine} from './robust.mjs';
 import {audit,auditLine} from './audit.mjs';
 import {deskPage} from './deskpage.mjs';
@@ -210,6 +211,14 @@ export async function desk(port,snapshot,control,opts={}){
       if(!step)return deny(404);
       U.save();
       return json(200,step);
+    }
+    // Read-only value history. Paper numbers for everyone; the bot wallet's numbers only with the owner's wallet session.
+    if(req.method==='GET'&&/^\/portfolio(\?|$)/.test(req.url)){
+      if(!hosted&&req.headers.host!==host)return deny(403);
+      const range=new URL(req.url,'http://x').searchParams.get('range')??'all';
+      if(!opts.portfolio)return deny(404);
+      if(!isRange(range))return deny(400);
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(opts.portfolio(range,session)));
     }
     if(hosted){
       if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
