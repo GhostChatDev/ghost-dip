@@ -59,10 +59,11 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
 #feedflow,#feedscan,.svc[data-k=feed]{display:none}
 #svc,#usdccard,#psig,#pscore,#ppos,#pstats,#plog{display:none}
 body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
-body.details #svc{display:grid}
+body.details #svc,body.details .svc[data-k=feed]{display:grid}
 main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
-/* Phone and small tablet: one column even with the paper details open, so no card is squeezed beside an empty column. */
-@media(max-width:900px){body.details main{grid-template-columns:minmax(0,1fr)}}
+/* Phone and small tablet: one column even with the paper details open, so no card is squeezed beside an empty column.
+   The header row may wrap, and the round run button keeps its 60x60 size. */
+@media(max-width:900px){main,body.details main,.right,body.details .right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.logo,.run{flex:none}}
 #botlog{max-height:340px}
 /* Desktop: title block on the left, balance block in its own column on the right (as in the reference photo).
    Phone: one column, balance under the title. */
@@ -83,6 +84,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
  <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
  <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="pgraph"><div class="flow"><span class="cap">Total wallet portfolio · paper balance history</span><span class="pill" id="pgpill">-</span></div><svg id="pgchart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Paper wallet total value after each closed trade" style="display:block;width:100%;height:120px"><polyline id="pgline" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><div class="sub" id="pgmsg">-</div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
@@ -189,18 +191,33 @@ function draw(s){
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
+  // Total wallet portfolio (paper): the paper wallet's total value after every closed trade, then the reading right now.
+  // Always drawn. Until the first closed trade it shows an empty state instead of a blank box.
+  const eq=s.curve.map(v=>s.start+v);
+  if(s.position&&Number.isFinite(s.open))eq.push(s.start+s.realized+s.open);
+  const total=s.start+s.realized+(s.position&&Number.isFinite(s.open)?s.open:0),lo=Math.min(...eq),hi=Math.max(...eq);
+  $('pgpill').textContent=usd(total)+' now';
+  $('pgpill').className='pill '+(total>=s.start?'ok':'bad');
+  $('pgline').setAttribute('points',eq.map((v,i)=>[600*i/Math.max(1,eq.length-1),hi===lo?60:110-100*(v-lo)/(hi-lo)].join(',')).join(' '));
+  $('pgline').setAttribute('stroke',total>=s.start?'#2DE0A5':'#FF3B6B');
+  $('pgmsg').textContent=s.closed?'Start '+usd(s.start)+' · low '+usd(lo)+' · high '+usd(hi)+' · '+(total-s.start>=0?'up ':'down ')+usd(Math.abs(total-s.start))+' since start'
+    :'No closed paper trade yet: the line starts with the first one. Paper wallet value now '+usd(total)+'.';
   drawUsdc(s.usdc);drawBot(s);
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
-  // Six services, one job each. Status comes from real data only.
+  // Services, one job each. Every status comes from the real state: is the loop running, is the feed up, is a position open.
   const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
+  // Feed: live only when the feed says so. The age of its last message is the real age of the last trade it stored.
+  const fd=s.feed||{up:/^Feed live/.test(s.feedText||''),blind:/^FEED BLIND/.test(s.feedText||''),ageSec:null};
+  const feedAge=fd.ageSec==null?'last message: none yet':'last message '+fd.ageSec+' s ago';
+  const run=!!s.running;
   const svc=[
-   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
-   ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','Grok 4.7 decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
-   ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
-   ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
+   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · '+feedAge,fd.up?'ok':'bad',fd.up?'LIVE':fd.blind?'BLIND':'DOWN'],
+   ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),run?'ok':'',run?'READY':'STOPPED'],
+   ['ai','ANALYST','Grok 4.7 decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),run&&lastRole?(lastRole.pass?'ok':'bad'):'',run?(lastRole?(lastRole.pass?'PASSED':'VETOED'):'IDLE'):'STOPPED'],
+   ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2',run&&s.today<=-2?'bad':'ok',run?(s.today<=-2?'DAILY LIMIT':'ARMED'):'STOPPED'],
+   ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'',run?(s.position?'OPEN':'NO POSITION'):'STOPPED'],
    ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING'],
    ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
   $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
@@ -328,7 +345,7 @@ async function load(action='status'){
   try{
     const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;draw(s);
-  }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
+  }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Reload the page to reconnect.';}}
 }
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58(bytes){let n=0n;for(const x of bytes)n=n*256n+BigInt(x);let s='';while(n>0n){s=B58[Number(n%58n)]+s;n/=58n;}for(const x of bytes){if(x===0)s='1'+s;else break;}return s;}
