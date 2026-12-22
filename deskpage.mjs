@@ -70,7 +70,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" id="ackbox" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div>
+  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real">Paper</button> <label class="sub" id="ackbox" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div>
   <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
 </header>
@@ -137,7 +137,7 @@ function draw(s){
   $('mode').textContent=real?'REAL MODE · REAL SOL':'PAPER MODE · SIMULATION';
   $('mode').className='pill'+(real?' bad':'');
   // The header and footer must say the same as the badge: in real mode they must not promise paper only.
-  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · Grok 4.7 researches and decides · DeepSeek V4.1 Flash executes · every decision logged';
+  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · AI analyst researches and decides · AI risk check before every order · every decision logged';
   $('foot').textContent=real?'REAL MODE: orders use real SOL from the server wallet (0.005 SOL a buy). Past results do not predict real ones. Not financial advice.':'Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.';
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
@@ -150,7 +150,7 @@ function draw(s){
   for(const id of ['real','aikey','aisave'])$(id).hidden=pub;
   const ackBox=$('ackbox');if(ackBox)ackBox.hidden=pub;
   if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper rules only · no AI model is called from this page';}
-  else if(s.agent)$('agent').textContent='Ghost Dip · '+(s.model||'unknown model')+' · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  else if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
   $('proof').className='sub'+(s.proofOf==='real'?' ok':s.proofOf==='luck possible'||s.proofOf==='failed on new data'?' bad':'');
@@ -196,9 +196,9 @@ function draw(s){
   const svc=[
    ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','Grok 4.7 decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
-   ['risk','RISK','DeepSeek checks the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
-   ['exec','EXECUTION','DeepSeek gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
+   ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
+   ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
+   ['exec','EXECUTION','AI gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING'],
    ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
   $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
@@ -223,9 +223,9 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('ring').style.setProperty('--v',t?score(t):0);$('score').textContent=t?String(score(t)):'-';
   $('verdict').textContent=t?(t.filter?'passes the rules → risk → execution':'below the entry rules → no trade'):'no coin in range';
   $('verdict').className='pill '+(t&&t.filter?'ok':'bad');
-  // Grok's own last decision, as it was logged (its word, and whether that passed).
+  // The analyst's own last decision, as it was logged (its word, and whether that passed).
   const jr=roles.find(r=>r.role==='decision');
-  $('decide').textContent=jr?'Grok 4.7 last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy'):'Grok 4.7 has not decided on a coin yet.';
+  $('decide').textContent=jr?'AI analyst last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy'):'AI analyst has not decided on a coin yet.';
   // Position card: price line of the held coin with the entry and stop levels marked.
   const p=s.position;
   $('poscoin').textContent=short(s.traded);

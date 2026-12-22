@@ -4,7 +4,7 @@ import {RULES} from './strategy.mjs';
 import {role,MODEL,GROK_MODEL} from './roles.mjs';
 
 // A short name for a card. The page shows names only: the model id stays out of the page (tests/smart.test.mjs).
-const label=m=>m===GROK_MODEL?'Grok 4.7':m===MODEL?'DeepSeek V4.1 Flash':m;
+const label=m=>m===GROK_MODEL?'AI analyst':m===MODEL?'AI risk check':'AI';
 export const SERVICE_RULES=[
   {id:'feed',name:'FEED',rule:'Needs a price 5 s old or newer. Feed down or blind: no new buys, exits keep running.'},
   {id:'scan',name:'SCANNER',rule:'Cap $'+RULES.capMin/1000+'k–'+RULES.capMax/1000+'k · 15+ buys in 5 min · buys at least 2x sells · price up 0–60% · volume $500+ · price above the last scan.'},

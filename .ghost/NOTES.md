@@ -22,9 +22,14 @@ design/reference.jpg is the original 283,986-byte file with a test; equity snaps
 - labs/ keeps the experiment pages working from there
 
 ## Files touched
+- RENDER.md
 - design/reference.jpg
 - desk.mjs
+- deskpage.mjs
 - portfolio.mjs
 - runner.mjs
+- serviceRules.mjs
+- tests/deskpage.test.mjs
 - tests/portfolio.test.mjs
 - tests/productpage.test.mjs
+- tests/rules.test.mjs
