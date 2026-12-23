@@ -192,9 +192,9 @@ async function tick(){
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
+      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
-        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules,paperSafety:true,
-        onSafety:verdict=>{lastSafety={...verdict,at:Date.now()};}});
+        paperSafety:true,onSafety,quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
