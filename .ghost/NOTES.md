@@ -2,26 +2,22 @@
 
 Written by Ghost Code from the task's records after each save.
 
+## Goal
+Unsafe or unknown paper entries are blocked before AI review; a creator sale triggers a paper exit; replay, existing web checks and live trading behavior are preserved.
+
 ## Done
-- Find why the logo is broken on the published page
+- Read project rules and trace paper entries and exits
 
 ## Left
-- Logo fix: the publish file was refused, finding another way (in progress)
-- Confirm the logo shows on the public site
+- Add the paper safety gate and desk status (in progress)
+- Test, commit and check B1
 
 ## Decisions
-- Paper mode stays the default; real USDC only after your explicit ok
-- Render hosting costs money on your own account, so deploying is a step you approve
-- The deliverable this round is the plan itself, saved in the repo; building it comes in following rounds
-- The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
+- Finish and check B1 before starting the next build step.
+- Keep the existing web stack and live trading unchanged.
 
 ## Files touched
-- .github/workflows/pages.yml
-- BUILD-PLAN.md
-- desk.mjs
-- deskpage.mjs
-- index.html
+- .github/workflows/ghost-screenshots.yml
+- feed.mjs
+- safety.mjs
 - strategy.mjs
-- tests/graphfirst.test.mjs
-- tests/graphrace.test.mjs
-- tests/onestop.test.mjs

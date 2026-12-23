@@ -80,7 +80,13 @@ export function createFeed({max=FEED}={}){
   };
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
-    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;if(t.prio)s.prio=Date.now();else this.touch();},
+    addToken(t){
+      const s=slot(t.mint);s.curve=t.curve??s.curve;
+      if(address(t.creator)&&s.creator!==t.creator){
+        s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
+      }
+      if(t.prio)s.prio=Date.now();else this.touch();
+    },
     // DEX Screener rows ($6k-15k) become priority coins. Not a feed message: it never makes a silent feed look alive.
     // At most maxSubs coins per call; the ones nearest to the buy range with the most buying come first.
     addDex(rows){
@@ -98,6 +104,7 @@ export function createFeed({max=FEED}={}){
       if(sigs.has(t.sig))return false;
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
+      if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time});
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
@@ -109,6 +116,20 @@ export function createFeed({max=FEED}={}){
     curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},
+    // Keep an observed creator sale even after its trade leaves the bounded tape.
+    safetyOf(m,now=Date.now()){
+      const s=mints.get(m);
+      if(!s)return null;
+      const by=new Map(),recentBuyers=new Set();
+      let total=0;
+      for(const x of s.trades){
+        if(x.side!=='buy'||x.time>now||now-x.time>max.windowMs)continue;
+        by.set(x.wallet,(by.get(x.wallet)||0)+x.sol);total+=x.sol;
+        if(now-x.time<=30000)recentBuyers.add(x.wallet);
+      }
+      return {creatorSold:address(s.creator)?s.creatorSold===true:null,buyers30:recentBuyers.size,
+        topShare:total>0?Math.max(...by.values())/total:null};
+    },
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     subs(held=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:

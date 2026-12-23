@@ -138,9 +138,9 @@ export function exitReason(b,q,live=false,r=RULES){
     :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
 // Called on every trade of the held coin (paper only). Returns the exit reason it sold for, else null.
-export async function exitOnTrade(b,q,running,r=RULES){
+export async function exitOnTrade(b,q,running,r=RULES,paperExit=null){
   if(!b.pos||b.pending||!running()||q?.mint!==b.pos.mint||!valid(q))return null;
-  const reason=exitReason(b,q,false,r);
+  const reason=paperExit?.(q.mint)??exitReason(b,q,false,r);
   if(!reason)return null;
   await paper(b,q,'sell',reason,r);b.stuck=null;return reason;
 }
@@ -156,7 +156,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
       b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
       return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
     }
-    const reason=exitReason(b,q,!!liveOrder&&!opts.usd,r); // opts.usd: the USDC bot book (costs are in USD, not SOL)
+    const reason=opts.paperExit?.(q.mint)??exitReason(b,q,!!liveOrder&&!opts.usd,r); // opts.usd: costs in USD, not SOL
     if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
     b.stuck=null;return 'Holding';
   }
