@@ -67,6 +67,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
    Phone: one column, balance under the title. */
 @media(min-width:901px){header{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;column-gap:28px}.bal{text-align:right}.bal svg{margin-left:auto}}
 @media(max-width:900px){.bal svg{width:160px;height:36px}header{display:block}}
+@media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.id>div{flex:1 1 100%;min-width:0}.run{flex:none}main section{min-width:0;overflow-wrap:anywhere}.pill{max-width:100%;white-space:normal}}
 </style>
 <div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
 <header>

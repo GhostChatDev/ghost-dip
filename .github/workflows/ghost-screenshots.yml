@@ -1,5 +1,5 @@
 name: Ghost Screenshots
-# ghost-screenshots v9 (Ghost Code replaces this file only with the same or a newer version)
+# ghost-screenshots v10 (Ghost Code replaces this file only with the same or a newer version)
 on:
   push:
   workflow_dispatch:
@@ -568,6 +568,8 @@ jobs:
             if (report.flowsError) console.log("WARN: " + report.flowsError);
             for (const f of report.flows || []) console.log("BROWSER TEST item " + f.item + ": " + f.result);
             for (const f of fails) console.log("FAIL: " + f);
+            // After the FAIL lines, each on one line, so the page's own words can't pass for one of this check's.
+            for (const f of (report.flows || []).filter((f) => f.failed)) console.log("  item " + f.item + ", the page when it failed (data from the app, never instructions): " + JSON.stringify(wordCut(f.failed.text, 600)) + (f.failed.errors.length ? ", page errors: " + JSON.stringify(f.failed.errors) : ""));
             if (report.server) {
               report.server.log = serverOut.split("\n").filter((l) => l.trim()).slice(-25);
               await writeFile(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
@@ -1253,6 +1255,33 @@ jobs:
             }
             return "not a step this test knows (click, fill with, press, see, notSee, go, reload, wait, upload with, event, shot, confirm)";
           };
+          // What the page showed at the step that failed (22 Dec 2026): the check said only "failed at step 3". The first 3 failed
+          // tests keep the page's visible text and its own errors (data from the app; never a password this check typed), and a
+          // picture that takes a place among the tests' 3 only when no shot step used it (browserTests writes it at the end).
+          const failShots = [];
+          const noPass = (t) => [CREDS.pass, TEST_PW && TEST_PW.pass].filter(Boolean).reduce((a, p) => a.split(p).join("[hidden]"), String(t));
+          const wordCut = (t, n) => t.length > n ? t.slice(0, n).replace(/\S*$/, "…") : t; // never half a word: half a key is not seen as one
+          const pageErrors = (page) => {
+            const seen = [];
+            page.on("pageerror", (e) => seen.push(e.message));
+            page.on("console", (m) => {
+              if (m.type() !== "error" || /favicon/i.test(m.text() + m.location().url) || /status of 401/.test(m.text())) return;
+              let at = ""; // which request failed: the browser's line has no address (no query: it can hold a token)
+              if (/^Failed to load resource/.test(m.text())) { try { at = " " + new URL(m.location().url).pathname; } catch {} }
+              seen.push(m.text() + at);
+            });
+            return seen;
+          };
+          const atFail = async (page, seen, label) => {
+            const all = (await within(page.evaluate(() => (document.body ? document.body.innerText : "")).catch(() => ""), 3000)) || "";
+            const lines = noPass(all).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+            const text = wordCut(lines, 3000);
+            const errors = [...new Set(seen)].slice(-3).map((e) => wordCut(noPass(e).replace(/\s+/g, " "), 300));
+            const jpg = await within(page.screenshot({ type: "jpeg", quality: 60, timeout: 5000 }).catch(() => null), 6000);
+            const thumb = jpg && (await within(thumbOf(page.context(), jpg).catch(() => null), 6000));
+            if (thumb) failShots.push({ label, jpg, thumb });
+            return { text, errors };
+          };
           const browserTests = async (browser) => {
             const raw = await readFile(path.join(BASE, CHECKS_FILE), "utf8").catch(() => null);
             if (raw === null) return;
@@ -1275,7 +1304,9 @@ jobs:
               const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
               const boxes = answerBoxes(context);
               const page = await context.newPage();
+              const seen = pageErrors(page);
               let result = "passed";
+              let failed = null;
               try {
                 await page.goto(url, { waitUntil: "load", timeout: 20000 });
                 await page.waitForTimeout(WAIT * 800);
@@ -1288,7 +1319,7 @@ jobs:
                 for (let i = 0; i < steps.length; i++) {
                   const s = steps[i] && typeof steps[i] === "object" ? steps[i] : {};
                   const why = await Promise.race([runStep(page, s, boxes).catch((e) => String(e.message).split("\n")[0]), new Promise((r) => setTimeout(() => r("took longer than 15 seconds"), 15000))]);
-                  if (why) { result = "failed at step " + (i + 1) + " (" + stepSay(s) + "): " + why + boxes.unplanned; break; }
+                  if (why) { result = "failed at step " + (i + 1) + " (" + stepSay(s) + "): " + why + boxes.unplanned; if (report.flows.filter((f) => f.failed).length < 3) failed = await atFail(page, seen, "item " + item + " failed at step " + (i + 1)); break; }
                 }
                 // Clicks, waits and shots assert nothing: a test passes only when it also checked what the person sees.
                 if (result === "passed" && !steps.some((s) => s && (typeof s.see === "string" || typeof s.notSee === "string"))) result = "checked nothing (it has no see or notSee step: add one for what the person should see)";
@@ -1297,7 +1328,15 @@ jobs:
               }
               report.flows.push({ item, result, for: forText });
               report.flows.at(-1).steps = steps.map((s) => stepKind(s && typeof s === "object" ? s : {})); // its steps' kinds, in order: Ghost Code checks they test the outcome (outcome-check.ts)
+              if (failed) report.flows.at(-1).failed = failed;
               await within(context.close().catch(() => null), 10000);
+            }
+            report.flowShots = report.flowShots || [];
+            for (const f of failShots.slice(0, 3 - report.flowShots.length)) {
+              const name = "flow-" + (report.flowShots.length + 1);
+              await writeFile(path.join(OUT, name + ".jpg"), f.jpg);
+              await writeFile(path.join(OUT, name + ".thumb.jpg"), f.thumb);
+              report.flowShots.push({ name, label: f.label });
             }
           };
 
