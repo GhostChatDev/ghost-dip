@@ -31,8 +31,10 @@ const fresh=()=>{
 
 test('a trade the app missed is read from the chain, and the coin is then confirmed',async()=>{
   const feed=fresh();
-  assert.equal(feed.safetyOf(A).creatorSold,null,'before: the count does not link, so the creator is unknown');
+  // Before: the app's own count links (1000 -> 990), so only the chain list shows that a trade is missing.
+  assert.equal(feed.sawTx(A,'s2'),false,'before: the app has not seen the trade the chain lists');
   assert.equal(await confirmTrades(feed,A,{fetchFn:makeChain(list,{s2:notice('s2',980)}),...fast}),true);
+  assert.equal(feed.sawTx(A,'s2'),true,'the missed trade is now in the app');
   assert.equal(feed.safetyOf(A).creatorSold,false);
 });
 
