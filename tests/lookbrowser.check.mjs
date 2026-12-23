@@ -44,6 +44,9 @@ test('Z2. the same on every page of the small website',async()=>{
     await page.route('**/*',r=>r.request().url().startsWith('http://site.test/')?r.fulfill({contentType:'text/html',body:fs.readFileSync(new URL('../'+file,import.meta.url),'utf8')}):r.abort());
     await page.goto('http://site.test/'+file+'?offline=1',{waitUntil:'domcontentloaded'});
     assert.deepEqual(await page.evaluate(small),[],file);
+    const cut=await page.evaluate(()=>{const g=document.createElement('canvas').getContext('2d');return [...document.querySelectorAll('input[placeholder]')].filter(e=>e.style.width.endsWith('px')).filter(e=>{const c=getComputedStyle(e);g.font=c.fontWeight+' '+c.fontSize+' '+c.fontFamily;
+      return g.measureText(e.placeholder).width+parseFloat(c.paddingLeft)+parseFloat(c.paddingRight)+2+(e.list?24:0)>parseFloat(c.width);}).map(e=>e.id);});
+    assert.deepEqual(cut,[],file+': the hint in the field is not cut off');
     assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable|maximum-scale/,file);
     await ctx.close();
   }
@@ -81,6 +84,62 @@ test('A2. the columns of the books table share the width: no gap bigger than a t
   const page=await openDesk(WIDE);
   const w=await page.evaluate(()=>{const t=document.getElementById('booktable').getBoundingClientRect().width;return [...document.querySelectorAll('#booktable th')].map(h=>h.getBoundingClientRect().width/t);});
   assert.ok(Math.max(...w)<=0.34,'widest column '+Math.max(...w).toFixed(2));await page.context().close();
+});
+// The rarer states of the desk, with the server's answer replaced by an example. The bot and real money are never on here.
+const usdcView={owner:true,jupiter:true,limits:{perTrade:1,perDay:5,slippageBps:100},spent:0,open:null,log:[]};
+const exampleBot={on:true,armed:true,kill:false,address:coin,funds:{usdc:12.3456,sol:0.0512},daily:-0.12,spent:3,closed:7,wins:3,losses:4,net:-0.4321,halted:false,pos:null,pending:null,gate:{ok:true,reason:'open'},log:[]};
+const STATE={
+  bot:{...snap(),usdc:usdcView,bot:exampleBot,botWallet:[13,12.3456],botBooks:'Books: ok'},
+  message:{...snap(),usdc:usdcView,message:'Refused '+coin+' '+'x'.repeat(120)},
+  real:{...snap(),usdc:usdcView,mode:'live',balanceSol:1.2345,portfolio:{net:-0.012345,closed:5,wins:2,curve:[0,-0.012],limits:{perTradeSol:0.005,maxPositions:1,dailyLossSol:0.02},daily:0,halted:false,receipts:[]}}};
+const position=move=>({...snap(),position:{mint:coin,price:1e-5,qty:1e6,cost:10,time:t0-1e5,quotes:null},move,traded:coin,spark:Array.from({length:30},(_,i)=>1e-5*(1+move/100*i/29))});
+async function openState(width,state,{details=true}={}){
+  const ctx=await browser.newContext({viewport:{width,height:900}}),page=await ctx.newPage(),now={s:state};
+  await page.route('**/status',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({...now.s,at:Date.now()})}));
+  await page.goto(url+'#'+KEY,{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));
+  if(state.bot){now.s={...state,bot:{...state.bot,funds:{usdc:11.9,sol:0.05}}};await page.evaluate(()=>load());await page.waitForFunction(()=>/since the last read/.test(document.getElementById('started').textContent));}
+  if(details)await page.locator('#details').click();
+  return page;
+}
+test('W1. bot mode and real mode, phone to desktop: no title breaks inside a word and nothing in the header lies on something else',async()=>{
+  for(const name of ['bot','real','message'])for(const width of [320,360,390,641,768,820,821,901,1280]){
+    const page=await openState(width,STATE[name],{details:false});
+    const bad=await page.evaluate(()=>{
+      const out=[],R=document.createRange(),words=e=>{R.selectNodeContents(e);return [...R.getClientRects()].filter(r=>r.width>0);},hit=(a,b)=>a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1,$=i=>document.getElementById(i);
+      for(const e of document.querySelectorAll('.cap,h1')){const walk=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);
+        while(walk.nextNode()){const t=walk.currentNode;for(const m of t.textContent.matchAll(/\S+/g)){R.setStart(t,m.index);R.setEnd(t,m.index+m[0].length);if(R.getClientRects().length>1)out.push('broken word: '+m[0]);}}}
+      const run=$('run').getBoundingClientRect(),left=[...words(document.querySelector('h1')),...words($('state')),$('dot').getBoundingClientRect(),$('coin').getBoundingClientRect(),...words($('coin'))],right=[...words($('cash')),...words($('started')),...words($('wl'))];
+      if(left.some(r=>hit(r,run)))out.push('the run button lies on the title or the state');
+      if(left.some(a=>right.some(b=>hit(a,b))))out.push('the name block lies on the balance');
+      if(document.documentElement.scrollWidth>innerWidth)out.push('page wider than the screen');
+      return [...new Set(out)];
+    });
+    assert.deepEqual(bad,[],name+' at '+width);await page.context().close();
+  }
+});
+test('W2. large amounts in the books table never touch each other or leave the card',async()=>{
+  for(const [width,p,d,n] of [[320,-1101.4,1107.5,1024],[641,-9876543.21,9876543.21,1234567],[901,-9876543.21,9876543.21,1234567]]){
+    const page=await openState(width,{...snap(),usdc:usdcView,testBooks:{...books,rows:books.rows.map(b=>({...b,closed:n,wins:n/2|0,netAfterAi:p,drop:d}))}});
+    const bad=await page.evaluate(()=>{const R=document.createRange(),x=e=>{R.selectNodeContents(e);return R.getBoundingClientRect();},card=document.getElementById('bookscard').getBoundingClientRect(),out=[];
+      for(const tr of document.querySelectorAll('#booktable tr')){const c=[...tr.children].map(x);for(let i=1;i<c.length;i++)if(c[i].left<c[i-1].right+3)out.push('column '+i);if(c.at(-1).right>card.right-8)out.push('leaves the card');}
+      return [...new Set(out)];});
+    assert.deepEqual(bad,[],String(width));await page.context().close();
+  }
+});
+test('W3. an open position: the entry and stop labels stand at their price, and the line is green above the entry and red below it',async()=>{
+  for(const width of [390,820,1280])for(const move of [28.1,-4.2]){
+    const page=await openState(width,{...position(move),usdc:usdcView});
+    const r=await page.evaluate(()=>{const c=document.getElementById('chart'),v=c.querySelector('svg').getBoundingClientRect();return {off:[...c.querySelectorAll('span')].map(e=>Math.round(e.getBoundingClientRect().top-v.top-v.height*parseFloat(e.style.top)/100)),line:getComputedStyle(c.querySelector('polyline')).stroke,move:getComputedStyle(document.getElementById('move')).color};});
+    assert.equal(r.off.length,2);assert.ok(r.off.every(n=>Math.abs(n)<=2),width+' px: labels are off by '+r.off);
+    assert.equal(r.line,r.move,'the line and the number have one colour');await page.context().close();
+  }
+});
+test('W4. with no position there is no lone dash, for the owner and for a visitor; log lines go on under their own words',async()=>{
+  for(const owner of [true,false]){const page=await openDesk(PHONE,{owner});assert.equal(await page.locator('#move').isVisible(),false,owner?'owner':'visitor');
+    if(owner){const starts=await page.evaluate(()=>{const R=document.createRange(),out=[];for(const row of document.querySelectorAll('#log .row:has(>.tag)')){const lines=new Map();for(const n of row.childNodes)if(!n.classList?.contains('tag')){R.selectNodeContents(n);for(const r of R.getClientRects())if(r.width>4){const k=Math.round(r.top/8);lines.set(k,Math.min(lines.get(k)??1e9,Math.round(r.left)));}}out.push([...lines.values()]);}return out;});
+      assert.ok(starts.some(l=>l.length>1),'a long log line is in the example');const all=starts.flat();assert.ok(Math.max(...all)-Math.min(...all)<=6,'lines start at '+JSON.stringify(starts));}
+    await page.context().close();}
 });
 test('C1. every word can be read: 4.5 to 1 or more against its background, in light and in dark',async()=>{
   for(const colorScheme of ['light','dark'])for(const owner of [true,false]){

@@ -22,7 +22,7 @@ button,input{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-a
 button,button.pill,.btn{font-size:14px;line-height:1.2;font-weight:600;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
 .btn{display:inline-grid;place-items:center;text-decoration:none}@media(hover:hover){button:hover:not(:disabled),.btn:hover{background:var(--soft)}}button:focus-visible,.in:focus-visible,input:focus-visible,a:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
 #signin,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:active:not(:disabled),#usdcgo:active:not(:disabled){background:var(--accent2)}@media(hover:hover){#signin:hover:not(:disabled),#usdcgo:hover:not(:disabled){background:var(--accent2)}}
-.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:13px;padding:3px 10px;font-size:12px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .pill.ok{color:var(--ok);border-color:transparent;background:var(--oksoft)}.pill.bad,button.pill.bad,#botkill{color:var(--bad)}.pill.bad{border-color:transparent;background:var(--badsoft)}button.pill.bad{border-color:var(--bad)}
 .in{font-size:16px;line-height:1.3;color:var(--text);background:var(--bg);border:1px solid var(--line2);border-radius:12px;min-height:44px;width:100%;padding:0 14px;min-width:0}
 .in::placeholder{color:var(--muted);opacity:1}.in:disabled{opacity:.6}
@@ -37,7 +37,7 @@ input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:none;accent-colo
 /* Cards */
 .card,header{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:var(--pad);min-width:0;box-shadow:var(--shadow)}
 .card.on{border-color:var(--accent)}
-.flow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:28px;margin-bottom:12px}.flow .cap,.flow .sub{min-width:0}.flow>.sub{text-align:right}.flow>.pill{flex:none}
+.flow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:28px;margin-bottom:12px}.flow .cap,.flow .sub{min-width:0}.flow>.sub{text-align:right}.cap{overflow-wrap:normal}.flow>.cap{min-width:min-content}.flow>.pill{white-space:normal;text-align:center}#wgchange{flex:none;white-space:nowrap}
 .card>.cap{margin-bottom:12px}.card>.cap.in2{margin-bottom:4px}
 /* Header: logo, name and state on the left, balance on the right */
 header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:24px var(--pad);margin-bottom:var(--gap)}
@@ -47,8 +47,8 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align
 h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
 .state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
-.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1.1;letter-spacing:-.025em}.bal svg{display:block;width:220px;height:36px;margin:8px 0 8px auto}
-#health{color:var(--muted);font-size:14px;margin-bottom:var(--gap);background:var(--sunk);border-radius:14px;padding:12px calc(var(--pad) + 1px)}#health.ask{color:var(--text);font-size:16px;font-weight:600;background:var(--soft)}
+.bal{text-align:right;max-width:300px}.bal b{display:block;font-size:40px;line-height:1.1;letter-spacing:-.025em}.bal svg{display:block;width:220px;height:36px;margin:8px 0 8px auto}
+#health{overflow-wrap:anywhere;color:var(--muted);font-size:14px;margin-bottom:var(--gap);background:var(--sunk);border-radius:14px;padding:12px calc(var(--pad) + 1px)}#health.ask{color:var(--text);font-size:16px;font-weight:600;background:var(--soft)}
 #watch{margin-bottom:var(--gap)}
 /* The script names the line colours by hex; here each one gets the shade that reads well in light and in dark. */
 [stroke="#2DE0A5"]{stroke:var(--ok)}[stroke="#FF3B6B"]{stroke:var(--bad)}[stroke="#4C8DFF"]{stroke:var(--accent)}
@@ -75,15 +75,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);align-items
 #decide{margin-top:12px}
 .pos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}#poscoin{font-size:20px;line-height:1.3;font-weight:600;margin-bottom:8px}#pos{margin-top:12px;font-size:14px}
 table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid var(--line)}tr:first-child td{border-top:none}td:last-child{text-align:right}.move{font-size:28px;line-height:1.2;font-weight:600;color:var(--bad);margin-top:8px;text-align:right}.move.up{color:var(--ok)}.move.none{display:none}
-.chart{position:relative;min-height:130px}.chart svg{width:100%;height:130px}.chart span{position:absolute;right:0;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:2px}
-.scroll{max-height:300px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:10px 0;font-size:14px;overflow-wrap:anywhere}.row:first-child{border-top:none}
+.chart{position:relative;min-height:130px;align-self:start}.chart svg{display:block;width:100%;height:130px}.chart span{position:absolute;right:0;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:2px}
+.scroll{max-height:300px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:10px 0;font-size:14px;overflow-wrap:anywhere}.row:first-child{border-top:none}#pfrec>*{border-top:1px solid var(--line);padding:10px 0}#pfrec{margin-top:10px}
 /* In the log every line starts at the same place, and a long line goes on under its own words. */
 .row:has(>.tag){padding-left:82px;text-indent:-82px}.tag{display:inline-block;width:82px;text-indent:0;font-size:12px;font-weight:600;color:var(--muted)}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--accent)}
 .facts .sub{padding:9px 0;border-top:1px solid var(--line)}.facts .sub:first-child{padding-top:0;border-top:none}.facts .sub:last-child{padding-bottom:0}.facts .sub.ok{color:var(--ok)}.facts .sub.bad{color:var(--bad)}.facts .sub:empty{display:none}
 #account{display:grid;gap:14px;align-content:start}#account .cap{margin:0}#account .flow{display:block}#account .cap,#who{display:block;text-align:left}/* A row whose control is hidden (visitor view) goes away with it. */
 #account .mode{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 #booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
-@media(min-width:641px){#booktable{table-layout:fixed}}
+@media(min-width:641px){#booktable th{width:20%}}
 #botcard>.sub{margin-top:8px}#botcard .sub b,#legal b{color:var(--text)}#botlog{max-height:340px}
 footer{margin:24px 0 16px;text-align:center}
 #legal{margin-top:0}#legal p{margin-top:10px;font-size:13px}
@@ -102,10 +102,12 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 /* Phone and tablet: one column. */
 @media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.id>div{flex:1 1 100%;min-width:0}.run{flex:none}main section{min-width:0;overflow-wrap:anywhere}.pill{max-width:100%;white-space:normal}}
 @media(max-width:900px){body{padding:0 16px 32px}#wgchange,.top .pill{white-space:nowrap;flex:none}.id{flex-wrap:nowrap}.id>div{flex:1 1 auto}.id .run{order:3}body.details #svc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-/* Phone: logo, name and the run button on one line; the balance below, full width. */
+/* Phone and small tablet: logo, name and the run button on one line; the balance below, full width. */
+@media(max-width:820px){header{grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--pad)}.bal{max-width:none;text-align:left;padding-top:16px;border-top:1px solid var(--line)}.bal svg{width:100%;margin:12px 0}}
+@media(max-width:380px){#booktable{font-size:12px!important}#booktable th{font-size:10px!important}}
 @media(max-width:640px){:root{--gap:12px;--pad:16px}body{padding:0 12px 24px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between;gap:8px}.top .pill{font-size:11px;padding:3px 8px}.top button{padding:0 14px;font-size:13px;min-width:0}
-header{grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
-.bal{text-align:left;padding-top:16px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:12px 0}
+.id{gap:12px}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
+.bal b{font-size:36px}
 body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>*{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
@@ -192,7 +194,7 @@ function drawPrivate(s){
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
-  $('cash').style.color='';$('move').className='move';$('ring').style.setProperty('--v',0);
+  $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
   for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows'])$(id).replaceChildren();
@@ -328,7 +330,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
     const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),line=document.createElementNS(NS,'polyline');
     svg.setAttribute('viewBox','0 0 300 130');svg.setAttribute('role','img');svg.setAttribute('aria-label','Price of the last trades of the held coin');
     const hi=Math.max(...sp,p.price),lo2=Math.min(...sp,p.price*0.92),r=hi-lo2||1,y=v=>125-115*(v-lo2)/r;
-    line.setAttribute('points',sp.map((v,i)=>[300*i/(sp.length-1),y(v)].join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#FF3B6B');line.setAttribute('stroke-width','2');svg.append(line);chart.append(svg);
+    line.setAttribute('points',sp.map((v,i)=>[300*i/(sp.length-1),y(v)].join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke',sp[sp.length-1]>=p.price?'#2DE0A5':'#FF3B6B');line.setAttribute('stroke-width','2');svg.append(line);chart.append(svg);
     const mark=(label,v,cls)=>{const t=el('span',null,label);t.style.top=(y(v)/130*100)+'%';if(cls)t.style.color=cls;chart.append(t);};
     mark('entry',p.price,'#2DE0A5');mark('stop −'+s.rules.stopLossPct+'%',p.price*(1-s.rules.stopLossPct/100),'#FF3B6B');
   }else chart.append(el('p','sub',p?'Waiting for the first trades of this coin to draw a line.':'No open position, so no price line.'));
