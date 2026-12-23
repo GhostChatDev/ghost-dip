@@ -33,6 +33,8 @@ Written by Ghost Code from the task's records after each save.
 - tests/aidaily.test.mjs
 - tests/aifix.test.mjs
 - tests/aireview.test.mjs
+- tests/aistartup.test.mjs
 - tests/deskai.test.mjs
 - tests/deskphone.test.mjs
+- tests/phonebrowser.check.mjs
 - tests/phonebrowser.test.mjs
