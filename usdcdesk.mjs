@@ -55,6 +55,7 @@ export async function confirm(u,api=fetch){
   if(!tx)return {ok:true,state:'pending'};
   const r=receipt(tx,{owner:o.owner,mint:o.mint});
   if(!r){s.open=null;return {ok:true,state:'failed',why:'The chain shows no USDC from your wallet going into this coin: nothing was bought (a failed swap costs only the network fee).'};}
+  fresh(s); // the day may have changed while we asked the chain
   s.spent=Number((s.spent+r.usdc).toFixed(6));
   s.log.push({time:Date.now(),mint:o.mint,usdc:r.usdc,qty:r.qty,feeLamports:r.feeLamports,signature:o.signature});
   s.open=null;

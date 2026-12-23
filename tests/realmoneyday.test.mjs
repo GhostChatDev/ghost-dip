@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {installClock} from '../engine.mjs';
 import {USDC} from '../usdc.mjs';
-import {botBook,settleBot,refuseBot} from '../usdcbot.mjs';
+import {botBook,freshBot,settleBot,refuseBot} from '../usdcbot.mjs';
+import {fresh,confirm,start} from '../usdcdesk.mjs';
 import {booksBot} from '../books.mjs';
 import {book} from '../strategy.mjs';
 
@@ -41,6 +42,38 @@ test('R3. on one day nothing changed: before midnight and after it',async()=>{
     const {b,next}=await settleSale({asked:at,answered:at+1000,got:0.8,daily:-0.35});
     assert.equal(b.daily,-0.55);assert.equal(b.halted,true);assert.match(next,/daily loss limit/);
   }
+});
+
+// A real buy sent before midnight. `ends` says what the chain answers after midnight.
+async function buyOverMidnight(ends){
+  const clock=installClock(MIDNIGHT-3000);
+  try{
+    const b=botBook();b.spent=4;b.pending={at:MIDNIGHT-3000,side:'buy',mint:COIN,usd:1,reason:'x',signature:'S'.repeat(80),requestId:'r',lastValid:1000};
+    clock.set(MIDNIGHT+2000);freshBot(b);
+    const waiting={spent:b.spent,books:booksBot(b,MIDNIGHT+2000).problems};
+    const tx={transaction:{message:{accountKeys:[ME]}},meta:{err:ends==='failed'?{InstructionError:1}:null,fee:5000,preTokenBalances:[bal(USDC,5),bal(COIN,0)],postTokenBalances:[bal(USDC,4),bal(COIN,1000)]}};
+    assert.equal(await settleBot(b,ME,async()=>({ok:true,json:async()=>({result:tx})})),ends);
+    return {b,waiting,books:booksBot(b,MIDNIGHT+2000).problems};
+  }finally{clock.restore();}
+}
+test('R7. the USDC bot: a buy still waiting at midnight counts toward the new day\'s spending limit, and the books add up',async()=>{
+  const {b,waiting,books}=await buyOverMidnight('filled');
+  assert.deepEqual(waiting,{spent:1,books:[]},'only the waiting order, not the 4 USDC of yesterday');
+  assert.equal(b.spent,1);assert.deepEqual(books,[]);
+});
+test('R8. if that waiting buy fails, the new day gets its budget back',async()=>{
+  const {b}=await buyOverMidnight('failed');assert.equal(b.spent,0);assert.equal(b.pending,null);
+});
+test('R9. a USDC buy you sign on the desk: confirmed across midnight, it counts for the new day',async()=>{
+  const clock=installClock(MIDNIGHT-1000);
+  try{
+    const u=fresh(null);u.spent=4;u.open={owner:ME,mint:COIN,usd:1,requestId:'r',at:MIDNIGHT-60000,signature:'S'.repeat(80)};
+    const tx={blockTime:1,meta:{err:null,fee:5000,preTokenBalances:[bal(USDC,5),bal(COIN,0)],postTokenBalances:[bal(USDC,4),bal(COIN,1000)]},transaction:{message:{accountKeys:[ME]}}};
+    const r=await confirm(u,async()=>{clock.set(MIDNIGHT+1000);return {ok:true,json:async()=>({result:tx})};});
+    assert.equal(r.state,'done');assert.equal(u.day,'2026-12-21');assert.equal(u.spent,1);assert.equal(u.open,null);
+    fresh(u);assert.equal(u.spent,1,'not wiped at the next look');
+    u.spent=4.5;assert.match((await start(u,{owner:ME,mint:NEXT,usd:1},'k',async()=>{throw Error('never asked');})).why,/daily limit/);
+  }finally{clock.restore();}
 });
 
 // The real worker in its terminal, with a pretend terminal and no network. The sentence that arms real money is never typed.
