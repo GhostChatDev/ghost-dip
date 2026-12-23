@@ -101,6 +101,9 @@ export function liveGate(b,aiSpent=0){
 }
 // Honest paper entry: a buy quote and a sell-back quote from Jupiter (GET /swap/v2/order, no key, quote only: no taker, so no
 // transaction is returned). Tokens have 6 decimals, SOL 9. Prices are USD per token. Any failure gives null: nothing is guessed.
+// The pool's own fee on the Pump.fun curve. A Jupiter quote is already after it (measured: tests/quotefee.test.mjs), so a fill at
+// a quoted price must not pay it again.
+export const POOL_FEE=0.0125;
 export const QUOTE_BAND=1.5; // the quoted buy price must be within 1.5x (up or down) of the price seen on the scan
 export const stakeUsd=(b,r=RULES)=>Math.min(r.stake,b.cash*r.stakePct);
 const JUP='https://api.jup.ag/swap/v2/order',WSOL='So11111111111111111111111111111111111111112';
@@ -123,7 +126,8 @@ export async function jupQuote({mint,usd,solUsd,api=fetch}){
 function paper(b,q,side,reason,r=RULES,quotes=null){
   const buy=side==='buy',price=buy&&quotes?quotes.buy.price:q.price*(buy?1.01:0.99);
   const gross=buy?stakeUsd(b,r):price*b.pos.qty;
-  const fee=gross*0.0225+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
+  // 2.25% = the pool fee and 1% on top. A quoted buy has the pool fee in its price; a market price (every sale, replay) does not.
+  const fee=gross*(buy&&quotes?0.0225-POOL_FEE:0.0225)+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
   if(!positive(qty)||!positive(gross))throw Error('Invalid fill');
   const time=Date.now();
   if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross,...(quotes?{quotes}:{})};}
