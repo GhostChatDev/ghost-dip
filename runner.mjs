@@ -21,7 +21,7 @@ import {nextBot,botGate,botView,canStart} from './botmode.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView} from './portfolio.mjs';
-import {aiRoom,aiState,aiToday} from './roles.mjs';
+import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit} from './roles.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
 const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
@@ -44,7 +44,7 @@ const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
 // The daily AI limit (AI_DAILY_USD on the server, $0.50 by default) belongs to the book; the spend resets each day.
 if(!Number.isFinite(state.ai.limit)||state.ai.limit<=0)state.ai.limit=(()=>{const n=Number(env.AI_DAILY_USD);return Number.isFinite(n)&&n>0?n:0.5;})();
-aiToday(state.ai);aiLimit=state.ai.limit;
+aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 // state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
 // from then, so both books cover the same time. Nothing is made up for the days before.
@@ -91,7 +91,7 @@ const say=value=>{
 };
 function status(){
   const b=live?state.live:state.paper;
-  const g=liveGate(state.paper,state.ai.spent);
+  const g=liveGate(state.paper,aiTotal(state.ai));
   say({running,balance:live?balance??'not refreshed':b.cash,position:b.pos?.mint??'none',
     pending:b.pending?.signature??(b.pending?'check wallet':'none'),daily:b.day===day()?b.daily:0,
     halted:!!b.halted,ai:paid&&!state.ai.off?'paid review':'rules only',aiUSD:state.ai.spent,aiLimit:state.ai.limit,aiWhy:aiState(state.ai,aiKey()).why,unknownCharge:!!state.ai.pending,
@@ -190,7 +190,9 @@ async function tick(){
     const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
     for(const r of rows)r.smart=followed(coinBy.get(r.mint),traders.list).length;
     // With the AI on, a failed or off AI means NO buy (strict). It was never switched on: the old rules-only path.
-    const aiGate=gate(state.ai,aiKey(),save,()=>paid,fetch,hosted&&paid);
+    // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
+    // means NO buy, and the card says why (aiWhy).
+    const aiGate=gate(state.ai,aiKey(),save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,hosted&&paid);
     const approve=smartApprove(aiGate,!live,traders.list.length>0,smartState);
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
@@ -251,8 +253,8 @@ if(dashboard){
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?aiState(state.ai,aiKey()).why:'',on:paid&&hosted}),at,message,running,busy,ai:state.ai.spent,aiLimit:state.ai.limit,aiWhy:paid?aiState(state.ai,aiKey()).why:'',aiOn:paid&&hosted,balanceSol:live?balance:null,portfolio:portfolio(state.live),
-    bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,state.ai.spent),env)}),
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?aiState(state.ai,aiKey()).why:'',on:paid&&hosted}),at,message,running,busy,ai:state.ai.spent,aiLimit:state.ai.limit,aiWhy:paid?aiState(state.ai,aiKey()).why:'',aiOn:paid&&hosted,balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
@@ -270,7 +272,7 @@ if(dashboard){
     else if(cmd==='bot'&&!closing&&!busy&&!running){
       const open=!!(state.bot.pos||state.bot.pending);
       const m=live?{bot:false,say:'Bot stays off: real SOL mode is on. Switch it to paper first.'}:
-        nextBot({bot:botOn,armedOk:botArmed,gate:botGate(liveGate(state.paper,state.ai.spent),env),owner:extra?.owner===true,ack:extra?.ack===true,open});
+        nextBot({bot:botOn,armedOk:botArmed,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env),owner:extra?.owner===true,ack:extra?.ack===true,open});
       botOn=m.bot;say(m.say);
     }
     else if((cmd==='kill'||cmd==='unkill')&&extra?.owner===true){
@@ -279,7 +281,7 @@ if(dashboard){
     else if(cmd==='mode'&&!closing&&!busy&&!running&&!botOn){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
       // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
-      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,state.ai.spent),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
+      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,aiTotal(state.ai)),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
       live=m.live;say(m.say);
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:env.OWNER_WALLET}),

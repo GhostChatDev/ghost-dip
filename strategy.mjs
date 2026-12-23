@@ -1,4 +1,4 @@
-import {pipeline,aiRoom,aiLimitOf,aiToday} from './roles.mjs';
+import {pipeline,aiRoom,aiLimitOf,aiToday,aiState} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
@@ -70,7 +70,8 @@ export async function review(ai,q,key,save,api=fetch){
 // unknown charge is kept. The old rules-only path (test 5a) stays for the terminal.
 export function gate(ai,key,save,paid,api=fetch,strict=false){
   return async q=>{
-    if(!paid()||ai.off&&!strict)return true;
+    if(strict)return paid()&&aiState(ai,key).ok?(await pipeline(ai,q,key,save,api).catch(()=>{ai.off=true;save();return {pass:false};})).pass:false;
+    if(!paid()||ai.off)return true;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
   };

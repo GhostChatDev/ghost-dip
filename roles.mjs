@@ -32,9 +32,13 @@ export const wordOf=id=>role(id).word;
 export const aiDay=()=>new Date().toISOString().slice(0,10);
 // `limit` on the book, else AI_DAILY_USD on the server, else the old $0.10 cap (an old saved state).
 export const aiLimitOf=o=>{const n=o?.limit??Number(process.env.AI_DAILY_USD);return Number.isFinite(n)&&n>0?n:0.10;};
-// Today's spend: a new day starts at zero.
+// Every start: the daily limit comes from the server (AI_DAILY_USD, $0.50 by default), so a change on Render works next start.
+export function aiStartLimit(ai,env=process.env){const n=Number(env.AI_DAILY_USD);ai.limit=Number.isFinite(n)&&n>0?n:0.5;return ai.limit;}
+// The all-time AI cost never resets (the profit figures and the live gate use it). Old books start from their log.
+export function aiTotal(ai){if(!Number.isFinite(ai.total))ai.total=(ai.log??[]).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);return ai.total;}
+// Today's spend: a new day starts at zero. `total` (all-time) is never reset.
 // A book without a day stamp (an old saved state) keeps its spend; it gets a stamp now and resets from the next day.
-export function aiToday(ai){const d=aiDay();if(ai.day&&ai.day!==d)ai.spent=0;ai.day=d;return ai.spent;}
+export function aiToday(ai){const d=aiDay();if(ai.day&&ai.day!==d)ai.spent=0;ai.day=d;aiTotal(ai);return ai.spent;}
 // Room left for one call. A call costs about one cent, so less room than that means no call.
 export function aiRoom(ai){aiToday(ai);return Number((aiLimitOf(ai)-ai.spent).toFixed(6));}
 // Is the AI ready to be asked at all, and if not, why (shown on the desk card).
@@ -62,7 +66,7 @@ export async function ask(ai,id,input,key,save,api=fetch){
   },api);
   const cost=data.usage?.cost;
   if(!Number.isFinite(cost)||cost<0)throw Error('Unknown charge');
-  ai.spent=Number((ai.spent+cost).toFixed(6));
+  ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((aiTotal(ai)+cost).toFixed(6));
   const a=data.choices?.[0];
   const said=typeof a?.message?.content==='string'?a.message.content.trim().toUpperCase():'';
   const pass=a?.finish_reason==='stop'&&said===r.word&&ai.spent<=aiLimitOf(ai);
@@ -78,7 +82,7 @@ export async function pipeline(ai,q,key,save,api=fetch){
   const steps=[];
   for(const r of ROLES){
     let pass=false,said='';
-    try{const r2=await ask(ai,r.id,q,key,save,api);if(r2===true)pass=true;else said=(ai.log.at(-1)?.role===r.id&&!ai.pending?ai.log.at(-1)?.said:'')||'';}
+    try{pass=await ask(ai,r.id,q,key,save,api)===true;}
     catch(e){said=String(e.message||e).slice(0,40);if(ai.pending){ai.off=true;save();throw e;}}
     // The reason in words, for the card: which step stopped the entry and what it said.
     const reason=pass?r.passText||'':(said===r.word||!said?NOT_ASKED[r.id]||'could not be asked':REFUSE[r.id]||'said no');
