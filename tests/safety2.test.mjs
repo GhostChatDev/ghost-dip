@@ -5,7 +5,7 @@ import {createFeed} from '../feed.mjs';
 import {startFeed} from '../net.mjs';
 import {report} from '../desk.mjs';
 import {deskPage} from '../deskpage.mjs';
-import {book} from '../strategy.mjs';
+import {book,RULES} from '../strategy.mjs';
 import {scanPaper,tapFeed,exitFromTrade,replayRun,installClock} from '../engine.mjs';
 
 const safe={creatorSold:false,buyers30:8,topShare:0.35};
@@ -16,7 +16,7 @@ for(const [patch,why] of [
 ])test(why??'both thresholds pass',()=>assert.deepEqual(safety({...safe,...patch}),{ok:why===null,why}));
 
 const mint='A'.repeat(44),creator='B'.repeat(44),start=Date.UTC(2026,11,23);
-async function run({known=true,sellInReview=false}={}){
+async function run({known=true,sellInReview=false,rules,aiLog=null}={}){
   const clock=installClock(start),events=[],b=book(55),feed=createFeed();
   const record=(type,data,t=Date.now())=>events.push({type,data,t});
   tapFeed(feed,record);
@@ -27,13 +27,13 @@ async function run({known=true,sellInReview=false}={}){
   };
   const sell=()=>trade(18,1.06e-7,creator,'sell');
   const tick=()=>scanPaper({rec:{record},b,feed,feedUp:true,paperSafety:true,onSafety:v=>{verdict=v;},
-    approve:async()=>{calls++;if(sellInReview)sell();return true;}});
+    ...(rules?{rules}:{}),aiLog,approve:async()=>{calls++;aiLog?.push({mint,cost:0.01});if(sellInReview)sell();return true;}});
   try{
     feed.setSolUsd(100);feed.addToken({mint,creator:known?creator:null});feed.watched(mint);
     for(let i=0;i<17;i++)trade(i,(1+i*0.004)*1e-7,'C'.repeat(43)+'ABCDEFGHJKLMNPQRS'[i]);
     await tick();trade(17,1.07e-7,'E'.repeat(44));
     const result=await tick();
-    if(known&&!sellInReview){
+    if(known&&!sellInReview&&!rules){
       assert.equal(result,'Buy: rising momentum');sell();
       assert.equal(await exitFromTrade(b,feed,mint,()=>true,undefined,true),'creator sold');
     }
@@ -53,6 +53,19 @@ test('a creator sale during review blocks the fill',async()=>{
   assert.equal(verdict.why,'creator sold');assert.match(result,/creator sold/);
   const replay=(await replayRun(events)).sets.default;
   assert.equal(replay.errors,0);assert.deepEqual(replay.book.log,[]); // replay must not buy what the live run refused
+});
+
+test('replay can buy a safe coin the live rules never reached',async()=>{
+  const {b,events}=await run({rules:{...RULES,capMin:14000}});
+  assert.equal(b.pos,null);
+  const replay=(await replayRun(events)).sets.default;
+  assert.equal(replay.errors,0);assert.equal(replay.book.log[0]?.side,'buy');
+});
+
+test('replay still counts the AI cost of a review whose coin was then refused',async()=>{
+  const {events}=await run({sellInReview:true,aiLog:[]});
+  const set=(await replayRun(events,{books:true})).sets['Rules+AI'];
+  assert.equal(set.aiCost,0.01);assert.deepEqual(set.book.log,[]);
 });
 
 test('a sale the app could have missed leaves the creator unknown, never safe',()=>{

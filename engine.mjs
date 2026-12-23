@@ -197,9 +197,10 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
             running=true;paperSafety=d.paperSafety===true;
             const gate=approveFor(name,d,books,b,out.tapeHasAi,aiSpent);
             const checks=Array.isArray(d.safetyChecks)?d.safetyChecks:null;
-            const passed=new Set(checks?.filter(x=>x.ok).map(x=>x.mint));
+            // A coin refused live stays refused. A coin the live scan never checked (another rule set may pick it)
+            // is judged by replay's own check in decide().
             const refused=new Set(checks?.filter(x=>!x.ok).map(x=>x.mint));
-            const approve=checks?q=>passed.has(q.mint)&&!refused.has(q.mint)&&gate(q):gate;
+            const approve=async q=>!refused.has(q.mint)&&gate(q);
             await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve,paperSafety});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
