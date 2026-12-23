@@ -22,6 +22,7 @@ Written by Ghost Code from the task's records after each save.
 ## Files touched
 - .github/workflows/ghost-screenshots.yml
 - .github/workflows/pages.yml
+- .github/workflows/web.yml
 - RENDER.md
 - desk-link.html
 - desk.mjs
