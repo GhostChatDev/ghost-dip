@@ -2,7 +2,7 @@
 // When the paper book buys, every free test book makes the same buy at the same moment and price, with its own cash (scanBoth in
 // engine.mjs). After that it sells by its own take profit and stop. So the books differ only in their exits, and they need no AI
 // call and no quote of their own. The settings are fixed: no code reads the results back to change them.
-import {RULES,scan,rollover} from './strategy.mjs';
+import {RULES,scan} from './strategy.mjs';
 import {shadowBook,exitFromTrade} from './engine.mjs';
 
 const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...RULES,takeProfitPct,stopLossPct}),
@@ -16,10 +16,9 @@ export function testBooks(state,aiTotal){
   return TEST_BOOKS.map(t=>({...t,book:state.tests.books[t.name]??=shadowBook(state.paper)}));
 }
 // Every trade of a coin: each test book that holds it checks its own exits. Returns true when one of them sold.
-// The day is checked first, so a loss just after midnight UTC counts toward the new day's $10.
 export async function exitTests(tests,feed,mint,running){
   let sold=false;
-  for(const {book,rules} of tests)try{rollover(book);if(await exitFromTrade(book,feed,mint,running,rules,true))sold=true;}catch{} // the next scan retries
+  for(const {book,rules} of tests)try{if(await exitFromTrade(book,feed,mint,running,rules,true))sold=true;}catch{} // the next scan retries
   return sold;
 }
 // Coins held by the other paper books (rules only and the test books), each once, without the paper book's own coin.
