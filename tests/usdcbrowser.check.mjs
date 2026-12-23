@@ -31,14 +31,14 @@ async function world(t,o={}){
   };
   const {server,url}=await desk(0,()=>({...report(book(58.1),[]),running:true,busy:false,message:'Scanning',at:Date.now(),ai:0,paperSafetyActive:true,safety:null,bot:null}),()=>{},
     {auth:createAuth({owner:ME}),portfolio:()=>({points:[]}),
-      usdc:{owner:ME,jupiterKey:'k',wc:null,state:()=>c.u,save(){},api,view:()=>({owner:true,jupiter:true,limits:LIMITS,spent:c.u.spent,open:openView(c.u.open),log:c.u.log})}});
+      usdc:{owner:ME,jupiterKey:'k',wc:null,state:()=>c.u,save(){},api,view:()=>({owner:true,jupiter:true,limits:LIMITS,spent:c.u.spent,open:openView(c.u.open),last:c.u.last??null,log:c.u.log})}});
   t.after(()=>server.close());
-  c.page=async({cancel=false,before}={})=>{
+  c.page=async({wallet='signs',before}={})=>{
     const ctx=await browser.newContext(devices['iPhone 13']),page=await ctx.newPage();t.after(()=>ctx.close());
     await before?.(page);await page.exposeFunction('testSign',m=>signs(m));
-    await page.addInitScript(({address,cancel})=>{window.phantom={solana:{publicKey:{toString:()=>address},connect:async()=>({publicKey:{toString:()=>address}}),
+    await page.addInitScript(({address,wallet})=>{window.phantom={solana:{publicKey:{toString:()=>address},connect:async()=>({publicKey:{toString:()=>address}}),
       signMessage:async m=>({signature:Uint8Array.from(await window.testSign([...m]))}),
-      signTransaction:async x=>{if(cancel)throw Error('User rejected the request.');x.signatures[0]=Uint8Array.from(await window.testSign([...x.message.serialize()]));return x;}}};},{address:ME,cancel});
+      signTransaction:async x=>{if(wallet==='no')throw Error('User rejected the request.');if(wallet==='silent')await new Promise(r=>{window.answer=r;});x.signatures[0]=Uint8Array.from(await window.testSign([...x.message.serialize()]));return x;}}};},{address:ME,wallet});
     await page.goto(url,{waitUntil:'load'});await page.locator('#signin').click();
     await page.waitForFunction(()=>/^signed in/.test(document.getElementById('who').textContent));
     if(!await page.locator('#usdccard').isVisible())await page.locator('#details').click();
@@ -72,12 +72,33 @@ test('the USDC card',T,async t=>{
     c.tx=LANDED;await says(page,/Confirmed on chain/);assert.equal(c.u.spent,1);
   }),
   t.test('B4. "no" in the wallet: nothing was sent, and the order can be dropped at once',async t=>{
-    const c=await world(t),page=await c.page({cancel:true});
+    const c=await world(t),page=await c.page({wallet:'no'});
     await page.locator('#usdcgo').click();await says(page,/nothing was sent/);assert.equal(c.sent,0);
     await page.locator('#usdcdrop').click();await says(page,/Order dropped/);await gone(page);assert.equal(c.u.open,null);
   }),
   t.test('B5. a refused send does not lock the card: it opens again when the chain shows the swap can never land',async t=>{
-    const c=await world(t,{refuse:true,grow:400}),page=await c.page();
+    const c=await world(t,{refuse:true,grow:700}),page=await c.page();
     await page.locator('#usdcgo').click();await says(page,/never reached the chain/);await gone(page);assert.deepEqual([c.sent,c.u.spent,c.u.open],[1,0,null]);
+  }),
+  t.test('B6. the wallet never answers: after "Drop order" a new swap can be prepared, and a late signature sends nothing',async t=>{
+    const c=await world(t),page=await c.page({wallet:'silent'});
+    await page.locator('#usdcgo').click();await page.locator('#usdcdrop').click();await says(page,/Order dropped/);await gone(page);
+    await page.locator('#usdcgo').click();await page.waitForFunction(()=>!document.getElementById('usdcdrop').hidden,null,{timeout:8000});
+    assert.equal(c.starts,2);await page.locator('#usdcdrop').click();await gone(page);
+    await page.evaluate(()=>window.answer());await page.waitForTimeout(400);assert.equal(c.sent,0);await says(page,/Order dropped/);
+  }),
+  t.test('B7. two tabs: the one that did not get the answer tells the result too',async t=>{
+    const c=await world(t,{refuse:true}),a=await c.page(),b=await c.page({before:p=>p.route('**/usdc/confirm',r=>r.abort())});
+    await b.locator('#usdcgo').click();await says(b,/asks the chain/);c.grow=700;
+    await says(a,/never reached the chain/);await says(b,/never reached the chain/);await gone(b);
+  }),
+  t.test('B8. the sign-in ended while the wallet was open: the server refused, so nothing was sent and the card says so',async t=>{
+    const c=await world(t),page=await c.page({before:p=>p.route('**/usdc/submit',r=>r.fulfill({status:403,body:''}))});
+    await page.locator('#usdcgo').click();await says(page,/nothing was sent/);assert.equal(c.sent,0);
+  }),
+  t.test('B9. an order nobody can look up says "check your wallet", and the page does not keep asking',async t=>{
+    let asked=0;const c=await world(t,{u:fresh({open:{owner:ME,mint:COIN,usd:1,requestId:'r',at:Date.now()-600000,tried:true}})}),page=await c.page({before:p=>p.route('**/usdc/confirm',r=>{asked++;return r.continue();})});
+    await page.waitForFunction(()=>/check your wallet/.test(document.getElementById('usdcpill').textContent),null,{timeout:8000});await page.waitForTimeout(5500);assert.equal(asked,0);
+    await page.locator('#usdcdrop').click();await says(page,/still counts toward today/);await gone(page);assert.equal(c.u.spent,1);
   })]);
 });

@@ -3,6 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {b58enc} from '../auth.mjs';
 import {loadBotKey} from '../botkey.mjs';
 import {USDC} from '../usdc.mjs';
@@ -10,6 +14,7 @@ import {botBook,swap} from '../usdcbot.mjs';
 import {botCycle} from '../botrun.mjs';
 import {fresh,start,submit,confirm,dropOrder,openView} from '../usdcdesk.mjs';
 import {installClock} from '../engine.mjs';
+import {book} from '../strategy.mjs';
 import {desk} from '../desk.mjs';
 import {buildTx} from './txfixture.mjs';
 
@@ -86,8 +91,8 @@ test('U7. the answer to the send was lost but the swap landed: it is counted, on
 test('U8. a refused send closes by itself once the chain proves it can never land; until then nothing else may start',async()=>{
   for(const send of [refused,lost]){
     const c=net({send}),u=await opened(c);await submit(u,{requestId:'r-A',signed:signedTx().b64},c.api);
-    for(const height of [1000,1100,1200]){c.height=height;assert.equal((await confirm(u,c.api)).state,'pending',String(height));assert.equal(dropOrder(u).ok,false);assert.equal((await start(u,{owner:ME,mint:NEXT,usd:1},'k',c.api)).ok,false);}
-    c.height=1400;const r=await confirm(fresh(JSON.parse(JSON.stringify(u))),c.api);assert.equal(r.state,'failed','after a restart too');
+    for(const height of [1000,1200,1500]){c.height=height;assert.equal((await confirm(u,c.api)).state,'pending',String(height));assert.equal(dropOrder(u).ok,false);assert.equal((await start(u,{owner:ME,mint:NEXT,usd:1},'k',c.api)).ok,false);}
+    c.height=1700;const r=await confirm(fresh(JSON.parse(JSON.stringify(u))),c.api);assert.equal(r.state,'failed','after a restart too');
     assert.equal((await confirm(u,c.api)).state,'failed');assert.equal(u.open,null);assert.equal(u.spent,0);
     assert.ok((await start(u,{owner:ME,mint:NEXT,usd:1},'k',c.api)).ok);assert.equal(c.sent.length,1);
   }
@@ -116,9 +121,9 @@ test('U11. an order left locked by the older version can be dropped after a whil
 test('U12. what the page is told about an order',()=>{
   const o={owner:ME,mint:COIN,usd:1,requestId:'r',at:Date.now()};
   assert.equal(openView(null),null);
-  assert.deepEqual(openView(o),{mint:COIN,usd:1,at:o.at,signature:null,sent:false,canDrop:true});
-  assert.deepEqual(openView({...o,tried:true,known:'S'}),{mint:COIN,usd:1,at:o.at,signature:null,sent:true,canDrop:false});
-  assert.deepEqual(openView({...o,tried:true,signature:'S'}),{mint:COIN,usd:1,at:o.at,signature:'S',sent:true,canDrop:false});
+  assert.deepEqual(openView(o),{mint:COIN,usd:1,at:o.at,signature:null,sent:false,asks:false,canDrop:true});
+  assert.deepEqual(openView({...o,tried:true,known:'S'}),{mint:COIN,usd:1,at:o.at,signature:null,sent:true,asks:true,canDrop:false});
+  assert.deepEqual(openView({...o,tried:true,signature:'S'}),{mint:COIN,usd:1,at:o.at,signature:'S',sent:true,asks:true,canDrop:false});
 });
 test('U16. the desk itself saves the sent order before the network hears of it',async t=>{
   const c=net(),u=fresh({}),s=signedTx();let disk='',atSend='';c.onSend=()=>{atSend=disk;};
@@ -126,6 +131,55 @@ test('U16. the desk itself saves the sent order before the network hears of it',
   const o=new URL(url),post=async(p,b)=>(await fetch(o.origin+p,{method:'POST',headers:{Authorization:'Bearer '+o.hash.slice(1),Origin:o.origin},body:JSON.stringify(b)})).json();
   assert.ok((await post('/usdc/start',{mint:COIN,usd:1})).ok);assert.ok((await post('/usdc/submit',{requestId:'r-A',signed:s.b64})).ok);
   assert.deepEqual([JSON.parse(atSend).open.tried,JSON.parse(atSend).open.known],[true,s.sig]);
+});
+test('U17. two late looks at a dead order leave the next order alone',async()=>{
+  const c=net({send:lost}),u=await opened(c);await submit(u,{requestId:'r-A',signed:signedTx().b64},c.api);await confirm(u,c.api);c.height=9999;
+  let go;const wait=new Promise(r=>{go=r;}),slow=async(url,opt)=>{const x=await c.api(url,opt);if(JSON.parse(opt.body).method==='getBlockHeight')await wait;return x;};
+  const late=confirm(u,slow);assert.equal((await confirm(u,c.api)).state,'failed');
+  await start(u,{owner:ME,mint:NEXT,usd:1},'k',c.api);const next=u.open;go();assert.equal((await late).state,'failed');
+  assert.equal(next.mint,NEXT);assert.equal(u.open,next);
+});
+test('U18. a transaction the node returns without its details is no answer yet: the order stays open',async()=>{
+  for(const odd of [{meta:null},{meta:{err:null,preTokenBalances:null,postTokenBalances:null}},{}]){
+    const c=net(),u=await opened(c);await submit(u,{requestId:'r-A',signed:signedTx().b64},c.api);
+    c.tx={...landed(),...odd};if(!('meta' in odd))delete c.tx.meta;
+    assert.equal((await confirm(u,c.api)).state,'pending');assert.ok(u.open);
+    c.tx=landed();assert.equal((await confirm(u,c.api)).state,'done');assert.equal(u.spent,1);
+  }
+  const c=net(),u=await opened(c);await submit(u,{requestId:'r-A',signed:signedTx().b64},c.api);
+  c.tx={...landed(),meta:{err:{InstructionError:1},fee:5000}};assert.equal((await confirm(u,c.api)).state,'failed','a failed swap is a clear answer');
+});
+test('U19. how an order ended is kept, so every open page can tell it',async()=>{
+  const end=async(how)=>{const c=net({send:how==='gone'?lost:sig=>reply({result:sig})}),u=await opened(c),at=u.open.at;
+    if(how==='drop')dropOrder(u);
+    else{await submit(u,{requestId:'r-A',signed:signedTx().b64},c.api);if(how==='done')c.tx=landed();else{await confirm(u,c.api);c.height=9999;}await confirm(u,c.api);}
+    assert.equal(u.open,null);assert.equal(u.last.at,at);return u.last;};
+  const done=await end('done');assert.equal(done.state,'done');assert.equal(done.receipt.usdc,1);
+  const gone=await end('gone');assert.equal(gone.state,'failed');assert.match(gone.why,/never reached/);
+  assert.match((await end('drop')).why,/dropped/);
+  const u=fresh({open:{owner:ME,mint:COIN,usd:1,requestId:'r',at:Date.now()-6*60000}});assert.match(u.last.why,/not signed within 5 minutes/);
+});
+test('U20. bytes that are no transaction: the answer promises no look at the chain',async()=>{
+  const c=net({send:refused}),u=await opened(c),r=await submit(u,{requestId:'r-A',signed:'a'.repeat(300)},c.api);
+  assert.equal(r.ok,false);assert.doesNotMatch(r.why,/closes by itself|asks the chain/);assert.match(r.why,/can be dropped/);
+  assert.equal(openView(u.open).asks,false);
+});
+test('U21. the real worker tells its page about a lost send, and starts the day and forgets an unsigned order without a click',async t=>{
+  const yesterday=new Date(Date.now()-864e5).toISOString().slice(0,10),ask=async open=>{
+    const dir=fs.mkdtempSync(join(tmpdir(),'ghost-usdc-')),pre=join(dir,'pre.mjs');
+    fs.writeFileSync(join(dir,'state.json'),JSON.stringify({paper:book(55),live:book(0),ai:{spent:0,pending:null,log:[]},usdc:{day:yesterday,spent:5,open,log:[]}}));
+    // The day and the order grow old while the worker runs: the clock jumps after the start.
+    fs.writeFileSync(pre,"globalThis.fetch=async()=>{throw Error('no network in this test');};globalThis.WebSocket=undefined;const real=Date.now;Date.now=()=>real()-864e5+(globalThis.late??0);process.on('SIGUSR2',()=>{globalThis.late=864e5;});");
+    const p=spawn(process.execPath,['--import',pre,'runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_DATA_DIR:dir,GHOST_FEED:'off',GHOST_RECORD:'off',TRADING_MODE:'paper',OWNER_WALLET:ME,PORT:'0'}});
+    t.after(()=>{p.kill();fs.rmSync(dir,{recursive:true,force:true});});
+    for(let i=0;i<100&&!fs.existsSync(join(dir,'desk.url'));i++)await new Promise(r=>setTimeout(r,100));
+    const u=new URL(fs.readFileSync(join(dir,'desk.url'),'utf8')),status=async()=>(await (await fetch(u.origin+'/status',{method:'POST',headers:{Authorization:'Bearer '+u.hash.slice(1),Origin:u.origin}})).json()).usdc;
+    const before=await status();p.kill('SIGUSR2');await new Promise(r=>setTimeout(r,200));return [before,await status()];
+  };
+  const order={owner:ME,mint:COIN,usd:1,requestId:'r',at:Date.now()-864e5};
+  const [[a,b],[c]]=await Promise.all([ask(order),ask({...order,tried:true,known:'K'.repeat(80)})]);
+  assert.equal(a.spent,5);assert.equal(a.open.sent,false);assert.equal(b.spent,0);assert.equal(b.open,null);assert.match(b.last.why,/not signed/);
+  assert.deepEqual([c.open.sent,c.open.asks,c.open.canDrop],[true,true,false]);assert.ok(!('known' in c.open));
 });
 
 // The bot. Something happens while Jupiter prepares the order: `during` runs before Jupiter answers.
