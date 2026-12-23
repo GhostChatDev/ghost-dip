@@ -157,7 +157,7 @@ th{color:var(--muted);border-bottom-color:var(--line)}td{border-bottom-color:var
       <span class="chip" id="feedChip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
       <button class="btn primary" id="connectBtn" type="button">Connect live feed</button>
     </div>
-    <div class="notice"><strong>Paper trading on the real pump.fun feed.</strong> Prices come live from PumpPortal. Fills, fees and exits are simulated, and real-money trading is not enabled. Passing tests do not show the strategy makes money.</div>
+    <div class="notice"><strong>Paper trading on the real pump.fun feed.</strong> New launches arrive free from PumpPortal. Per-coin trades need a PumpPortal API key, which this page does not use yet, so the chart can stay on "Waiting for live trades". Fills, fees and exits are simulated, and real-money trading is not enabled. Passing tests do not show the strategy makes money.</div>
     <section class="stats" id="terminal" aria-label="Account summary">
       <div class="stat"><span class="label">Paper balance</span><b id="sBal">5.0000 SOL</b></div>
       <div class="stat"><span class="label">Open P&amp;L</span><b id="sOpenPnl">+0.0000 SOL</b></div>
@@ -404,7 +404,7 @@ function drawChart(t, p) {
   if (pts.length < 2) {
     const tx = document.createElementNS(NS, 'text');
     tx.setAttribute('x', W / 2); tx.setAttribute('y', H / 2); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('fill', '#8EA0D0');
-    tx.textContent = 'Waiting for live trades...'; svg.appendChild(tx); return;
+    tx.textContent = p && String(p.mint).startsWith('manual-') ? 'Added by hand: no coin address' : 'Waiting for live trades...'; svg.appendChild(tx); return;
   }
   // Desk colours (DESIGN.md): entry amber, take profit green, stop red, price line light blue.
   const levels = p ? [[p.entry, '#FFC857'], [p.entry * (1 + p.tp / 100), '#2DE0A5'], [p.entry * (1 - p.sl / 100), '#FF3B6B']] : [];
