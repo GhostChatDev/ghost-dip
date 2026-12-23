@@ -19,4 +19,5 @@ Written by Ghost Code from the task's records after each save.
 ## Files touched
 - .github/workflows/ghost-screenshots.yml
 - deskpage.mjs
+- runner.mjs
 - tests/deskphone.test.mjs
