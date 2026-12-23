@@ -98,7 +98,7 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}
     for(const [m,s] of subs){
       if(want.has(m))continue;
       if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}
-      subs.delete(m);
+      subs.delete(m);feed.unwatched?.(m);
     }
     for(const m of want){
       if(subs.has(m))continue;
@@ -106,13 +106,13 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}
       rpc.send({jsonrpc:'2.0',id,method:'logsSubscribe',params:[{mentions:[m]},{commitment:'confirmed'}]});
     }
   }
-  rpc=connect({url:urls.rpcWs,WS,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
+  rpc=connect({url:urls.rpcWs,WS,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){for(const m of subs.keys())feed.unwatched?.(m);subs.clear();reqs.clear();bySub.clear();}},
     onOpen:()=>sync(),
     onMessage:raw=>{
       const m=JSON.parse(raw);
       if(m.id!=null&&reqs.has(m.id)){
         const mint=reqs.get(m.id);reqs.delete(m.id);
-        if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);}}
+        if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);feed.watched?.(mint);}}
         else subs.delete(mint);
         return;
       }

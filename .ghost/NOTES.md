@@ -6,11 +6,11 @@ Written by Ghost Code from the task's records after each save.
 Unsafe or unknown paper entries are blocked before AI review; a creator sale triggers a paper exit; replay, existing web checks and live trading behavior are preserved.
 
 ## Done
-- Read project rules and trace paper entries and exits
-- Add the paper safety gate and desk status
+- Verify replay, feed coverage, and desk display findings
 
 ## Left
-- Test, commit and check B1 (in progress)
+- Fix confirmed issues and add regression proofs (in progress)
+- Run checks and report each finding
 
 ## Decisions
 - Finish and check B1 before starting the next build step.
@@ -18,8 +18,10 @@ Unsafe or unknown paper entries are blocked before AI review; a creator sale tri
 
 ## Files touched
 - .github/workflows/ghost-screenshots.yml
+- deskpage.mjs
 - engine.mjs
 - feed.mjs
+- net.mjs
 - runner.mjs
 - safety.mjs
 - strategy.mjs

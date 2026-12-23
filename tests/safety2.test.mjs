@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {safety} from '../safety.mjs';
 import {createFeed} from '../feed.mjs';
+import {startFeed} from '../net.mjs';
 import {book} from '../strategy.mjs';
 import {scanPaper,tapFeed,exitFromTrade,replayRun,installClock} from '../engine.mjs';
 
@@ -26,7 +27,7 @@ async function run({known=true,sellInReview=false}={}){
   const tick=()=>scanPaper({rec:{record},b,feed,feedUp:true,paperSafety:true,onSafety:v=>{verdict=v;},
     approve:async()=>{calls++;if(sellInReview)sell();return true;}});
   try{
-    feed.setSolUsd(100);feed.addToken({mint,creator:known?creator:null});
+    feed.setSolUsd(100);feed.addToken({mint,creator:known?creator:null});feed.watched(mint);
     for(let i=0;i<17;i++)trade(i,(1+i*0.004)*1e-7,'C'.repeat(43)+'ABCDEFGHJKLMNPQRS'[i]);
     await tick();trade(17,1.07e-7,'E'.repeat(44));
     const result=await tick();
@@ -45,9 +46,43 @@ test('unknown creator is refused before AI review',async()=>{
 });
 
 test('a creator sale during review blocks the fill',async()=>{
-  const {b,calls,verdict,result}=await run({sellInReview:true});
+  const {b,calls,verdict,result,events}=await run({sellInReview:true});
   assert.equal(calls,1);assert.equal(b.pos,null);
   assert.equal(verdict.why,'creator sold');assert.match(result,/creator sold/);
+  const replay=(await replayRun(events)).sets.default;
+  assert.equal(replay.errors,0);assert.deepEqual(replay.book.log,[]); // replay must not buy what the live run refused
+});
+
+test('a sale the app could have missed leaves the creator unknown, never safe',()=>{
+  const clock=installClock(start),feed=createFeed(),sold=()=>feed.safetyOf(mint).creatorSold;
+  try{
+    feed.addToken({mint,creator});assert.equal(sold(),null,'not followed yet');
+    feed.watched(mint);assert.equal(sold(),false,'followed from launch');
+    feed.unwatched(mint);feed.watched(mint);assert.equal(sold(),null,'there was a break');
+    const late='D'.repeat(44);feed.addToken({mint:late,creator});
+    clock.set(start+60000);feed.watched(late);
+    assert.equal(feed.safetyOf(late).creatorSold,null,'followed too late');
+    feed.setLink('rpc',false);const dark='F'.repeat(44);feed.addToken({mint:dark,creator});
+    feed.setLink('rpc',true);feed.watched(dark);
+    assert.equal(feed.safetyOf(dark).creatorSold,null,'launched while the link was down');
+  }finally{clock.restore();}
+});
+
+test('the live link marks a coin followed, and marks the break when it drops',()=>{
+  const sockets=[],calls=[];
+  class WS{constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(x){this.sent.push(JSON.parse(x));}close(){}}
+  const feed=createFeed(),{watched,unwatched}=feed;
+  feed.watched=m=>{calls.push('watch');watched(m);};feed.unwatched=m=>{calls.push('unwatch');unwatched(m);};
+  const link=startFeed(feed,{WS,wait:()=>{}});
+  try{
+    feed.addToken({mint,creator});
+    const rpc=sockets[1];rpc.onopen();
+    rpc.onmessage({data:JSON.stringify({id:rpc.sent[0].id,result:7})});
+    assert.equal(feed.safetyOf(mint).creatorSold,false);
+    rpc.onclose();
+    assert.equal(feed.safetyOf(mint).creatorSold,null);
+    assert.deepEqual(calls,['watch','unwatch']);
+  }finally{link.stop();}
 });
 
 test('paper exits on the creator sale; replay matches that exit',async()=>{

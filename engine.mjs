@@ -15,7 +15,10 @@ export const rowsFor=(feed,dex)=>feed?mergeRows(feed.quotes(),dex):dex;
 
 // Wrap a feed so every accepted event is also handed to emit(type,data). The feed itself is not changed in what it does.
 export function tapFeed(feed,emit){
-  const {addToken,setSolUsd,ingest}=feed;
+  const {addToken,setSolUsd,ingest,watched,unwatched}=feed;
+  // Replay must know which coins were followed without a break.
+  feed.watched=mint=>{emit('watch',{mint});return watched.call(feed,mint);};
+  feed.unwatched=mint=>{emit('unwatch',{mint});return unwatched.call(feed,mint);};
   // A DEX Screener priority coin is recorded too (with prio:true), at most once per 30 s per coin, because the runner
   // renews the mark every scan. Without it a replay would not know the coin the live bot was trading.
   const lastPrio=new Map();
@@ -187,6 +190,8 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
           if(e.type==='run')running=!!d?.running;
           else if(e.type==='token')feed.addToken(d);
           else if(e.type==='sol')feed.setSolUsd(d);
+          else if(e.type==='watch')feed.watched(d.mint);
+          else if(e.type==='unwatch')feed.unwatched(d.mint);
           else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules,paperSafety);}
           else if(e.type==='tick'){
             running=true;paperSafety=d.paperSafety===true;
