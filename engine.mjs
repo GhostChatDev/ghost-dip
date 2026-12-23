@@ -41,10 +41,20 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null}){
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
-  const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
   const safetyChecks=[];
+  // The chain confirms no trade is missing, before the paid review and again after it. A "no" is recorded like any refusal.
+  const confirmed=async q=>{
+    if(!paperSafety||!confirm||await confirm(q.mint))return true;
+    const verdict={mint:q.mint,ok:false,why:'creator unknown'};safetyChecks.push(verdict);onSafety?.(verdict);
+    return false;
+  };
+  const asked=async q=>{
+    if(!await confirmed(q))return false;
+    const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);
+    return ok&&confirmed(q);
+  };
   const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,
     onSafety:verdict=>{safetyChecks.push(verdict);onSafety?.(verdict);},
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
@@ -78,6 +88,7 @@ export async function scanBoth({shadow=null,quotesFor:qf=null,...scan}){
       const d=keepDex(scan.dex??[],shadow.pos?.mint??null);
       const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
       await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
+        approve:async q=>!scan.paperSafety||!scan.confirm||scan.confirm(q.mint),
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
@@ -96,12 +107,12 @@ export function installClock(start){
 // One scan decision (paper). Same code the live paper loop runs every few seconds.
 // `quotes` (optional, live paper): async (row,usd) => {buy:{price},sell:{price}} or null. With it, a buy needs both quotes and fills
 // at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
-export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null}){
+export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null}){
   const d=keepDex(dex,b.pos?.mint);
   const all=rows??rowsFor(feed,d);
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
   const check=paperSafety?mint=>{
-    const verdict=safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
+    const verdict=skip?.has(mint)?{ok:false,why:'refused in the recorded scan'}:safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
   }:null;
   return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{}),
     paperSafety:check,paperExit:paperSafety?creatorExit(feed):null});
@@ -194,9 +205,12 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
             const checks=Array.isArray(d.safetyChecks)?d.safetyChecks:null;
             // A coin refused live stays refused. A coin the live scan never checked (another rule set may pick it)
             // is judged by replay's own check in decide().
-            const refused=new Set(checks?.filter(x=>!x.ok).map(x=>x.mint));
-            const approve=async q=>!refused.has(q.mint)&&gate(q);
-            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve,paperSafety});
+            // As live did it: refused at first sight = skipped, the next coin is tried. Passed, then refused = the scan ends.
+            const first=new Map();for(const x of checks??[])if(!first.has(x.mint))first.set(x.mint,x.ok);
+            const skip=new Set([...first].filter(x=>!x[1]).map(x=>x[0]));
+            const late=new Set(checks?.filter(x=>!x.ok&&first.get(x.mint)).map(x=>x.mint));
+            const approve=async q=>!late.has(q.mint)&&gate(q);
+            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve,paperSafety,skip});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }

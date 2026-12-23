@@ -77,6 +77,23 @@ export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
   queue.push(...keep.sort((a,b)=>b.at-a.at).slice(0,200));
 }
 
+// A missed LAST trade leaves no hole in the chain, so ask the coin's own account how many tokens are left right now.
+// BondingCurve account (official Pump IDL): 8 bytes discriminator, then virtual_token_reserves u64 (6 decimals).
+// Any doubt (no account, error, different number) is "not confirmed", so there is no paper buy.
+export async function confirmTrades(feed,mint,{fetchFn=fetch,http=URLS.rpcHttp}={}){
+  const curve=feed.curveOf(mint);
+  if(!curve||feed.headOf(mint)===null)return false;
+  try{
+    const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[curve,{encoding:'base64',commitment:'confirmed'}]})});
+    if(!res.ok)return false;
+    const data=Buffer.from((await res.json()).result.value.data[0],'base64');
+    if(data.subarray(0,8).toString('hex')!=='17b7f83760d8ac60')return false;
+    const head=feed.headOf(mint); // read after the wait: trades may have arrived
+    return head!==null&&Math.abs(Number(data.readBigUInt64LE(8))/1e6-head)<0.01;
+  }catch{return false;}
+}
+
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1;

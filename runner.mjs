@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
-import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
+import {startFeed,refreshSolUsd,refreshPaid,confirmTrades} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,followed,smartApprove} from './zone.mjs';
@@ -194,7 +194,7 @@ async function tick(){
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
-        paperSafety:true,onSafety,quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
+        paperSafety:true,onSafety,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';

@@ -12,7 +12,8 @@ export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Mat
 // PumpPortal subscribeNewToken message (free stream). Anything else is ignored.
 export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
-  return {mint:m.mint,curve:address(m.bondingCurve)?m.bondingCurve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null,
+  const curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
+  return {mint:m.mint,curve:address(curve)?curve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null,
     reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
 
@@ -96,9 +97,12 @@ export function createFeed({max=FEED}={}){
   return {
     addToken(t){
       const s=slot(t.mint);s.curve=t.curve??s.curve;
-      if(t.reserve>0&&!s.launch&&!s.trades.length){s.launch=s.head=t.reserve;s.loose=[];s.linked=0;}
       if(address(t.creator)&&s.creator!==t.creator){
         s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
+      }
+      if(t.reserve>0&&!s.launch){
+        s.launch=s.head=t.reserve;s.loose=[];s.linked=0;
+        for(const x of s.trades)link1(s,x); // trades that arrived before the launch message
       }
       if(t.prio)s.prio=Date.now();else this.touch();
     },
@@ -121,7 +125,7 @@ export function createFeed({max=FEED}={}){
       const s=slot(t.mint);
       if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
       link1(s,t);
-      s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time});
+      s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
       lastTradeAt=now;lastMsgAt=now;return true;
@@ -132,6 +136,8 @@ export function createFeed({max=FEED}={}){
     curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},
+    // Tokens left after the newest linked trade, or null when the chain has a hole. The chain itself must confirm it.
+    headOf(m){const s=mints.get(m);return s&&complete(s)?s.head:null;},
     // Keep an observed creator sale even after its trade leaves the bounded tape.
     safetyOf(m,now=Date.now()){
       const s=mints.get(m);
