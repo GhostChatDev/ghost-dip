@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {b58enc} from '../auth.mjs';
 import {loadBotKey} from '../botkey.mjs';
 import {USDC} from '../usdc.mjs';
-import {botBook,swap} from '../usdcbot.mjs';
+import {botBook,swap,settleBot} from '../usdcbot.mjs';
 import {botCycle} from '../botrun.mjs';
 import {fresh,start,submit,confirm,dropOrder,openView} from '../usdcdesk.mjs';
 import {installClock} from '../engine.mjs';
@@ -207,4 +207,29 @@ test('U15. a sale is not held back by either: the bot can always get out of a co
   const b=holding(botBook()),sent=[];let on=true;
   const r=await swap(b,{side:'sell',mint:COIN,reason:'stop'},{key,jupKey:'k',save(){},running:()=>on,api:jupiter(()=>{b.kill=true;on=false;},sent)});
   assert.equal(r.ok,true);assert.equal(sent.length,1);
+});
+// Jupiter's answer has no lastValidBlockHeight, and the order never lands.
+const noExpiry=async side=>{
+  const b=side==='sell'?holding(botBook()):botBook(),api=jupiter(()=>{},[]),strip=async(u,o)=>{const r=await api(u,o),d=await r.json();delete d.lastValidBlockHeight;return reply(d);};
+  assert.ok((await swap(b,{side,mint:COIN,usd:side==='buy'?1:undefined,reason:'x'},{key,jupKey:'k',save(){},api:strip})).ok);assert.equal(b.pending.lastValid,null);return b;
+};
+test('U22. a bot order without an end block does not block the bot for good: once it can never land it closes, and the coin can be sold',async()=>{
+  for(const side of ['sell','buy']){
+    const b=await noExpiry(side),c=net();
+    for(const height of [1000,1200,1500]){c.height=height;assert.equal(await settleBot(b,key.address,c.api),'waiting',side+' '+height);assert.ok(b.pending);}
+    const again=JSON.parse(JSON.stringify(b));c.height=1700; // the same after a restart
+    for(const x of [b,again]){assert.equal(await settleBot(x,key.address,c.api),'not landed');assert.equal(x.pending,null);assert.equal(x.spent,0);assert.equal(x.failed.length,1);}
+    const sent=[],next=side==='sell'?{side:'sell',mint:COIN,reason:'stop'}:{side:'buy',mint:COIN,usd:1,reason:'x'};
+    assert.ok((await swap(b,next,{key,jupKey:'k',save(){},api:jupiter(()=>{},sent)})).ok);assert.equal(sent.length,1);
+  }
+});
+test('U23. without an end block nothing unclear closes the order, and a late landing still counts',async()=>{
+  for(const odd of [{seen:{slot:1,err:null}},{statuses:null},{statuses:{}},{height:null},{height:'99999'}]){
+    const b=await noExpiry('sell'),c=net();await settleBot(b,key.address,c.api);Object.assign(c,{height:99999},odd);
+    for(let i=0;i<3;i++)assert.equal(await settleBot(b,key.address,c.api),'waiting',JSON.stringify(odd));assert.ok(b.pending);assert.ok(b.pos);
+  }
+  const b=await noExpiry('buy'),c=net();await settleBot(b,key.address,c.api);
+  const amt=(mint,ui)=>({...bal(mint,ui),owner:key.address,uiTokenAmount:{uiAmount:ui,amount:String(ui*1e6)}});
+  c.height=99999;c.tx={transaction:{message:{accountKeys:[key.address]}},meta:{err:null,fee:5000,preTokenBalances:[amt(USDC,5)],postTokenBalances:[amt(USDC,4),amt(COIN,1000)]}};
+  assert.equal(await settleBot(b,key.address,c.api),'filled');assert.equal(b.pos.mint,COIN);assert.equal(b.spent,1);
 });

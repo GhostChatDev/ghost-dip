@@ -9,6 +9,7 @@ import {signTransaction} from './botkey.mjs';
 
 export const BOT_LIMITS={perTrade:1,maxPositions:1,perDay:5,dailyLoss:0.5,slippageBps:100,minSol:0.003};
 const JUP='https://api.jup.ag/swap/v2',MARGIN=30;
+const GONE_BLOCKS=600; // for an order without an end block: four times the 150 blocks a signed swap can land in, about 4 minutes
 export const botBook=()=>({day:day(),daily:0,spent:0,pos:null,pending:null,log:[],failed:[],kill:false,halted:false,last:null,seen:{}});
 export function freshBot(b){
   const s=b??botBook();
@@ -98,6 +99,11 @@ export async function settleBot(b,address,api=fetch){
     const h=await rpc('getBlockHeight',[{commitment:'finalized'}],api);
     // lastValidBlockHeight is the last block the transaction can land in; wait MARGIN more blocks before calling it lost.
     if(Number.isSafeInteger(h)&&p.lastValid&&h>p.lastValid+MARGIN){drop(b,'not landed');return 'not landed';}
+    // Jupiter gave no end block: count from the first height seen after the send. Without this the order would wait, and block sales, for good.
+    if(Number.isSafeInteger(h)&&!p.lastValid&&Array.isArray(st?.value)&&st.value.length===1){
+      if(!Number.isSafeInteger(p.seenHeight))p.seenHeight=h;
+      else if(h>p.seenHeight+GONE_BLOCKS){drop(b,'not landed');return 'not landed';}
+    }
     return 'waiting';
   }
   const m=tx.meta;
