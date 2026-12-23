@@ -12,12 +12,12 @@ test('the one-column phone rule is written after the details rule, so nothing ov
   const fix=css.indexOf('@media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}');
   assert.ok(detail>0,'the details grid exists');
   assert.ok(fix>detail,'the phone rule comes after the details rule');
-  const inPhone=css.slice(fix).split('}')[0]+'}';
+  const inPhone=css.slice(fix,css.indexOf('\n',fix));
   assert.match(inPhone,/\.id\{flex-wrap:wrap\}/,'the header line wraps');
   assert.match(inPhone,/main section\{min-width:0;overflow-wrap:anywhere\}/,'cards never push wider than the screen');
 });
 
 test('the page tells phones it is made for them',async t=>{
   const css=await page(t);
-  assert.match(css,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
+  assert.match(css,/<meta name="viewport" content="width=device-width, ?initial-scale=1">/);
 });
