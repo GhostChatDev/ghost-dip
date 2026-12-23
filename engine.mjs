@@ -60,7 +60,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     ai=[...by.values()];
   }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
-  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(recorded?{ai:recorded}:{})},start);
+  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true}:{}),...(recorded?{ai:recorded}:{})},start);
   return result;
 }
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
@@ -75,7 +75,7 @@ export async function scanBoth({shadow=null,quotesFor:qf=null,...scan}){
     try{
       const d=keepDex(scan.dex??[],shadow.pos?.mint??null);
       const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
-      await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,
+      await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
@@ -110,10 +110,10 @@ export const quotesFor=(feed,api=fetch)=>(q,usd)=>{
   return Number.isFinite(solUsd)&&solUsd>0?jupQuote({mint:q.mint,usd,solUsd,api}):null;
 };
 // Called on every trade of the held coin. Returns the exit reason it sold for, else null.
-export async function exitFromTrade(b,feed,mint,running=()=>true,rules=RULES){
+export async function exitFromTrade(b,feed,mint,running=()=>true,rules=RULES,paperSafety=false){
   if(b.pos?.mint!==mint)return null;
   const q=feed.quote(mint);
-  return q?exitOnTrade(b,q,running,rules):null;
+  return q?exitOnTrade(b,q,running,rules,paperSafety?creatorExit(feed):null):null;
 }
 
 // Rule sets for replay. Only the named settings in RULES may be changed; anything else is refused, never guessed.
@@ -176,7 +176,7 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
       let tapeSeen=0,tapeSig=2166136261;
       // The live bot trades only while running. Replay starts "not running" and a scan proves it is: a replay never holds a coin
       // before its first scan, so a Stop or crash before the range cannot matter. Stop and a restart record running:false.
-      let running=false,errors=0;
+      let running=false,errors=0,paperSafety=false; // old tapes did not use the gate
       for(const e of ordered){
         clock.set(e.t);
         const d=e.data;
@@ -185,11 +185,11 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
           if(e.type==='run')running=!!d?.running;
           else if(e.type==='token')feed.addToken(d);
           else if(e.type==='sol')feed.setSolUsd(d);
-          else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules);}
+          else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules,paperSafety);}
           else if(e.type==='tick'){
-            running=true;
+            running=true;paperSafety=d.paperSafety===true;
             const gate=approveFor(name,d,books,b,out.tapeHasAi,aiSpent);
-            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:gate});
+            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:gate,paperSafety});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }

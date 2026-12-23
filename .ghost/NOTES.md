@@ -18,6 +18,7 @@ Unsafe or unknown paper entries are blocked before AI review; a creator sale tri
 
 ## Files touched
 - .github/workflows/ghost-screenshots.yml
+- engine.mjs
 - feed.mjs
 - safety.mjs
 - strategy.mjs
