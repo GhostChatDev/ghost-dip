@@ -1,1 +1,14 @@
-{"checks":[{"item":1,"for":"Add a paper position by hand and see it in the open positions list","steps":[{"fill":"TOKEN","with":"DIPTEST"},{"fill":"30","with":"25"},{"click":"Add paper position"},{"see":"DIPTEST"},{"reload":true},{"see":"DIPTEST"},{"shot":"paper position added by hand"}]}]}
+{
+  "checks": [
+    {
+      "item": 1,
+      "for": "The Desk shows the AI analyst card with its decision reason",
+      "steps": [{"click":"Show paper desk details"},{"see":"ANALYST"},{"shot":"desk with details open"}]
+    },
+    {
+      "item": 2,
+      "for": "The Desk opens as one column on a phone with nothing cut off",
+      "steps": [{"click":"Show paper desk details"},{"see":"ANALYST"},{"reload":true},{"click":"Show paper desk details"},{"shot":"desk phone one column"}]
+    }
+  ]
+}

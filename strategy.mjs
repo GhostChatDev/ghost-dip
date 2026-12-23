@@ -1,4 +1,4 @@
-import {pipeline} from './roles.mjs';
+import {pipeline,aiRoom,aiLimitOf,aiToday,aiState,aiTotal} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
@@ -44,7 +44,7 @@ export function eligible(q,r=RULES){return valid(q)&&q.cap>=r.capMin&&q.cap<=r.c
   Number.isInteger(q.sells)&&q.sells>=0&&q.buys>=2*q.sells&&positive(q.change)&&q.change<=60&&positive(q.volume)&&q.volume>=500;}
 
 export async function review(ai,q,key,save,api=fetch){
-  if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||ai.spent+0.01>0.10)return false;
+  if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||aiRoom(ai)<0.01)return false;
   const {cap,buys,sells,change,volume}=q;
   ai.pending={at:Date.now(),mint:q.mint};save();
   const data=await request('https://openrouter.ai/api/v1/chat/completions',{
@@ -56,9 +56,9 @@ export async function review(ai,q,key,save,api=fetch){
   },api);
   const cost=data.usage?.cost;
   if(!Number.isFinite(cost)||cost<0)throw Error('Unknown charge');
-  ai.spent+=cost;
+  ai.spent=Number((ai.spent+cost).toFixed(6));
   const answer=data.choices?.[0];
-  const pass=answer?.finish_reason==='stop'&&answer.message?.content==='PASS'&&ai.spent<=0.1;
+  const pass=answer?.finish_reason==='stop'&&answer.message?.content==='PASS'&&ai.spent<=aiLimitOf(ai);
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,pass});
   ai.pending=null;save();return pass;
 }
@@ -66,8 +66,11 @@ export async function review(ai,q,key,save,api=fetch){
 // Code still sizes and places the order. A used-up allowance makes no entry: no model can be asked, so the pipeline fails.
 // A timeout or unknown charge turns AI off (the charge is kept) and rules-only carries on until `ai clear` and `ai on`:
 // that is what test 5a in tests/safety.test.mjs, on the main branch, requires. AI never switched on is the rules-only start (plan.md).
-export function gate(ai,key,save,paid,api=fetch){
+// With `strict` (the hosted desk, AI on): off, failed or over the limit means NO buy. A timeout turns AI off and the
+// unknown charge is kept. The old rules-only path (test 5a) stays for the terminal.
+export function gate(ai,key,save,paid,api=fetch,strict=false){
   return async q=>{
+    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api).catch(()=>{ai.off=true;save();return {pass:false};})).pass;}
     if(!paid()||ai.off)return true;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
@@ -76,8 +79,12 @@ export function gate(ai,key,save,paid,api=fetch){
 // Clears an unknown charge. The worst-case $0.01 is added to spend; AI stays off until `ai on`.
 export function clearAi(ai){
   if(!ai.pending)return false;
-  ai.spent+=0.01;ai.pending=null;ai.off=true;return true;
+  ai.spent=Number((ai.spent+0.01).toFixed(6));ai.total=Number((aiTotal(ai)+0.01).toFixed(6));ai.pending=null;ai.off=true;return true;
 }
+// The gate is strict whenever the server asked for the AI (hosted and GHOST_AI=on), key or no key: no AI, no buy.
+export const strictAi=(env,paid)=>env.GHOST_HOSTED==='on'&&(paid||env.GHOST_AI==='on');
+// The all-time AI cost for the desk and the profit figures (it never resets).
+export const aiCost=aiTotal;
 // Live needs 200 paper closes with a net profit after trade fees and paid AI cost.
 export function liveGate(b,aiSpent=0){
   let cost=0,open=false,net=0,closes=0;

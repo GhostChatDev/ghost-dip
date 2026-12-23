@@ -77,7 +77,9 @@ function bookStats(b){
   }
   return {closed,wins,losses,net:Number(net.toFixed(6))};
 }
-export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null,aiActive=null){
+export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=null,aiLog=[],rulesBook=null,aiActive=null,aiInfo=null){
+  // aiInfo = {spent,limit,why} from the worker: today's AI spend and why no entry can be made now (empty when the AI is ready).
+  const aiMeta=aiInfo&&typeof aiInfo==='object'?aiInfo:{};
   let cost=0,realized=0,peak=0,drawdown=0,closed=0,fees=0,week=0,month=0,wins=0,losses=0;
   const curve=[0],now=Date.now();
   // Rules+AI on the desk: a closed trade counts only when the AI's latest answer on that coin before the buy was a pass.
@@ -139,6 +141,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // paper position come from the caller (paperLog, paperPos). A real position is never judged against the paper journal.
     ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos);return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
+    aiSpent:Number.isFinite(aiMeta.spent)?aiMeta.spent:null,aiLimit:Number.isFinite(aiMeta.limit)?aiMeta.limit:null,aiWhy:typeof aiMeta.why==='string'?aiMeta.why:'',aiOn:aiMeta.on===true,
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     // Age of the last stream message, in seconds, from the feed's own stamp. null when there is no feed: never a guess.
     feedAgeSec:feed&&Number.isFinite(feed.lastMsgAt)&&feed.lastMsgAt>0?Math.max(0,Math.round((now-feed.lastMsgAt)/1000)):null,

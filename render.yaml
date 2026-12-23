@@ -25,8 +25,13 @@ services:
       # Your PUBLIC Solana address (not a key). Only this wallet can sign in to send its own AI key. Set it in the dashboard.
       - key: OWNER_WALLET
         sync: false
+      # The AI analyst and risk check decide on each entry (GHOST_AI=on). Needs OPENROUTER_API_KEY set in the dashboard.
+      # With the AI on and missing, failed or over its limit, the bot makes NO buy and the desk card says why.
       - key: GHOST_AI
-        value: "off"
+        value: "on"
+      # The most the AI may spend in one day (USD), reset every day. Change it here or in the dashboard.
+      - key: AI_DAILY_USD
+        value: "0.50"
       # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
       - key: JUPITER_API_KEY
         sync: false

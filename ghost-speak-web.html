@@ -19,7 +19,9 @@
   try {
     const response = await fetch('./index.html');
     check(response.ok, 'dashboard loads');
-    const source = await response.text();
+    const home = await response.text();
+    // The home page is the simple link page when it has no terminal; the launch terminal then lives at terminal.html.
+    const source = home.includes('GhostTerminal') ? home : await (await fetch('./terminal.html')).text();
     const bootstrap = '<script>window.__errors=[];window.addEventListener("error",function(e){window.__errors.push(e.message)});' +
       'class FakeSocket{constructor(url){this.url=url;this.sent=[];this.readyState=0;FakeSocket.last=this;FakeSocket.all.push(this);}' +
       'send(d){this.sent.push(JSON.parse(d));}close(){this.readyState=3;if(this.onclose)this.onclose();}' +

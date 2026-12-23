@@ -92,7 +92,7 @@ export function portfolioView(state,range='all',{now=Date.now(),owner=false}={})
   const out={range,...view(inRange.map(p=>({t:p.t,total:p.total})),b.pos,at('paper',b.pos),
     // The same estimate the desk shows for an open paper position: sold now, after slippage and fees.
     q=>q*b.pos.qty*0.99*0.9775-0.02-b.pos.cost,
-    closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee),state.ai?.spent??0)};
+    closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee),state.ai?.total??((state.ai?.log??[]).some(x=>Number.isFinite(x?.cost))?Number((state.ai.log).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0).toFixed(6)):state.ai?.spent??0))};
   if(owner&&state.bot){
     const bot=state.bot;
     out.bot=view(inRange.filter(p=>num(p.bot)).map(p=>({t:p.t,total:p.bot})),bot.pos,at('bot',bot.pos),
