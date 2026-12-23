@@ -27,4 +27,5 @@ Wallet graph draws /portfolio history with working range buttons and empty state
 - deskpage.mjs
 - strategy.mjs
 - tests/graphfirst.test.mjs
+- tests/graphrace.test.mjs
 - tests/onestop.test.mjs
