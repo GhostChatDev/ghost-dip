@@ -130,6 +130,20 @@ function paper(b,q,side,reason,r=RULES,quotes=null){
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
 }
+// After a losing sale a paper book does not buy that coin again for 60 minutes. A loss is what is left after the fees of both
+// sides, whatever the exit reason. Read from the book's own saved log, so it holds after a restart and in replay.
+// Returns the coins blocked now, with the time each block ends.
+export const LOSS_BLOCK_MS=3600000;
+export function lossBlocks(b,now=Date.now()){
+  const out=new Map();let cost=null;
+  for(const f of b.log??[]){
+    if(f?.mode!=='paper')continue;
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
+    if(cost!==null&&f.price*f.qty-f.fee<cost&&now-f.time<LOSS_BLOCK_MS)out.set(f.mint,f.time+LOSS_BLOCK_MS);
+    cost=null;
+  }
+  return out;
+}
 // A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
 export const MAX_PRICE_AGE_MS=5000;
 export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.priceAt<=now+1000&&now-q.priceAt<=MAX_PRICE_AGE_MS;
@@ -177,14 +191,16 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
-  let refusal=null;
+  const lost=liveOrder?null:lossBlocks(b); // paper only
+  let refusal=null,skipped=false;
   const q=candidates.find(c=>{
+    if(lost?.has(c.mint)){skipped=true;return false;}
     if(opts.fresh&&!freshPrice(c))return false;
     const check=opts.paperSafety?.(c.mint);
     if(check&&!check.ok){refusal??=check.why;return false;}
     return true;
   });
-  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
+  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':skipped?'Coin was sold at a loss less than 60 minutes ago: no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
   if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
