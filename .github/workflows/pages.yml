@@ -21,7 +21,13 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp index.html terminal.html pumpbot.html _site/
+          # Home page: the simple page with one button to the Desk. The repository's own index.html is not published.
+          cp desk-link.html _site/index.html
+          cp launch.html _site/
+          # In the repository these two link to the old launch terminal as index.html. On the site it is launch.html.
+          for page in terminal.html pumpbot.html; do
+            sed 's/href="index\.html"/href="launch.html"/g' "$page" > "_site/$page"
+          done
           mkdir -p _site/assets && cp assets/ghost-dip-fused.jpg _site/assets/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5

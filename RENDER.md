@@ -14,4 +14,4 @@ The AI in plain words:
 Good to know:
 - The blueprint uses a paid instance, because the disk at `/data` needs one. The disk keeps the paper book and the value history after restarts.
 - It is paper only unless you set the real-money settings yourself. See `RISKS.md`.
-- The github.io home page is the simple page with one button to the Desk (`desk-link.html`); the launch terminal is at `/terminal.html` there.
+- The github.io home page is the simple page with one button to the Desk (`desk-link.html` in this repository). The old launch terminal is at `/launch.html` there, and the investor terminal and the pump bot are at `/terminal.html` and `/pumpbot.html`. `.github/workflows/pages.yml` publishes them; the repository's own `index.html` is not published.
