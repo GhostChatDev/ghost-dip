@@ -7,14 +7,10 @@ Written by Ghost Code from the task's records after each save.
 - Step 2: daily AI limit in roles.mjs, strategy.mjs, runner.mjs
 - Step 3: AI off or failed means no buy, card says why
 - Step 4: decisions and today's AI spend on the Desk
-- Fix A: all-time AI cost (never resets) for liveGate and profit figures
-- Fix B: hosted + GHOST_AI=on but AI unusable: no buys, reason on card
-- Fix C: AI_DAILY_USD read on every start
 
 ## Left
 - Step 5: render.yaml with AI on, RENDER.md, github.io page (in progress)
 - Final: tests and checks green, phone screenshots with details open
-- Next pull request: 4 Paper bot jobs (cooldown, test books, Jupiter fee check, comparison table)
 
 ## Decisions
 - (none)
