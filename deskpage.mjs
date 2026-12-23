@@ -57,7 +57,8 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
    "Show paper desk details" puts the paper panels back. Simple motion: only the balance number moves when the wallet goes
    up or down (see drawBot); nothing else on the page animates, the graph lines are redrawn from the data. */
 #feedflow,#feedscan,.svc[data-k=feed]{display:none}
-#svc,#usdccard,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+#svc,#usdccard,#papersafety,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+body.details #papersafety:not([hidden]){display:block}
 body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
 body.details #svc{display:grid}
 main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}

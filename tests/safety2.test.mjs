@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {safety} from '../safety.mjs';
 import {createFeed} from '../feed.mjs';
 import {startFeed} from '../net.mjs';
+import {report} from '../desk.mjs';
+import {deskPage} from '../deskpage.mjs';
 import {book} from '../strategy.mjs';
 import {scanPaper,tapFeed,exitFromTrade,replayRun,installClock} from '../engine.mjs';
 
@@ -66,6 +68,27 @@ test('a sale the app could have missed leaves the creator unknown, never safe',(
     feed.setLink('rpc',true);feed.watched(dark);
     assert.equal(feed.safetyOf(dark).creatorSold,null,'launched while the link was down');
   }finally{clock.restore();}
+});
+
+// The page's own draw() on stand-in elements: what does the safety panel say?
+function panel(safety,extra={}){
+  const nodes=new Map();
+  const node=()=>new Proxy({style:{setProperty(){}},dataset:{},children:[]},{get(t,k){if(k in t)return t[k];
+    if(['append','appendChild','replaceChildren','setAttribute','addEventListener','setProperty'].includes(k))return()=>{};
+    return undefined;},set(t,k,v){t[k]=v;return true;}});
+  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
+  const code=deskPage.slice(deskPage.indexOf('<script>')+8,deskPage.lastIndexOf('</script>'));
+  const document={getElementById:get,createElement:node,createElementNS:node,createTextNode:node};
+  const {draw}=new Function('document','fetch','location','setInterval',code+';return {draw};')(document,async()=>({ok:false}),{hash:''},()=>0);
+  draw({...report(book(55),[]),running:true,message:'Scanning',at:Date.now(),ai:0,paperSafetyActive:true,safety,...extra});
+  return {text:get('papersafetytext').textContent,hidden:get('papersafety').hidden};
+}
+test('the desk shows the latest safety verdict, for paper only',()=>{
+  assert.deepEqual(panel({mint,ok:false,why:'creator sold'}),{text:'Refused: creator sold · AAAAAAAA…',hidden:false});
+  assert.equal(panel({mint,ok:true,why:null}).text,'Passed the paper checks · AAAAAAAA…');
+  assert.equal(panel(null).text,'No paper safety verdict yet.');
+  assert.equal(panel(null,{mode:'live'}).hidden,true);
+  assert.match(deskPage,/body\.details #papersafety:not\(\[hidden\]\)\{display:block\}/);
 });
 
 test('the live link marks a coin followed, and marks the break when it drops',()=>{
