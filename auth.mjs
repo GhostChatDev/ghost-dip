@@ -22,7 +22,6 @@ const SPKI=Buffer.from('302a300506032b6570032100','hex'); // ed25519 public key 
 export const message=nonce=>'Ghost Dip sign-in\nnonce: '+nonce;
 
 export function createAuth({owner,now=Date.now,challengeMs=300000,sessionMs=12*3600000}={}){
-  owner=String(owner??'').trim(); // a space or new line pasted with the address would lock the owner out
   // A challenge is stateless: "<expiry>.<random>.<hmac>". The server keeps nothing for it, so a flood of /auth/challenge
   // requests cannot push the owner's pending challenge out. Only a challenge used for a good login is remembered (replay guard).
   const secret=randomBytes(32),used=new Map(),sessions=new Map();
@@ -33,10 +32,11 @@ export function createAuth({owner,now=Date.now,challengeMs=300000,sessionMs=12*3
     const [exp,rnd,sig]=nonce.split('.');
     if(!exp||!rnd||!sig||!/^\d+$/.test(exp)||Number(exp)<now())return false;
     const want=mac(exp+'.'+rnd);
-    return sig.length===want.length&&timingSafeEqual(Buffer.from(sig),Buffer.from(want))&&!used.has(nonce);
+    // Letters outside plain hex take more bytes than they count as characters, and timingSafeEqual throws on unequal bytes.
+    return /^[0-9a-f]{32}$/.test(sig)&&timingSafeEqual(Buffer.from(sig),Buffer.from(want))&&!used.has(nonce);
   };
   return {
-    hasOwner:!!owner,
+    hasOwner:b58dec(owner)?.length===32, // a real address, with no space or other text around it
     challenge(){
       const exp=String(now()+challengeMs),rnd=randomBytes(12).toString('hex');
       const nonce=exp+'.'+rnd+'.'+mac(exp+'.'+rnd);

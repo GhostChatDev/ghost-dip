@@ -21,7 +21,7 @@ const browser=await chromium.launch();
 test.after(async()=>{await browser.close();for(const d of [mine,unset,spaced])d.server.close();});
 const IPHONE=devices['iPhone 13'],ANDROID=devices['Pixel 5'],DESKTOP={viewport:{width:1280,height:800}};
 // `at` is where the wallet puts itself in the page: phantom, solflare or solana. `how` is what it does when asked.
-async function open(options,{at,who=me,how='signs',site=mine,hash=''}={}){
+async function open(options,{at,who=me,how='signs',site=mine,hash='',before,tap=true}={}){
   const ctx=await browser.newContext(options),page=await ctx.newPage();
   if(at){
     await page.exposeFunction('testSign',m=>who.sign(Uint8Array.from(m)));
@@ -32,9 +32,10 @@ async function open(options,{at,who=me,how='signs',site=mine,hash=''}={}){
       if(at==='phantom')window.phantom={solana:w};else window[at]=w;
     },{at,address:who.address,how});
   }
+  if(before)await before(page);
   await page.goto(site.url+hash,{waitUntil:'networkidle'});
   await page.waitForFunction(h=>document.getElementById('state').textContent.startsWith(h?'running':'private'),!!hash);
-  await page.locator('#signin').click();
+  if(tap)await page.locator('#signin').click();
   return page;
 }
 const said=(page,re)=>page.waitForFunction(r=>new RegExp(r,'i').test(document.getElementById('who').textContent),re.source,{timeout:4000}).catch(async()=>assert.fail('the page says: '+await page.locator('#who').textContent()));
@@ -43,7 +44,7 @@ test('S1. on a phone with no wallet in the browser, one tap opens the desk insid
   for(const device of [IPHONE,ANDROID])for(const hash of ['','#'+KEY]){
     const page=await open(device,{hash}),site=new URL(mine.url).origin+'/',q=encodeURIComponent(site);
     await said(page,/wallet app/);
-    const links=await page.locator('#walletapps a:visible').evaluateAll(a=>a.map(e=>[e.textContent,e.href,e.getBoundingClientRect().height>=44]));
+    const links=await page.locator('#walletapps a:visible').evaluateAll(a=>a.map(e=>[e.textContent,e.href,e.getBoundingClientRect().height>=44&&Math.abs(e.getBoundingClientRect().width-document.getElementById('signin').getBoundingClientRect().width)<1]));
     assert.deepEqual(links,[['Open in Phantom','https://phantom.app/ul/browse/'+q+'?ref='+q,true],['Open in Solflare','https://solflare.com/ul/v1/browse/'+q+'?ref='+q,true]]);
     assert.ok(!(await page.content()).includes(KEY),'the private link never goes into the page or a link');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -70,10 +71,52 @@ test('S4. a "no" in the wallet is called cancelled, and a server without an owne
   let page=await open(IPHONE,{at:'phantom',how:'no'});await said(page,/cancelled/);await page.context().close();
   page=await open(IPHONE,{at:'phantom',site:unset});await said(page,/OWNER_WALLET/);await page.context().close();
 });
-test('S5. a space or new line pasted around OWNER_WALLET does not lock the owner out',async()=>{
-  const page=await open(DESKTOP,{at:'phantom',site:spaced});await said(page,/^signed in/);await page.context().close();
+test('S5. a space pasted around OWNER_WALLET: the page says the address on the server is wrong, not that your wallet is',async()=>{
+  const page=await open(DESKTOP,{at:'phantom',site:spaced});await said(page,/OWNER_WALLET.*no space/);await page.context().close();
 });
 test('S6. on a computer without a wallet the page says to add one, and shows no phone links',async()=>{
   const page=await open(DESKTOP);await said(page,/extension/);
   assert.equal(await page.locator('#walletapps a:visible').count(),0);await page.context().close();
+});
+// Several wallets in one browser, each with its own key. `list` is [name, wallet, can it sign].
+const several=list=>async page=>{
+  await page.exposeFunction('signAs',(i,m)=>list[i][1].sign(Uint8Array.from(m)));
+  await page.addInitScript(l=>{window.asked=[];l.forEach(([at,address,can],i)=>{const key={toString:()=>address},w={publicKey:key,async connect(){window.asked.push(at);await new Promise(r=>setTimeout(r,60));return {publicKey:key};}};
+    if(can)w.signMessage=async m=>({signature:Uint8Array.from(await window.signAs(i,[...m]))});if(at==='phantom')window.phantom={solana:w};else window[at]=w;});},list.map(([at,w,can=true])=>[at,w.address,can]));
+};
+test('S7. two wallets in one browser: when the first is not the owner, the next tap asks the other one',async()=>{
+  for(const list of [[['solana',other],['solflare',me]],[['phantom',other],['solana',me]],[['phantom',me],['solana',other]],[['phantom',other],['solflare',me]]]){
+    const page=await open(DESKTOP,{before:several(list),tap:false});
+    await page.locator('#signin').click();await said(page,/^signed in|other wallet/);
+    if(!/^signed in/.test(await page.locator('#who').textContent())){await page.locator('#signin').click();await said(page,/^signed in/);}
+    await page.context().close();
+  }
+  const page=await open(DESKTOP,{before:several([['solana',other,false],['solflare',me]])});await said(page,/^signed in/);await page.context().close(); // a wallet that cannot sign is passed over
+});
+test('S8. an iPad gets the links too; they go away once a wallet signs in',async()=>{
+  const page=await open({viewport:{width:820,height:1100},hasTouch:true,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'},
+    {before:p=>p.addInitScript(()=>{Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});})});
+  await said(page,/wallet app/);assert.equal(await page.locator('#walletapps a:visible').count(),2);
+  await page.exposeFunction('lateSign',m=>me.sign(Uint8Array.from(m)));
+  await page.evaluate(a=>{window.solana={connect:async()=>({publicKey:{toString:()=>a}}),signMessage:async m=>({signature:Uint8Array.from(await window.lateSign([...m]))})};},me.address);
+  await page.locator('#signin').click();await said(page,/^signed in/);
+  assert.equal(await page.locator('#walletapps a:visible').count(),0);await page.context().close();
+});
+test('S9. when the server is the problem the page says so, and never blames the wallet',async()=>{
+  for(const path of ['challenge','login'])for(const answer of [502,503,429,'none']){
+    const page=await open(IPHONE,{at:'phantom',before:p=>p.route('**/auth/'+path,r=>answer==='none'?r.abort():r.fulfill({status:answer,body:'<html>busy</html>'}))});
+    await said(page,/^No answer from the server/);await page.context().close();
+  }
+});
+test('S10. a second tap while the wallet is asking starts nothing new, and a later "no" does not hide that you are signed in',async()=>{
+  const page=await open(DESKTOP,{before:several([['solana',me]]),tap:false});
+  await page.evaluate(()=>{for(let i=0;i<4;i++)document.getElementById('signin').click();});await said(page,/^signed in/);
+  assert.deepEqual(await page.evaluate(()=>window.asked),['solana']);
+  await page.evaluate(()=>{window.solana.connect=async()=>{throw Error('User rejected the request.');};});
+  await page.locator('#signin').click();await page.waitForTimeout(150);assert.match(await page.locator('#who').textContent(),/^signed in/);await page.context().close();
+});
+test('S11. every button answers the mouse with a colour, the round one too',async()=>{
+  const page=await open(DESKTOP,{hash:'#'+KEY,tap:false});
+  for(const id of ['run','signin','details']){const colour=()=>page.evaluate(i=>getComputedStyle(document.getElementById(i)).backgroundColor,id);await page.mouse.move(2,2);const rest=await colour();await page.locator('#'+id).hover();assert.notEqual(await colour(),rest,id);}
+  await page.context().close();
 });

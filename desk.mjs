@@ -199,7 +199,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
     const body=await readJson(req);
     if(!body)return deny(413);
-    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):json(403,{ownerSet:!!opts.auth.hasOwner});} // says only whether an owner wallet is set, never which
+    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):json(403,{ownerSet:!!opts.auth.hasOwner});} // says only whether a usable owner address is set, never which
     // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
     // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
     // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).
@@ -211,7 +211,9 @@ export async function desk(port,snapshot,control,opts={}){
     control('aikey',{key:k});
     return json(200,{ok:true});
   };
-  const server=createServer(async(req,res)=>{
+  // An error inside one request ends that request only. Without this, Node would stop the whole worker, trading loop included.
+  const server=createServer((req,res)=>{handle(req,res).catch(e=>{console.error('Desk request failed: '+(e&&e.message));if(!res.headersSent)res.writeHead(500);res.end();});});
+  const handle=async(req,res)=>{
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -275,7 +277,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(BOT_ROUTES.includes(req.url)&&!session)return deny(403); // the private link alone is not the owner: sign in with the owner wallet
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
-  });
+  };
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
   if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};
   return {server,url:'http://127.0.0.1:'+server.address().port+'/#'+key};

@@ -43,7 +43,7 @@ input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:none;accent-colo
 header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:24px var(--pad);margin-bottom:var(--gap)}
 .id{display:flex;align-items:center;gap:16px;min-width:0}
 .logo{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none}
-.run,.run:hover:not(:disabled){background:var(--accent);color:var(--onaccent)}.run{width:56px;height:56px;border:none;padding:0;display:grid;place-items:center;flex:none}.run:active:not(:disabled){background:var(--accent2)}.run svg{width:24px;height:24px}
+.run,.run:hover:not(:disabled){background:var(--accent);color:var(--onaccent)}.run{width:56px;height:56px;border:none;padding:0;display:grid;place-items:center;flex:none}.run:active:not(:disabled){background:var(--accent2)}@media(hover:hover){.run:hover:not(:disabled){background:var(--accent2)}}.run svg{width:24px;height:24px}
 h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
 .state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
@@ -432,26 +432,39 @@ function b58(bytes){let n=0n;for(const x of bytes)n=n*256n+BigInt(x);let s='';wh
 const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(8000)});
 // Wallet sign-in: a browser wallet (Phantom, Solflare) signs a one-time message. No private key and no payment leaves the wallet.
 // One sign-in for every wallet: a browser wallet (Phantom, Solflare) or a WalletConnect wallet on a phone.
-let wallet=null,wcAdapter=null;
+let wallet=null,wcAdapter=null,asking=0;const refused=new Set();
 async function loginWith(w){
   // Browser wallets answer connect() with {publicKey}; the WalletConnect adapter answers nothing and sets w.publicKey.
   const conn=await w.connect(),pk=(conn&&conn.publicKey)||w.publicKey;
   if(!pk)throw Error('no address');
   const address=pk.toString();
-  const c=await (await post('/auth/challenge')).json();
+  // A server that is down or busy is never blamed on the wallet. 403 is its "no" to this wallet.
+  const ask=async(path,body)=>{let r=null;try{r=await post(path,body);}catch{}if(!r||!(r.ok||r.status===403))throw Object.assign(Error('no answer'),{server:true});return r;};
+  const c=await (await ask('/auth/challenge')).json();
   const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
-  const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
+  const r=await ask('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
   if(!r.ok){
     const no=await r.json().catch(()=>({}));
-    $('who').textContent=no.ownerSet===false?'No owner wallet is set on the server yet. In Render, set OWNER_WALLET to your public wallet address.':short(address)+' is not the owner wallet. Pick the owner wallet in your wallet app and try again.';return;
+    $('who').textContent=no.ownerSet===false?'The server has no usable owner address. In Render, set OWNER_WALLET to your public wallet address, with no space or other text around it.':
+      short(address)+' is not the owner wallet, or signing took over 5 minutes. '+(wallets().length>1?'Tap the button again to use your other wallet.':'Choose the owner wallet in your wallet app and try again.');return false;
   }
   key=(await r.json()).token;wallet=w;
   $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
-  $('aikey').disabled=false;$('aisave').disabled=false;load();
+  $('aikey').disabled=false;$('aisave').disabled=false;load();return true;
+}
+// Wallets put themselves in the page under these names; one wallet can use two of them.
+const wallets=()=>[...new Set([window.solana,window.phantom&&window.phantom.solana,window.solflare])].filter(x=>x&&x.signMessage);
+// One question at a time. After a minute without an answer the button works again.
+async function signIn(w){
+  if(Date.now()-asking<60000)return;
+  const before=$('who').textContent;asking=Date.now();
+  try{if(await loginWith(w)){refused.clear();$('walletapps').hidden=true;}else refused.add(w);}
+  catch(e){$('who').textContent=wallet?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.';}
+  finally{asking=0;}
 }
 $('signin').onclick=async()=>{
-  // Phantom, Solflare and other wallets put themselves in the page under these names.
-  const w=[window.phantom&&window.phantom.solana,window.solflare,window.solana].find(x=>x&&x.signMessage);
+  const all=wallets();if(all.every(x=>refused.has(x)))refused.clear();
+  const w=all.find(x=>!refused.has(x)); // a wallet that was not the owner's goes to the back of the line
   if(!w){
     // Safari and Chrome on a phone hold no wallet: the desk has to be opened inside the wallet app, where this button works.
     // The link has the site's address only. The key of a private link never leaves this page.
@@ -463,16 +476,16 @@ $('signin').onclick=async()=>{
     }
     $('who').textContent=phone?'Open the desk in your wallet app, then sign in there.':'No Solana wallet in this browser. Add the Phantom or Solflare extension, then reload this page.';return;
   }
-  try{await loginWith(w);}catch(e){$('who').textContent=e&&(e.name==='TimeoutError'||e.name==='TypeError')?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.';}
+  return signIn(w);
 };
 $('signinwc').onclick=async()=>{
+  const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
+  if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
   try{
-    const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
-    if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
     // 'mainnet-beta' is the value the adapter checks for mainnet; anything else opens a Devnet session.
     if(!wcAdapter)wcAdapter=new WC({network:'mainnet-beta',options:{projectId:last.wc}});
-    await loginWith(wcAdapter);
-  }catch{$('who').textContent='WalletConnect sign-in cancelled';}
+  }catch{$('who').textContent='WalletConnect could not start. Use the wallet app instead.';return;}
+  return signIn(wcAdapter);
 };
 $('aisave').onclick=async()=>{
   const r=await post('/aikey',{key:$('aikey').value},key);
