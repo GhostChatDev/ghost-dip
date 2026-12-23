@@ -194,7 +194,7 @@ function draw(s){
   const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
-   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
+   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
    ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
    ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],

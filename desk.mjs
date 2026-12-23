@@ -140,6 +140,8 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos);return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
+    // Age of the last stream message, in seconds, from the feed's own stamp. null when there is no feed: never a guess.
+    feedAgeSec:feed&&Number.isFinite(feed.lastMsgAt)&&feed.lastMsgAt>0?Math.max(0,Math.round((now-feed.lastMsgAt)/1000)):null,
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),
     scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),smart:Number.isInteger(q.smart)?q.smart:null,
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};

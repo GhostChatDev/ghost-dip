@@ -3,15 +3,17 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Repo checked: tests and desk run verified with real results; a complete build plan file committed listing every gap, ordered steps with files and proofs, owner-only decisions named; checks pass on the commit
+Wallet graph draws /portfolio history with working range buttons and empty state; one 8% stop in code with test; FEED card shows real message age; desk refuses Start while bot is on (403, tested); layout clean at 390px and 1280px with every button working (check_app); all tests and checks pass on th
 
 ## Done
-- Check repo health: run desk locally, run desk/portfolio tests
-- List every gap between today's code and a finished product
+- (none)
 
 ## Left
-- Write BUILD-PLAN.md with ordered steps, proofs, owner decisions (in progress)
-- Commit plan, run checks, report
+- Wire wallet graph to /portfolio with ranges + empty state (deskpage.mjs, new test) (in progress)
+- One 8% stop + FEED age (strategy.mjs, desk.mjs, deskpage.mjs, new tests)
+- Bot-mode Start refused 403 at desk (desk.mjs, new test)
+- Layout + buttons: check_app at phone/desktop, fix findings
+- Docs update, full checks, see_app, final report
 
 ## Decisions
 - Paper mode stays the default; real USDC only after your explicit ok
@@ -20,4 +22,7 @@ Repo checked: tests and desk run verified with real results; a complete build pl
 - The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
 
 ## Files touched
-- BUILD-PLAN.md
+- desk.mjs
+- deskpage.mjs
+- strategy.mjs
+- tests/onestop.test.mjs
