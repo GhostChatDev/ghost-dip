@@ -18,6 +18,9 @@ export function b58enc(buf){
   for(const x of buf){if(x===0)s='1'+s;else break;}
   return s;
 }
+// OWNER_WALLET as typed into a settings page: spaces, line ends, quote marks and invisible characters around it are copy slips.
+// Only the two ends are cleaned. Anything else that is wrong stays as it is, and is refused as an address.
+export const ownerAddress=v=>String(v??'').replace(/^[\s"'`\u2018\u2019\u201c\u201d\u200b-\u200d\u2060]+|[\s"'`\u2018\u2019\u201c\u201d\u200b-\u200d\u2060]+$/g,'');
 const SPKI=Buffer.from('302a300506032b6570032100','hex'); // ed25519 public key wrapper
 export const message=nonce=>'Ghost Dip sign-in\nnonce: '+nonce;
 
