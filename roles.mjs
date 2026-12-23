@@ -23,15 +23,18 @@ export const REFUSE={
   execution:'The final check before the order said no',
   exit:'The exit plan (profit, stop, time) is not fully set for this trade'};
 export const NOT_ASKED={research:'Could not be asked: AI off, failed or daily limit reached'};
-// All five steps in order for one candidate: research (web), decision, risk, execution, exit.
+export const role=id=>ROLES.find(r=>r.id===id);
 export const wordOf=id=>role(id).word;
+// All five steps in order for one candidate: research (web), decision, risk, execution, exit.
 
 // The daily AI limit. The server sets it with AI_DAILY_USD (render.yaml); a book may carry its own `limit`. The spend
 // resets on each new day (UTC). An object with neither is the old $0.10 book (old saved states, old tests).
 export const aiDay=()=>new Date().toISOString().slice(0,10);
-export const aiLimitOf=o=>{const n=o?.limit??(process.env.AI_DAILY_USD?Number(process.env.AI_DAILY_USD):NaN);return Number.isFinite(n)&&n>0?n:0.5;};
+// `limit` on the book, else AI_DAILY_USD on the server, else the old $0.10 cap (an old saved state).
+export const aiLimitOf=o=>{const n=o?.limit??Number(process.env.AI_DAILY_USD);return Number.isFinite(n)&&n>0?n:0.10;};
 // Today's spend: a new day starts at zero.
-export function aiToday(ai){const d=aiDay();if(ai.day!==d){ai.day=d;ai.spent=0;}return ai.spent;}
+// A book without a day stamp (an old saved state) keeps its spend; it gets a stamp now and resets from the next day.
+export function aiToday(ai){const d=aiDay();if(ai.day&&ai.day!==d)ai.spent=0;ai.day=d;return ai.spent;}
 // Room left for one call. A call costs about one cent, so less room than that means no call.
 export function aiRoom(ai){aiToday(ai);return Number((aiLimitOf(ai)-ai.spent).toFixed(6));}
 // Is the AI ready to be asked at all, and if not, why (shown on the desk card).
