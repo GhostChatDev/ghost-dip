@@ -76,6 +76,6 @@ Proof: all checks green on the last commit; every "done means" line below answer
 1. Wallet view shows a total-value graph from `/portfolio` with working range buttons and an empty state.
 2. One stop (8%) in code and tests; FEED card shows the real age of the last message.
 3. Every button on the desk does something real at 390px and 1280px; check_app passes, no clipping.
-4. A Start while the bot is on gets 403 at the desk.
+4. A Start while the bot is on gets 403 at the desk. — NOT MET: locked `tests/startowner.test.mjs:47` on main requires 200 with the runner refusing via `canStart` (`runner.mjs:252`); the refusal is real and tested, moving it to the desk needs the owner's approval to change that test.
 5. The desk runs always-on with state surviving a restart (owner-approved deploy), and one real paper cycle was observed and reported.
 6. All tests and GitHub checks pass on the final commit; nothing real-money was switched on.

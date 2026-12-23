@@ -9,10 +9,11 @@ Wallet graph draws /portfolio history with working range buttons and empty state
 - One 8% stop + FEED age (strategy.mjs, desk.mjs, deskpage.mjs, new tests)
 - Wire wallet graph to /portfolio with ranges + empty state (deskpage.mjs, new test)
 - Bot-mode Start 403: locked test on main requires 200 + runner refusal — kept as is, explained
+- Layout + buttons: check_app at phone/desktop, fix findings
+- Docs update, full checks, see_app, final report
 
 ## Left
-- Layout + buttons: check_app at phone/desktop, fix findings (in progress)
-- Docs update, full checks, see_app, final report
+- (none)
 
 ## Decisions
 - Paper mode stays the default; real USDC only after your explicit ok
