@@ -32,3 +32,20 @@ export async function backupPrices(coins,feed,last,ask=mints=>scan(mints,fetch,t
   if(!need.length)return [];
   try{return await ask(need);}catch{return last.filter(r=>need.includes(r.mint));}
 }
+// The table on the desk: one row per book, first the paper book (its own settings), then the test books. Only trades bought since the
+// test books began count, so all rows cover the same time. Every book follows the same AI answers, so each row carries the whole AI cost
+// since then (it was paid once). drop = the biggest fall of the settled profit from its highest point. Shown only: nothing reads it back.
+export function booksTable(state,aiTotal){
+  const {since,aiFrom,books}=state.tests,aiCost=aiTotal-aiFrom,r6=n=>Number(n.toFixed(6));
+  const row=(name,b,main)=>{
+    let buy=null,net=0,closed=0,wins=0,peak=0,drop=0;
+    for(const f of b.log){
+      if(f.side==='buy'){buy=f.time>=since?f:null;continue;}
+      if(!buy)continue;
+      const n=f.price*f.qty-f.fee-buy.price*buy.qty-buy.fee;buy=null;
+      net+=n;closed++;if(n>0)wins++;peak=Math.max(peak,net);drop=Math.max(drop,peak-net);
+    }
+    return {name,main,closed,wins,net:r6(net),netAfterAi:r6(net-aiCost),drop:r6(drop)};
+  };
+  return {since,aiCost:r6(aiCost),rows:[row('+'+RULES.takeProfitPct+'/-'+RULES.stopLossPct,state.paper,true),...TEST_BOOKS.map(t=>row(t.name,books[t.name],false))]};
+}

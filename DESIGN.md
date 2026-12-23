@@ -28,7 +28,7 @@ system-ui for text; the device's own monospace for captions, tags and detail lin
 
 ## Layout (changed on 2026-12-21 at the owner's request: wallet first, like a wallet app for a trading bot)
 1. Top line: caption on the left (not on a phone), the mode pill and the "Show paper desk details" button.
-2. Header: logo, round run button, title "Ghost Dip Desk", running time, coin pill; on the right the balance with its line (in bot mode the bot wallet's USDC balance over time). On a phone the balance is under the title. The value graph comes next, then two cards side by side: **Bot status** (mode, proof, audit, books) and **Account** (wallet sign-in, AI key, trading mode and its risk tick).
+2. Header: logo, round run button, title "Ghost Dip Desk", running time, coin pill; on the right the balance with its line (in bot mode the bot wallet's USDC balance over time). On a phone the balance is under the title. The value graph comes next, then two cards side by side: **Bot status** (mode, proof, audit, books) and **Account** (wallet sign-in, AI key, trading mode and its risk tick). Under them **Paper books**: one row per book (trades, wins, profit after fees and AI cost, worst drop), for the owner only.
 3. Bot card (owners only): limits, wallet balance, the day's numbers, the switch, the kill switch, the risk tick, and a scrollable "Receipts on chain" card box, newest first, each row linking to the chain.
 4. The live feed (LIVE FLOW, scanned coins, FEED service card) is not shown.
 5. The paper panels (USDC buy, signals, score, position, stats, session log, service cards) are hidden until "Show paper desk details" is pressed.

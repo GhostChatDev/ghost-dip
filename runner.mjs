@@ -18,7 +18,7 @@ import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
 import {nextBot,botGate,botView,canStart} from './botmode.mjs';
-import {testBooks,exitTests,otherCoins,backupPrices} from './testbooks.mjs';
+import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView} from './portfolio.mjs';
@@ -264,7 +264,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?aiState(state.ai,aiKey()).why:'',on:paid&&hosted}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?aiState(state.ai,aiKey()).why:'',aiOn:paid&&hosted,balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){
