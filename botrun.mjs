@@ -21,7 +21,8 @@ export async function botCycle(ctx){
     const r=await swap(b,{side,mint:q.mint,usd:side==='buy'?BOT_LIMITS.perTrade:undefined,reason:why,q},{key,jupKey,save,api});
     if(!r.ok)refused=r.why;
   };
-  const text=await step(b,rows,approve,refresh,running,order,canBuyWith(funds),{usd:true,fresh:true,feedDown:!feedUp});
+  const text=await step(b,rows,approve,refresh,running,order,canBuyWith(funds),{usd:true,fresh:true,feedDown:!feedUp,
+    newDay:freshBot}); // midnight may have passed while the balance was read: the whole day starts anew, not only its result
   save();
   return {text:refused?text+' · refused: '+refused:text,funds};
 }
