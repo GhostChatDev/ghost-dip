@@ -307,6 +307,8 @@ function connect() {
   App.ws = ws;
   ws.onopen = () => {
     App.retry = 0; setFeed('Live pump.fun feed', true);
+    // Connected is not the same as receiving: say so when nothing arrives for 20 s.
+    clearTimeout(App.silent); App.silent = setTimeout(() => { if (App.ws === ws && !App.seen) setFeed('Connected, no launches yet', true); render(); }, 20000);
     sub({method: 'subscribeNewToken'});
     App.paper.positions.forEach(p => subTrades(p.mint));
   };
@@ -317,12 +319,13 @@ function connect() {
     App.ws = null;
     if (App.wantFeed) {
       setFeed('Reconnecting...');
-      App.timer = setTimeout(connect, Math.min(15000, 1000 * Math.pow(2, App.retry++)));
+      // Waits 30 s first: the feed blocks clients that reconnect too often.
+      App.timer = setTimeout(connect, Math.min(60000, 30000 * Math.pow(2, App.retry++)));
     } else setFeed('Feed off');
   };
 }
 function disconnect() {
-  App.wantFeed = false; clearTimeout(App.timer);
+  App.wantFeed = false; clearTimeout(App.timer); clearTimeout(App.silent);
   const w = App.ws; App.ws = null;
   if (w) { try { w.close(); } catch (e) { /* already closed */ } }
   setFeed('Feed off');
@@ -422,7 +425,7 @@ function render() {
   $('histEmpty').style.display = s.trades.length ? 'none' : 'block';
 
   const fl = $('feed'); fl.textContent = '';
-  if (!App.order.length) { const li = el('li', 'Connect the live feed to see launches.', 'muted'); li.id = 'feedEmpty'; fl.appendChild(li); }
+  if (!App.order.length) { const li = el('li', App.wantFeed ? 'Connected. Waiting for the next launch...' : 'Connect the live feed to see launches.', 'muted'); li.id = 'feedEmpty'; fl.appendChild(li); }
   for (const mint of App.order) {
     const t = App.tokens.get(mint); if (!t) continue;
     const li = el('li'); li.setAttribute('data-mint', mint); if (mint === App.selected) li.className = 'sel';

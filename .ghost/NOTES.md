@@ -3,11 +3,11 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Done
-- Find why the logo is broken on the published page
+- (none)
 
 ## Left
-- Logo fix: the publish file was refused, finding another way (in progress)
-- Confirm the logo shows on the public site
+- Feed fix: honest state when connected but nothing arrives, and a slower reconnect (index.html) (in progress)
+- Test the change and commit
 
 ## Decisions
 - Paper mode stays the default; real USDC only after your explicit ok
@@ -16,12 +16,5 @@ Written by Ghost Code from the task's records after each save.
 - The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
 
 ## Files touched
-- .github/workflows/pages.yml
-- BUILD-PLAN.md
-- desk.mjs
-- deskpage.mjs
+- ghost-scratch/feedstate.test.mjs
 - index.html
-- strategy.mjs
-- tests/graphfirst.test.mjs
-- tests/graphrace.test.mjs
-- tests/onestop.test.mjs
