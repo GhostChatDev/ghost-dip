@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {desk} from '../desk.mjs';
 
-const status={picks:{total:0,inRange:0},roles:[],journal:[],closed:0,rules:{stopLossPct:8,takeProfitPct:20},usdc:{log:[],spent:0}};
+// The browser test lives outside the `tests/*.test.mjs` pattern (the paper worker job has no browser); the
+// web check runs it by name. See web.yml "Run the phone desk check".{picks:{total:0,inRange:0},roles:[],journal:[],closed:0,rules:{stopLossPct:8,takeProfitPct:20},usdc:{log:[],spent:0}};
 test('412 px, details open: one column, nothing past the right edge',async t=>{
   let chromium;
   try{({chromium}=await import('playwright'));}
