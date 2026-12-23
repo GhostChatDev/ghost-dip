@@ -22,7 +22,15 @@
       'class FakeSocket{constructor(url){this.url=url;this.sent=[];this.readyState=0;FakeSocket.last=this;}' +
       'send(d){this.sent.push(JSON.parse(d));}close(){this.readyState=3;if(this.onclose)this.onclose();}' +
       'open(){this.readyState=1;if(this.onopen)this.onopen();}' +
-      'push(o){if(this.onmessage)this.onmessage({data:JSON.stringify(o)});}}' +
+      'push(o){if(this.onmessage)this.onmessage({data:JSON.stringify(o)});}' +
+      // A Solana log notice: one line is a Pump trade event (same layout as pumplogs.mjs).
+      'window.logNotice=function(sig,mint,mc,side){var A="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";var bytes=new Uint8Array(113);var d=new DataView(bytes.buffer);' +
+      'for(var k=0;k<8;k++)d.setUint8(k,parseInt("bddb7fd34ee661ee".substr(k*2,2),16));' +
+      'function put(off,s){var v=0n;for(var c of s){v=v*58n+BigInt(A.indexOf(c));}for(var k=0;k<32;k++){bytes[off+31-k]=Number(v&255n);v>>=8n;}}' +
+      'put(8,mint);put(57,"Trader1111111111111111111111111111111111111111");d.setBigUint64(40,1000000000n,true);d.setBigUint64(48,5000000n,true);d.setUint8(56,side==="buy"?1:0);' +
+      'd.setBigInt64(89,BigInt(Math.floor(Date.now()/1000)),true);d.setBigUint64(97,30000000000n,true);d.setBigUint64(105,BigInt(Math.round(30000000000/mc*1e9)),true);' +
+      'var bin="";bytes.forEach(function(b){bin+=String.fromCharCode(b);});' +
+      'return {method:"logsNotification",params:{subscription:1,result:{value:{signature:sig,err:null,logs:["Program 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P invoke [1]","Program data: "+btoa(bin),"Program 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P success"]}}}};};' +
       'window.WebSocket=FakeSocket;<\/script>';
     const boot = async () => {
       const f = document.createElement('iframe');
@@ -84,19 +92,25 @@
     sock.push({txType: 'create', mint: 'mintA', name: '<img src=x onerror=alert(1)>', symbol: 'AAA', marketCapSol: 30}); draw();
     check(ui('feed').textContent.includes('<img src=x onerror=alert(1)>') && !ui('feed').querySelector('img'), 'untrusted launch names are shown as text');
     ui('feed').querySelector('button[data-buy]').click(); draw();
-    check(ui('sCount').textContent === '1' && sock.sent.some(m => m.method === 'subscribeTokenTrade' && m.keys[0] === 'mintA'), 'buying a launch opens a position and subscribes to its live trades');
-    sock.push({txType: 'buy', mint: 'other', marketCapSol: 999}); draw();
+    check(ui('sCount').textContent === '1' && !sock.sent.some(m => m.method === 'subscribeTokenTrade'), 'buying a launch opens a position and asks for no paid trade stream');
+    // Per-coin trades arrive on Solana's public socket, free and with no key.
+    let chain = win.WebSocket.last;
+    check(chain !== sock && chain.url === 'wss://api.mainnet-beta.solana.com', 'a position opens a free Solana socket for its trades');
+    chain.open();
+    check(chain.sent.some(m => m.method === 'logsSubscribe' && m.params[0].mentions[0] === 'mintA'), 'the held coin is watched on the chain');
+    chain.push(win.logNotice('sig1', 'other', 999, 'buy')); draw();
     check(ui('sCount').textContent === '1', 'trades for other tokens do not touch the position');
-    sock.push({txType: 'buy', mint: 'mintA', marketCapSol: 40}); draw();
-    check(ui('sOpenPnl').textContent === '+0.1403 SOL' && ui('selMc').textContent === '40.00', 'open P&L follows the live market cap');
-    sock.push({txType: 'buy', mint: 'mintA', marketCapSol: 45}); draw();
-    check(ui('sCount').textContent === '0' && ui('sBal').textContent === '5.2203 SOL' && ui('histBody').textContent.includes('take profit'), 'take profit closes the position on a live price');
+    chain.push(win.logNotice('sig2', 'mintA', 40, 'buy')); draw();
+    check(ui('sOpenPnl').textContent === '+0.1403 SOL' && ui('selMc').textContent === '40.00', 'open P&L follows the on-chain market cap');
+    chain.push(win.logNotice('sig3', 'mintA', 45, 'buy')); draw();
+    check(ui('sCount').textContent === '0' && ui('sBal').textContent === '5.2203 SOL' && ui('histBody').textContent.includes('take profit'), 'take profit closes the position on an on-chain price');
 
     /* auto-rotate */
     ui('tRotate').click();
     sock.push({txType: 'create', mint: 'mintB', name: 'Beta', symbol: 'BBB', marketCapSol: 20}); draw();
     check(ui('sCount').textContent === '1' && ui('posBody').textContent.includes('BBB'), 'auto-rotate buys the next new launch');
-    sock.push({txType: 'buy', mint: 'mintB', marketCapSol: 30}); draw();
+    chain = win.WebSocket.last; chain.open();
+    chain.push(win.logNotice('sig4', 'mintB', 30, 'buy')); draw();
     check(ui('sCount').textContent === '0' && ui('sBal').textContent === '5.4406 SOL', 'rotation position takes profit');
     sock.push({txType: 'create', mint: 'mintC', name: 'Gamma', symbol: 'CCC', marketCapSol: 10}); draw();
     check(ui('sCount').textContent === '1' && ui('posBody').textContent.includes('CCC') && ui('sBal').textContent === '4.9406 SOL', 'after the exit it jumps to the next launch');
@@ -109,7 +123,8 @@
     sock = win.WebSocket.last;
     check(!!sock && sock.readyState === 0 && ui('feedText').textContent === 'Reconnecting...', 'reload reconnects the feed automatically');
     sock.open(); draw();
-    check(ui('feedText').textContent === 'Live pump.fun feed' && sock.sent.some(m => m.method === 'subscribeTokenTrade' && m.keys[0] === 'mintC'), 'reconnected feed re-subscribes to the restored position');
+    check(ui('feedText').textContent === 'Live pump.fun feed' && win.WebSocket.last !== sock && win.WebSocket.last.url === 'wss://api.mainnet-beta.solana.com' &&
+      win.WebSocket.last.sent.some(m => m.method === 'logsSubscribe' && m.params[0].mentions[0] === 'mintC'), 'after a reload the restored position is watched on the chain again');
     check(ui('sCount').textContent === '1' && ui('posBody').textContent.includes('CCC') && ui('sBal').textContent === '4.9406 SOL', 'reload restores the open position and balance');
     ui('posBody').querySelector('button[data-close]').click(); draw();
     check(ui('sCount').textContent === '0' && win.__errors.length === 0, 'restored position can be closed without errors');

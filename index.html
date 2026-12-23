@@ -157,7 +157,7 @@ th{color:var(--muted);border-bottom-color:var(--line)}td{border-bottom-color:var
       <span class="chip" id="feedChip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
       <button class="btn primary" id="connectBtn" type="button">Connect live feed</button>
     </div>
-    <div class="notice"><strong>Paper trading on the real pump.fun feed.</strong> New launches arrive free from PumpPortal. Per-coin trades need a PumpPortal API key, which this page does not use yet, so the chart can stay on "Waiting for live trades". Fills, fees and exits are simulated, and real-money trading is not enabled. Passing tests do not show the strategy makes money.</div>
+    <div class="notice"><strong>Paper trading on the real pump.fun feed.</strong> New launches arrive free from PumpPortal. Trades of the coins you hold come from Solana's public socket, free and with no key. Fills, fees and exits are simulated, and real-money trading is not enabled. Passing tests do not show the strategy makes money.</div>
     <section class="stats" id="terminal" aria-label="Account summary">
       <div class="stat"><span class="label">Paper balance</span><b id="sBal">5.0000 SOL</b></div>
       <div class="stat"><span class="label">Open P&amp;L</span><b id="sOpenPnl">+0.0000 SOL</b></div>
@@ -303,7 +303,6 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const validMc = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const sub = msg => { const w = App.ws; if (w && w.readyState === 1) { try { w.send(JSON.stringify(msg)); } catch (e) { /* socket closing */ } } };
-const subTrades = mint => { if (!mint.startsWith('manual-')) sub({method: 'subscribeTokenTrade', keys: [mint]}); };
 
 /* ---------- Trading actions ---------- */
 function readTicket() {
@@ -312,7 +311,7 @@ function readTicket() {
 function openFrom(t) {
   const o = Object.assign({mint: t.mint, symbol: t.symbol, mark: t.mc}, readTicket());
   const p = Paper.open(App.paper, o, Date.now());
-  subTrades(p.mint);
+  rpcSync();
   App.selected = p.mint;
   setMsg('tMsg', 'Paper bought ' + p.symbol + ' for ' + p.size + ' SOL at cap ' + p.entry.toFixed(2) + '.');
   return p;
@@ -321,7 +320,7 @@ function closePos(id, mark, reason) {
   const p = App.paper.positions.find(x => x.id === id);
   if (!p) return 0;
   const pnl = Paper.close(App.paper, id, mark, reason, Date.now());
-  if (!App.paper.positions.some(x => x.mint === p.mint)) sub({method: 'unsubscribeTokenTrade', keys: [p.mint]});
+  rpcSync();
   return pnl;
 }
 
@@ -339,8 +338,9 @@ function connect() {
   App.ws = ws;
   ws.onopen = () => {
     App.retry = 0; setFeed('Live pump.fun feed', true);
+    // Launches only: per-coin trades come from Solana's public socket (rpcSync below), so no key is needed.
     sub({method: 'subscribeNewToken'});
-    App.paper.positions.forEach(p => subTrades(p.mint));
+    rpcSync();
   };
   ws.onmessage = ev => onMessage(ev.data);
   ws.onerror = () => { /* onclose handles the retry */ };
@@ -357,14 +357,73 @@ function disconnect() {
   App.wantFeed = false; clearTimeout(App.timer);
   const w = App.ws; App.ws = null;
   if (w) { try { w.close(); } catch (e) { /* already closed */ } }
+  rpcClose();
   setFeed('Feed off');
 }
+/* RPC-BEGIN: per-coin trades from Solana's public socket (free, no key). Same event layout as pumplogs.mjs:
+   0..8 tag, 8 mint, 40 SOL, 48 tokens, 56 side, 57 trader, 89 time, 97 virtual SOL left, 105 virtual tokens left. */
+const PUMP_ID = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', TRADE_TAG = 'bddb7fd34ee661ee', RPC = 'wss://api.mainnet-beta.solana.com';
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes) { let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b); let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; } let z = 0; while (z < bytes.length && bytes[z] === 0) z++; return '1'.repeat(z) + s; }
+function tradesFromLogs(logs, sig, now) {
+  const out = [], stack = [];
+  if (!Array.isArray(logs)) return out;
+  logs.forEach((line, i) => {
+    if (typeof line !== 'string') return;
+    const inv = /^Program ([1-9A-HJ-NP-Za-km-z]{32,44}) invoke \[\d+\]$/.exec(line);
+    if (inv) { stack.push(inv[1]); return; }
+    if (/^Program [1-9A-HJ-NP-Za-km-z]{32,44} (success|failed.*)$/.test(line)) { stack.pop(); return; }
+    if (!line.startsWith('Program data: ')) return;
+    let b; try { b = Uint8Array.from(atob(line.slice(14)), c => c.charCodeAt(0)); } catch (e) { return; }
+    if (b.length < 113 || stack[stack.length - 1] !== PUMP_ID) return;
+    const v = new DataView(b.buffer); let tag = '';
+    for (let k = 0; k < 8; k++) tag += v.getUint8(k).toString(16).padStart(2, '0');
+    if (tag !== TRADE_TAG || v.getUint8(56) > 1) return;
+    const sol = Number(v.getBigUint64(40, true)) / 1e9, tokens = Number(v.getBigUint64(48, true)) / 1e6;
+    const ts = Number(v.getBigInt64(89, true)) * 1000;
+    const vSol = Number(v.getBigUint64(97, true)) / 1e9, vTok = Number(v.getBigUint64(105, true)) / 1e6;
+    if (!(sol > 0) || !(tokens > 0) || !(vTok > 0) || !(ts > 0)) return;
+    // Market cap in SOL = price (virtual SOL over virtual tokens) times the 1,000,000,000 supply.
+    out.push({txType: v.getUint8(56) ? 'buy' : 'sell', mint: b58(b.subarray(8, 40)), marketCapSol: vSol / vTok * 1e9, sig: sig + ':' + i, at: Math.min(ts, now)});
+  });
+  return out;
+}
+/* RPC-END */
+const rpc = {ws: null, subs: new Map(), req: new Map(), bySub: new Map(), next: 1, timer: null, retry: 0};
+const realMint = m => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m);
+function watched() { return [...new Set(App.paper.positions.map(p => p.mint).filter(realMint))].slice(0, 8); }
+function rpcSend(msg) { const w = rpc.ws; if (w && w.readyState === 1) { try { w.send(JSON.stringify(msg)); } catch (e) { /* socket closing */ } } }
+function rpcSync() {
+  if (!App.wantFeed) return;
+  const want = watched();
+  for (const [m, id] of rpc.subs) if (!want.includes(m)) { if (id != null) { rpcSend({jsonrpc: '2.0', id: rpc.next++, method: 'logsUnsubscribe', params: [id]}); rpc.bySub.delete(id); } rpc.subs.delete(m); }
+  if (!want.length) { rpcClose(); return; }
+  if (!rpc.ws) { rpcOpen(); return; }
+  for (const m of want) if (!rpc.subs.has(m)) { const id = rpc.next++; rpc.subs.set(m, null); rpc.req.set(id, m); rpcSend({jsonrpc: '2.0', id, method: 'logsSubscribe', params: [{mentions: [m]}, {commitment: 'confirmed'}]}); }
+}
+function rpcOpen() {
+  clearTimeout(rpc.timer);
+  let ws; try { ws = new WebSocket(RPC); } catch (e) { return; }
+  rpc.ws = ws;
+  ws.onopen = () => { rpc.retry = 0; rpcSync(); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.id != null && rpc.req.has(m.id)) { const mint = rpc.req.get(m.id); rpc.req.delete(m.id); if (Number.isInteger(m.result) && rpc.subs.has(mint)) { rpc.subs.set(mint, m.result); rpc.bySub.set(m.result, mint); } else rpc.subs.delete(mint); return; }
+    if (m.method !== 'logsNotification') return;
+    const v = m.params && m.params.result && m.params.result.value;
+    if (!v || v.err || typeof v.signature !== 'string') return;
+    for (const t of tradesFromLogs(v.logs, v.signature, Date.now())) if (App.tokens.has(t.mint) || App.paper.positions.some(p => p.mint === t.mint)) applyTrade(t);
+  };
+  ws.onerror = () => { /* onclose reconnects */ };
+  ws.onclose = () => { if (rpc.ws !== ws) return; rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); if (App.wantFeed && watched().length) rpc.timer = setTimeout(rpcOpen, Math.min(30000, 1000 * Math.pow(2, rpc.retry++))); };
+}
+function rpcClose() { clearTimeout(rpc.timer); const w = rpc.ws; rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); if (w) { try { w.close(); } catch (e) { /* already closed */ } } }
 function onMessage(raw) {
   let d;
   try { d = JSON.parse(raw); } catch (e) { return; }
   if (!d || typeof d !== 'object' || typeof d.mint !== 'string') return;
-  const mc = d.marketCapSol;
   if (d.txType === 'create') {
+    const mc = d.marketCapSol;
     if (!validMc(mc)) return;
     App.seen++;
     const t = {mint: d.mint, name: String(d.name || d.symbol || 'Unknown').slice(0, 40), symbol: String(d.symbol || '?').slice(0, 12), mc, hist: [[Date.now(), mc]]};
@@ -377,7 +436,10 @@ function onMessage(raw) {
     }
     schedule(); return;
   }
-  if (d.txType !== 'buy' && d.txType !== 'sell') return;
+  applyTrade(d);
+}
+function applyTrade(d) {
+  const mc = d.marketCapSol;
   const held = App.paper.positions.filter(p => p.mint === d.mint);
   let t = App.tokens.get(d.mint);
   if ((!t && !held.length) || !validMc(mc)) return;
@@ -514,7 +576,7 @@ $('manualForm').addEventListener('submit', ev => {
     const o = Object.assign({mint: mint || undefined, symbol: sym, mark: mc}, readTicket());
     const p = Paper.open(App.paper, o, Date.now());
     if (mint && !App.tokens.has(mint)) App.tokens.set(mint, {mint, name: sym, symbol: sym, mc, hist: [[Date.now(), mc]]});
-    subTrades(p.mint); App.selected = p.mint;
+    rpcSync(); App.selected = p.mint;
     $('mSym').value = ''; $('mMc').value = ''; $('mMint').value = '';
     setMsg('mMsg', 'Added ' + sym + ' at cap ' + mc + ' SOL.');
   })();
