@@ -84,3 +84,10 @@ test('N7. two different buys, one after the other, both count',async()=>{
   for(let i=0;i<2;i++){u.open=order(COIN,'ST'[i].repeat(80));const c=confirm(u,api);line[i](bought);assert.equal((await c).state,'done');}
   assert.equal(u.spent,2);assert.equal(u.log.length,2);
 });
+test('N8. a buy that landed counts, once, even when another order has taken its place while the chain was asked',async()=>{
+  const u=fresh(null),{line,api}=chain();u.open=order();
+  const looks=[confirm(u,api),confirm(u,api)],next=u.open=order(NEXT,null);
+  line[0](bought);line[1](bought);const [a,b]=await Promise.all(looks);
+  assert.equal(a.state,'done');assert.deepEqual(b,a);
+  assert.equal(u.spent,1);assert.equal(u.log.length,1);assert.equal(u.open,next,'the other order is left alone');
+});

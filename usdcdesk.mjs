@@ -54,14 +54,15 @@ export async function confirm(u,api=fetch){
   try{tx=await rpc('getTransaction',[o.signature,{encoding:'jsonParsed',commitment:'finalized',maxSupportedTransactionVersion:0}],api);}catch{return {ok:true,state:'pending'};}
   if(!tx)return {ok:true,state:'pending'};
   const r=receipt(tx,{owner:o.owner,mint:o.mint});
-  // Two looks at once: the first answer closed this order. A later one says the same but books nothing and leaves any newer order alone.
+  // Two looks at once may both get here, and another order may be open by now. A buy is counted once, by its signature; only its own
+  // order is closed.
   const mine=s.open===o;
   if(!r){if(mine)s.open=null;return {ok:true,state:'failed',why:'The chain shows no USDC from your wallet going into this coin: nothing was bought (a failed swap costs only the network fee).'};}
-  if(mine){
+  if(!s.log.some(x=>x.signature===o.signature)){
     fresh(s); // the day may have changed while we asked the chain
     s.spent=Number((s.spent+r.usdc).toFixed(6));
     s.log.push({time:Date.now(),mint:o.mint,usdc:r.usdc,qty:r.qty,feeLamports:r.feeLamports,signature:o.signature});
-    s.open=null;
   }
+  if(mine)s.open=null;
   return {ok:true,state:'done',receipt:{...r,mint:o.mint,signature:o.signature}};
 }
