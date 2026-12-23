@@ -77,7 +77,6 @@ const terminal=dashboard?null:createInterface({input:process.stdin,output:proces
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
 let balance=null,lastDecision=null,lastSaid=null,timer=null,lastSafety=null;
-const rememberPaperSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(botOn?'[BOT USDC]':live?'[REAL SOL]':'[PAPER USD]',value);
@@ -194,8 +193,8 @@ async function tick(){
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
-        paperSafety:true,onSafety:verdict=>{lastSafety={...verdict,at:Date.now()};},
-        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
+        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules,paperSafety:true,
+        onSafety:verdict=>{lastSafety={...verdict,at:Date.now()};}});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
