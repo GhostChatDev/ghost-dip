@@ -157,7 +157,7 @@ function draw(s){
   const pub=s.viewer==='public';
   for(const id of ['real','aikey','aisave'])$(id).hidden=pub;
   const ackBox=$('ackbox');if(ackBox)ackBox.hidden=pub;
-  if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper rules only · no AI model is called from this page';}
+  if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper money only · no AI model is called from this page';}
   else if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
@@ -208,7 +208,7 @@ function draw(s){
    ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
    ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy?'bad':'ok',s.aiWhy?'OFF':'ARMED'],
    ['exec','EXECUTION','AI gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai),'ok','LOGGING'],
+   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
    ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
   $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};

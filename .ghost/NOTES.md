@@ -21,4 +21,5 @@ Written by Ghost Code from the task's records after each save.
 - desk.mjs
 - deskpage.mjs
 - runner.mjs
+- tests/deskai.test.mjs
 - tests/deskphone.test.mjs
