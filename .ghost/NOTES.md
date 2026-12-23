@@ -27,6 +27,7 @@ the terminal loads with no uncaught error inside the check's frame; Web dashboar
 - ghost-checks.json
 - ghost-speak-web.html
 - index.html
+- launch.html
 - package.json
 - portfolio.mjs
 - render.yaml
