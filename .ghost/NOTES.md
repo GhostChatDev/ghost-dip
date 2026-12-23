@@ -29,6 +29,7 @@ Written by Ghost Code from the task's records after each save.
 - roles.mjs
 - runner.mjs
 - strategy.mjs
+- tests/aidaily.test.mjs
 - tests/aifix.test.mjs
 - tests/deskai.test.mjs
 - tests/deskphone.test.mjs

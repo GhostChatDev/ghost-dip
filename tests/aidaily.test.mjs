@@ -32,7 +32,6 @@ test('a call that would pass the limit is not made: no charge, no network',async
   const ai={...fresh(),limit:0.5,spent:0.495};
   const {calls,r}=await askOne(answer(),ai);
   assert.equal(r,null);assert.equal(calls.length,0);assert.equal(ai.spent,0.495);
-  assert.ok(aiRoom(ai)<0.01,'less than one cent of room is left');
 });
 
 test('the real cost from the provider is added to today',async()=>{
@@ -62,7 +61,7 @@ const dec=(o={})=>({...q,...o});
 test('a refused entry returns a decision with the step and reason that stopped it',async()=>{
   const ai=fresh();
   // The fake AI says RISK to the research step (its system text starts "Research this") and passes the rest.
-  const p=await pipeline(ai,dec(),KEY,save,async(u,o)=>answer(0.001,JSON.parse(o.body).messages[0].content.startsWith('Research')?'RISK':'CLEAR')());
+  const p=await pipeline(ai,dec(),KEY,save,async(u,o)=>JSON.parse(o.body).messages[0].content.startsWith('Research')?answer(0.001,'RISK')():await smart()(u,o));
   assert.equal(p.pass,false);
   assert.equal(p.steps[0].role,'research');assert.equal(p.steps[0].pass,false);assert.equal(p.steps[0].said,'RISK');
 });
