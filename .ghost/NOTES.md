@@ -6,11 +6,11 @@ Written by Ghost Code from the task's records after each save.
 the live terminal page uses the Vercel desk's colours, type and card style at desktop, tablet and phone with no failing browser check; I say plainly why live trades were not arriving and what I could not test
 
 ## Done
-- (none)
+- Read the Vercel desk's colours, type and card style
+- Restyle the live terminal page (index.html) to match the desk
 
 ## Left
-- Read the Vercel desk's colours, type and card style (in progress)
-- Restyle the live terminal page (index.html) to match the desk
+- Say on the page why per-coin trades do not arrive (in progress)
 - Check it in the browser at three sizes, save and run GitHub checks
 
 ## Decisions
