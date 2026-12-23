@@ -24,6 +24,7 @@ Written by Ghost Code from the task's records after each save.
 - desk.mjs
 - deskpage.mjs
 - ghost-checks.json
+- index.html
 - package.json
 - portfolio.mjs
 - render.yaml
