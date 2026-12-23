@@ -82,10 +82,10 @@ export async function pipeline(ai,q,key,save,api=fetch){
   const steps=[];
   for(const r of ROLES){
     let pass=false,said='';
-    try{pass=await ask(ai,r.id,q,key,save,api)===true;}
+    try{const r2=await ask(ai,r.id,q,key,save,api);if(r2===true)pass=true;else{const l=ai.log.at(-1);if(l?.role===r.id)said=l.said;}}
     catch(e){said=String(e.message||e).slice(0,40);if(ai.pending){ai.off=true;save();throw e;}}
     // The reason in words, for the card: which step stopped the entry and what it said.
-    const reason=pass?r.passText||'':(said===r.word||!said?NOT_ASKED[r.id]||'could not be asked':REFUSE[r.id]||'said no');
+    const reason=pass?'':(said&&!said.startsWith('could not')&&said!=='no'?REFUSE[r.id]||'said no':NOT_ASKED[r.id]||'could not be asked');
     steps.push({role:r.id,pass,said:said||(pass?r.word:'no'),reason});
     if(!pass)return {pass:false,steps};
   }

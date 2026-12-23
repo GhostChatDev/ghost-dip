@@ -25,6 +25,7 @@ Written by Ghost Code from the task's records after each save.
 - .github/workflows/ghost-screenshots.yml
 - desk.mjs
 - deskpage.mjs
+- render.yaml
 - roles.mjs
 - runner.mjs
 - strategy.mjs

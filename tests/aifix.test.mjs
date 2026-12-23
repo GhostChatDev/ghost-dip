@@ -25,8 +25,9 @@ test('A. the live gate and the profit line use the all-time cost',()=>{
   const b=book(55);
   b.log.push({side:'buy',price:10,qty:0.5,fee:0.02,time:1,mode:'paper'});
   for(let i=0;i<200;i++){b.log.push({side:'sell',price:11,qty:0.5,fee:0.02,time:2+i,mode:'paper'});if(i<199)b.log.push({side:'buy',price:10,qty:0.5,fee:0.02,time:3+i,mode:'paper'});}
-  const g=liveGate(b,0.5);
-  assert.ok(g.net<1,'the all-time AI cost is taken off the profit');
+  const g=liveGate(b,0.5),g0=liveGate(b,0);
+  assert.ok(Math.abs((g0.net-g.net)-0.5)<1e-9,'the all-time AI cost (0.5) is taken off the profit, exactly');
+  assert.ok(Math.abs(g.net-(g0.net-0.5))<1e-9,'the net shown is after the all-time cost');
 });
 
 test('B. hosted, AI on, no key: the strict gate blocks every entry and says why',async()=>{
