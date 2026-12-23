@@ -6,11 +6,10 @@ Written by Ghost Code from the task's records after each save.
 Wallet graph draws /portfolio history with working range buttons and empty state; one 8% stop in code with test; FEED card shows real message age; desk refuses Start while bot is on (403, tested); layout clean at 390px and 1280px with every button working (check_app); all tests and checks pass on th
 
 ## Done
-- (none)
+- One 8% stop + FEED age (strategy.mjs, desk.mjs, deskpage.mjs, new tests)
 
 ## Left
 - Wire wallet graph to /portfolio with ranges + empty state (deskpage.mjs, new test) (in progress)
-- One 8% stop + FEED age (strategy.mjs, desk.mjs, deskpage.mjs, new tests)
 - Bot-mode Start refused 403 at desk (desk.mjs, new test)
 - Layout + buttons: check_app at phone/desktop, fix findings
 - Docs update, full checks, see_app, final report
@@ -26,3 +25,4 @@ Wallet graph draws /portfolio history with working range buttons and empty state
 - deskpage.mjs
 - strategy.mjs
 - tests/onestop.test.mjs
+- tests/walletgraph.test.mjs
