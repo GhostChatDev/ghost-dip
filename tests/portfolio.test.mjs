@@ -88,7 +88,7 @@ test('GET /portfolio: a visitor and the admin link never get bot data; the owner
   const get=(q,tok)=>fetch('http://127.0.0.1:'+d.server.address().port+'/portfolio'+q,{headers:tok?{authorization:'Bearer '+tok}:{}});
   for(const tok of ['',ADMIN,'wrong']){
     const r=await get('?range=1d',tok),text=await r.text();
-    assert.equal(r.status,200);assert.equal(JSON.parse(text).now,55);
+    assert.equal(r.status,200);assert.equal(JSON.parse(text).now,tok===ADMIN?55:undefined,'the value history needs a login');
     for(const word of ['bot','1234.5','B'.repeat(44),'S'.repeat(80)])assert.ok(!text.includes(word),'leaked '+word.slice(0,8));
   }
   const nonce=auth.challenge(),token=auth.login({address,nonce:nonce.nonce,signature:b58enc(sign(null,Buffer.from(nonce.message),pair.privateKey))});

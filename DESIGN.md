@@ -32,7 +32,7 @@ Spacing 4, 8, 12, 16, 24. Card radius 14px, pills and buttons 999px or 10px. 1px
 3. Bot card (owners only): limits, wallet balance, the day's numbers, the switch, the kill switch, the risk tick, and a scrollable "Receipts on chain" card box, newest first, each row linking to the chain.
 4. The live feed (LIVE FLOW, scanned coins, FEED service card) is not shown.
 5. The paper panels (USDC buy, signals, score, position, stats, session log, service cards) are hidden until "Show paper desk details" is pressed.
-6. Visitors get no bot data at all: the server sends the bot fields only to the owner's wallet session.
+6. Visitors get no data at all (changed on 2026-12-23 at the owner's request): the page keeps its layout and card titles, shows "-" and says "Private desk: open your private link". The private link or the owner wallet opens the paper desk. The server sends the bot and other real-money fields only to the owner's wallet session.
 
 ## Motion
 Only the balance number moves: when a new balance read is higher it slides up in green, when lower it slides down in red. Nothing else animates; the graph lines are redrawn from data.

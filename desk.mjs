@@ -18,7 +18,8 @@ const logo=readFileSync(new URL('./assets/ghost-dip-fused.jpg',import.meta.url))
 // The WalletConnect adapter is one big file (1.8 MB), so it is kept in four parts and joined here, in order.
 const lib=name=>{try{return readFileSync(new URL('./assets/vendor/'+name,import.meta.url));}catch{return null;}};
 const parts=name=>{const p=[1,2,3,4].map(i=>lib(name+'.'+i));return p.every(Boolean)?Buffer.concat(p):null;};
-const vendor={'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':parts('walletconnect-solana.min.js')};
+// __proto__:null: only these two names exist, so a web address such as /vendor/__proto__ is "not found" and cannot crash the desk.
+const vendor={__proto__:null,'solana-web3.min.js':lib('solana-web3.min.js'),'walletconnect-solana.min.js':parts('walletconnect-solana.min.js')};
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
@@ -154,13 +155,32 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
 const BOT_ROUTES=['/bot','/kill','/unkill'];
 // Same length check without leaking the key through timing.
 const sameKey=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y);};
-// Hosted mode (opts.hosted): a public website. Anyone may load the page and read /status (paper numbers only, no keys).
-// Only a request with the owner's admin key (GHOST_ADMIN_KEY, at least 24 characters) may start or stop. No admin key set
-// means nobody can start or stop from the web. Listens on 0.0.0.0 so the host can reach it. Local mode is unchanged.
+// Hosted mode (opts.hosted): a private desk on a public address. Anyone may load the empty page and /health. The desk's data
+// needs a login: the private link (GHOST_ADMIN_KEY, at least 24 characters) or the owner wallet (OWNER_WALLET). Either one is
+// enough. With neither set, nobody can see or start anything. Listens on 0.0.0.0 so the host can reach it. Local mode is unchanged.
 export async function desk(port,snapshot,control,opts={}){
   const hosted=!!opts.hosted;
-  const admin=hosted&&typeof opts.adminKey==='string'&&opts.adminKey.length>=24?opts.adminKey:null;
+  // A space or line end pasted around the key in the host's settings does not count.
+  const rawKey=typeof opts.adminKey==='string'?opts.adminKey.trim():'',admin=hosted&&rawKey.length>=24?rawKey:null;
+  // The same key as a browser writes it after the # (a space becomes %20, and so on): the private link sends it like that.
+  const linkKey=admin&&new URL('http://x/#'+admin).hash.slice(1);
   const key=hosted?admin:randomBytes(32).toString('hex');
+  // What /status answers on the hosted site. A list of what a visitor may get, not a list of what to hide: a field added to the
+  // snapshot later stays private by itself. `wc` is WalletConnect's public project id: the sign-in button needs it.
+  const hostedView=(session,isAdmin)=>{
+    const wc=opts.usdc?.wc??null,visitor={viewer:'public',wc,bot:null,botWallet:null,botBooks:null};
+    if(!isAdmin)return visitor;
+    const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
+    if(session)return {...snap,viewer:'owner',usdc,wc};
+    // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
+    // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
+    if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
+    return {...snap,bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
+      // With the bot on, the message, the scan rows and the last answer are about its real position.
+      ...(snap.bot?.on?{message:botOn,scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
+      // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
+      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc};
+  };
   // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
   const readJson=req=>new Promise(done=>{
     let s='',over=false;
@@ -198,6 +218,8 @@ export async function desk(port,snapshot,control,opts={}){
     const deny=code=>{res.writeHead(code);res.end();};
     const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
     const session=!!opts.auth?.isSession(tok);
+    // Hosted: the private link or the owner wallet. Everything the desk knows needs one of the two.
+    const isAdmin=session||(!!admin&&String(req.headers.authorization??'').startsWith('Bearer ')&&(sameKey(tok,admin)||sameKey(tok,linkKey)));
     if(req.method==='POST'&&['/auth/challenge','/auth/login','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
     // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
     if(req.method==='POST'&&req.url.startsWith('/usdc/')){
@@ -217,12 +239,13 @@ export async function desk(port,snapshot,control,opts={}){
       U.save();
       return json(200,step);
     }
-    // Read-only value history. Paper numbers for everyone; the bot wallet's numbers only with the owner's wallet session.
+    // Read-only value history. Hosted: only with a login. The bot wallet's numbers only with the owner's wallet session.
     if(req.method==='GET'&&/^\/portfolio(\?|$)/.test(req.url)){
       if(!hosted&&req.headers.host!==host)return deny(403);
       const range=new URL(req.url,'http://x').searchParams.get('range')??'all';
       if(!opts.portfolio)return deny(404);
       if(!isRange(range))return deny(400);
+      if(hosted&&!isAdmin){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({viewer:'public'}));}
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(opts.portfolio(range,session)));
     }
     if(hosted){
@@ -234,16 +257,9 @@ export async function desk(port,snapshot,control,opts={}){
       if(!['/start','/stop','/status','/mode',...BOT_ROUTES].includes(req.url))return deny(404);
       // Bot routes: only a wallet session (the owner signed in with OWNER_WALLET), same origin. The admin key alone never reaches them.
       if(BOT_ROUTES.includes(req.url)&&(!session||req.headers.origin!=='https://'+req.headers.host))return deny(403);
-      const auth=String(req.headers.authorization??'');
-      const isAdmin=session||(!!admin&&auth.startsWith('Bearer ')&&sameKey(auth.slice(7),admin));
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
-      // The bot's real-money details (wallet address, balance, open position, trade log with signatures, balance history) go
-      // only to the owner's wallet session. A visitor and the shared admin link get the paper numbers: `bot` is dropped, and the
-      // page then hides the bot panel.
-      const snap=snapshot();
-      const body=session?snap:{...snap,bot:null,botWallet:null,botBooks:null};
-      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({...body,viewer:isAdmin?'owner':'public',usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(hostedView(session,isAdmin)));
     }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){

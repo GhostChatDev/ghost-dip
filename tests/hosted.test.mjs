@@ -12,13 +12,15 @@ const open=async(t,adminKey)=>{
   return {d,base,post,actions};
 };
 
-test('H1. hosted desk: anyone can load the page, the logo, health and the paper status',async t=>{
+test('H1. hosted desk: anyone can load the page, the logo and health; the paper status needs the private link',async t=>{
   const {base,post}=await open(t,ADMIN);
   assert.equal((await fetch(base+'/')).status,200);
   assert.equal((await fetch(base+'/logo')).status,200);
   assert.equal(await (await fetch(base+'/health')).text(),'ok');
   const s=await (await post('status')).json();
-  assert.equal(s.cash,55);assert.equal(s.viewer,'public');
+  assert.equal(s.cash,undefined,'a visitor gets no balance');assert.equal(s.viewer,'public');
+  const own=await (await post('status',ADMIN)).json();
+  assert.equal(own.cash,55);assert.equal(own.viewer,'owner');
 });
 
 test('H2. hosted desk: start and stop need the admin key; a wrong or missing key changes nothing',async t=>{

@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-al
 .chart{position:relative;height:130px}.chart svg{width:100%;height:100%}.chart span{position:absolute;right:0;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
 .scroll{max-height:260px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:7px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
 .tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
-#health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
+#health{color:var(--muted);font-size:13px;margin:0 0 12px}#health.ask{color:var(--text);font-size:16px;font-weight:600;border-color:var(--blue)}#scans[hidden]{display:none}
 .in{font:14px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;min-width:0;flex:1 1 220px}
 @media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
 /* Professional look: framed app shell, sticky status bar, calm cards. Look only: no ids or texts changed. */
@@ -116,7 +116,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <script src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
-const $=id=>document.getElementById(id);let key=location.hash.slice(1);
+const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey; // key = what is sent: the private link's key, or the wallet's token after sign-in
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
 const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
@@ -125,8 +125,38 @@ const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
+// The six service cards: what each one is called and does. The numbers come from the snapshot.
+const SVC=[['feed','FEED','streams live market data'],['scan','SCANNER','ranks coins by the entry rules'],['ai','ANALYST','AI analyst decides on each entry'],['risk','RISK','AI risk check on the order'],['exec','EXECUTION','AI gives the final go'],['ledger','LEDGER','writes everything down'],['you','YOU','the owner sets the rules']];
+const svcCard=(k,hl,detail,cls,pill,on)=>{const [,name,desc]=SVC.find(x=>x[0]===k),c=el('section','card svc'+(on?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;};
 let last=null,seq=0,started=null,botPrev=null,watchOnly=false;
+// Hosted desk without a login (or a login that ended): the layout and the card titles stay, every number, coin and trade goes.
+function drawPrivate(s){
+  const canStop=!!(s.real&&s.running),say=s.real?'Real money is on: sign in with the owner wallet':'Private desk: open your private link';
+  last=s;started=null;botPrev=null;wgLast=null;++wgSeq;
+  if(document.body)document.body.classList.toggle('real',false);
+  $('health').textContent=say;$('health').classList.toggle('ask',true);$('state').textContent='private';$('dot').className='dot off';
+  $('mode').textContent=s.mode==='paper'?'PAPER MODE · SIMULATION':s.real?'REAL MODE · REAL SOL':'PRIVATE DESK';$('mode').className='pill'+(s.real?' bad':'');
+  $('modeline').textContent='private desk · watch only: nobody can start the bot or spend money from here';
+  $('agent').textContent='Ghost Dip · no AI model is called from this page';
+  $('foot').textContent='Private desk. Not financial advice.';
+  $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
+  $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','wgempty','usdcdrop'])$(id).hidden=true;
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last'])$(id).textContent='';
+  for(const id of ['cash','started','wl','books','wgchange','wgstats','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
+  for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
+  $('cash').style.color='';$('move').className='move';$('ring').style.setProperty('--v',0);
+  $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
+  for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog'])$(id).replaceChildren();
+  for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
+  $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;
+  $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
+}
 function draw(s){
+  if(s.viewer==='public')return drawPrivate(s);
+  const back=last&&last.viewer==='public';
+  if(back)$('health').classList.toggle('ask',false);
   last=s;const now=Date.now();
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
@@ -135,9 +165,9 @@ function draw(s){
   $('state').textContent=(s.running?'running':'stopped')+' · '+String(Math.floor(secs/3600)).padStart(2,'0')+':'+String(Math.floor(secs%3600/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
   const RUN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
   $('dot').className='dot'+(s.running?'':' off');$('run').innerHTML=s.running?PAUSE:RUN;
-  $('run').setAttribute('aria-label',s.viewer==='public'?'Watch only: the owner starts and stops the paper loop':s.running?'Stop the paper loop':'Start the paper loop');
-  $('run').disabled=s.viewer==='public'||watchOnly; // hosted site: visitors watch, only the owner's admin key can start or stop
-  $('coin').textContent='EXEC · '+short(s.traded);
+  $('run').setAttribute('aria-label',s.running?'Stop the paper loop':'Start the paper loop');
+  $('run').disabled=watchOnly;
+  $('coin').textContent='EXEC · '+short(s.traded);$('coin').className='pill bad';
   const real=s.mode==='live';
  const verdict=s.safety;
  $('papersafety').hidden=real||s.paperSafetyActive===false;
@@ -151,15 +181,10 @@ function draw(s){
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
   rb.className='pill'+(real?' bad':'');
-  rb.disabled=s.viewer==='public'||s.running||watchOnly;
-  rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
-  // A visitor on the hosted page sees only what is true there: paper, AI off, nobody can start the bot or spend money.
-  if(s.viewer==='public')$('modeline').textContent='paper only on this hosted page · AI is off here · watch only: nobody can start the bot or spend money';
-  const pub=s.viewer==='public';
-  for(const id of ['real','aikey','aisave'])$(id).hidden=pub;
-  const ackBox=$('ackbox');if(ackBox)ackBox.hidden=pub;
-  if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper money only · no AI model is called from this page';}
-  else if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  rb.disabled=s.running||watchOnly;
+  rb.setAttribute('aria-label',s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
+  for(const id of ['real','aikey','aisave','ackbox'])$(id).hidden=false;
+  if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
   $('proof').className='sub'+(s.proofOf==='real'?' ok':s.proofOf==='luck possible'||s.proofOf==='failed on new data'?' bad':'');
@@ -196,22 +221,23 @@ function draw(s){
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
-  drawUsdc(s.usdc);drawBot(s);
+  $('signinwc').hidden=!last.wc;drawUsdc(s.usdc);drawBot(s);
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
+  if(back)loadGraph(); // just logged in: the value line was not asked for until now
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
   const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
-   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
-   ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
-   ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
-   ['exec','EXECUTION','AI gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
-   ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
-  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
+   ['feed','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
+   ['scan','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
+   ['ai','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
+   ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
+   ['exec','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
+   ['ledger','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
+   ['you','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
+  $('svc').replaceChildren(...svc.map(([k,hl,detail,cls,pill])=>svcCard(k,hl,detail,cls,pill,k==='exec'&&s.position)));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
 const count=(n,w)=>n+' '+w+(n===1?'':'s');
 const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el('span','pill ok',tag));const i=el('i');i.append(icon(ICON_OF[name]));d.append(i,el('b',null,name),el('small',null,cap));return d;};
@@ -278,7 +304,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('zone').replaceChildren(...(zone.length?zone.map(zrow):[el('p','sub','Nothing in the buy zone right now.')]));
 }
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
-$('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
+$('copyall').onclick=()=>copy((last&&last.liveMints||[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 $('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
 // The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
@@ -331,12 +357,19 @@ $('botkill').onclick=async()=>{
   if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
   await load(last&&last.bot&&last.bot.kill?'unkill':'kill');$('botmsg').textContent=last&&last.message||'-';
 };
+// Wipes first: what the wallet login showed must not stay on the page.
+function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
+// The private link opened in a tab that already shows the desk: the browser does not reload the page, so read the new key here.
+if(typeof window!=='undefined')window.onhashchange=()=>{const k=location.hash.slice(1);if(k&&k!==linkKey){linkKey=k;useLink('not signed in');load();}};
 async function load(action='status'){
   const n=++seq;
   try{
     const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
     if(r.status===403){watchOnly=true;$('watch').hidden=false;$('run').disabled=true;$('real').disabled=true;if(n===seq)$('health').textContent='Read-only link. Open the private link from the worker terminal to control the bot.';return;}
-    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;watchOnly=false;$('watch').hidden=true;draw(s);
+    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;watchOnly=false;$('watch').hidden=true;
+    // The wallet login ended (12 hours, or the server restarted): go back to the private link, if this page was opened with one.
+    if(s.viewer==='public'&&key!==linkKey){useLink('signed out: sign in with the wallet again for real-money details');return load();}
+    draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -382,13 +415,15 @@ $('aisave').onclick=async()=>{
 const b64=b=>{let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
 function drawUsdc(u){
   const c=$('usdccard');if(!u){c.hidden=true;return;}
-  c.hidden=false;$('signinwc').hidden=!last.wc;
-  $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time · spent today '+u.spent+' USDC';
+  c.hidden=false;
+  $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time'+(u.locked?'':' · spent today '+u.spent+' USDC');
   $('usdcpill').textContent=u.open?(u.open.signature?'sent · waiting for the chain':'prepared · not sent'):'no open order';
   $('usdcpill').className='pill '+(u.open?'bad':'ok');
   $('usdcgo').disabled=!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||!!u.open.signature;
   if(!u.owner)$('usdcmsg').textContent='Set OWNER_WALLET on the server first: that wallet is the only one that can buy.';
   else if(!u.jupiter)$('usdcmsg').textContent='Set JUPITER_API_KEY on the server first: it is needed to ask Jupiter for a swap.';
+  // The private link alone does not get the orders and receipts (real money): the server leaves them out and says so.
+  if(u.locked){$('usdcpill').textContent='owner wallet only';$('usdcpill').className='pill';$('usdcgo').disabled=true;$('usdcdrop').hidden=true;$('usdclog').replaceChildren(el('p','sub','Sign in with the owner wallet to see real USDC orders and receipts.'));return;}
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
 $('usdcgo').onclick=async()=>{
@@ -408,7 +443,7 @@ $('usdcgo').onclick=async()=>{
   }catch{$('usdcmsg').textContent='cancelled or failed: nothing was sent by this page. Check your wallet activity.';}
 };
 $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
-// Total portfolio graph: GET /portfolio, paper equity for everyone; the bot wallet's line for the owner in bot mode.
+// Total portfolio graph: GET /portfolio, paper equity for anyone logged in; the bot wallet's line for the owner in bot mode.
 // A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
 let wgRange='1d',wgLast=null;
 const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;loadGraph();};return b;});
@@ -430,11 +465,12 @@ let wgSeq=0; // only the newest request may draw: an older one can answer last
 async function loadGraph(){
   const seq=++wgSeq;
   for(const b of wgBtns)b.setAttribute('aria-pressed',String(b.dataset.range===wgRange));
+  if(last&&last.viewer==='public')return; // no login: there is no history to ask for
   try{
     const r=await fetch('/portfolio?range='+wgRange,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();
     const p=await r.json();
-    if(seq!==wgSeq)return;
+    if(seq!==wgSeq||p.viewer==='public')return;
     drawGraph(p);$('wgmsg').textContent='';
   }catch{if(seq===wgSeq)$('wgmsg').textContent="Couldn't load the value history. We'll try again.";}
 }

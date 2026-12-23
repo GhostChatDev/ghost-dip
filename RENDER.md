@@ -3,8 +3,14 @@
 The desk is `node runner.mjs --desk`. Render keeps it running all the time.
 
 1. In the Render dashboard choose **New > Blueprint** and pick this repository. Render reads `render.yaml`.
-2. Set the secrets **only in the Render dashboard**, never in the repository. Start with `GHOST_ADMIN_KEY` (24 characters or more). The other names are listed in `render.yaml`.
+2. Set the secrets **only in the Render dashboard**, never in the repository. Start with `GHOST_ADMIN_KEY` (24 characters or more; letters and digits are safest). The other names are listed in `render.yaml`.
 3. Deploy. `/health` answers `ok`, and the desk is at `/`.
+
+Who sees what:
+- **A visitor** sees "Private desk: open your private link" and empty cards: no trades, balances, picks or AI decisions. `/health` stays public.
+- **Your private link** opens the paper desk: `https://ghost-dip-desk.onrender.com/#` followed by your `GHOST_ADMIN_KEY`, with no space. It works without `OWNER_WALLET`. Save it as a bookmark and do not share it: anyone who has it sees the paper desk and can press Start and Stop. If it gets out, change `GHOST_ADMIN_KEY` in Render.
+- **The owner wallet** (`OWNER_WALLET`, optional) also opens the desk, and is the only way to see real-money details.
+- If `GHOST_ADMIN_KEY` is missing or shorter than 24 characters and `OWNER_WALLET` is not set, nobody can open the desk. The bot keeps running.
 
 The AI in plain words:
 - The AI is switched on by the server settings (`GHOST_AI=on` in `render.yaml`). It is paper money only: `TRADING_MODE=paper`.
