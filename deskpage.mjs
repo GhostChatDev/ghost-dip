@@ -124,8 +124,32 @@ const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
 let last=null,seq=0,started=null,botPrev=null;
+const privateMessage='Private desk: open your private link';
+function drawPrivate(s){
+  last=null;started=null;botPrev=null;wgLast=null;++wgSeq;
+  document.body.classList.toggle('real',false);
+  document.body.classList.toggle('details',false);
+  const details=$('details');details.disabled=true;details.textContent='Show paper desk details';details.setAttribute('aria-pressed','false');
+  $('run').disabled=true;$('run').setAttribute('aria-label','Open your private link to run the desk');
+  $('state').textContent='Private';$('dot').className='dot off';$('coin').textContent='EXEC · -';
+  $('mode').textContent='PRIVATE DESK';$('mode').className='pill';
+  $('modeline').textContent='Paper desk access requires sign-in.';
+  $('health').textContent=privateMessage;
+  $('foot').textContent='Paper desk access requires sign-in. Not financial advice.';
+  for(const id of ['cash','started','wl','books','wgchange','wgstats'])$(id).textContent='-';
+  $('cash').style.color='';$('spark').setAttribute('points','');$('wgline').setAttribute('points','');
+  $('wgmsg').textContent='';$('wgempty').hidden=true;
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','usdccard','agent','proof','audit'])$(id).hidden=true;
+  $('signinwc').hidden=!s.wc;
+  for(const b of wgBtns)b.disabled=true;
+}
 function draw(s){
+  if(s.viewer==='public'){drawPrivate(s);return;}
   last=s;const now=Date.now();
+  $('details').disabled=false;
+  for(const id of ['agent','proof','audit'])$(id).hidden=false;
+  $('signinwc').hidden=!s.wc;
+  for(const b of wgBtns)b.disabled=false;
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
@@ -333,7 +357,11 @@ async function load(action='status'){
   const n=++seq;
   try{
     const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
-    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;draw(s);
+    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;
+    if(s.viewer==='public'){drawPrivate(s);return;}
+    const first=!last;
+    draw(s);
+    if(first)loadGraph();
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
