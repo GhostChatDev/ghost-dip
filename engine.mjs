@@ -4,6 +4,9 @@
 import {book,step,exitOnTrade,jupQuote,RULES} from './strategy.mjs';
 import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
+import {safety} from './safety.mjs';
+
+const creatorExit=feed=>mint=>feed?.safetyOf(mint)?.creatorSold===true?'creator sold':null;
 
 // DEX Screener rows are kept only when they can matter: in the $6k-15k range (the feed's priority range) or the held coin.
 // The same filter runs when recording and when deciding, so live and replay see the same rows.
@@ -38,10 +41,10 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null}){
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
-  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,
+  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,onSafety,
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
   // The live loop passes its AI log: every answer the paid review wrote during THIS scan is recorded, one row per coin, with
@@ -91,11 +94,15 @@ export function installClock(start){
 // One scan decision (paper). Same code the live paper loop runs every few seconds.
 // `quotes` (optional, live paper): async (row,usd) => {buy:{price},sell:{price}} or null. With it, a buy needs both quotes and fills
 // at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
-export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null}){
+export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null}){
   const d=keepDex(dex,b.pos?.mint);
   const all=rows??rowsFor(feed,d);
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
-  return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{})});
+  const check=paperSafety?mint=>{
+    const verdict=safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
+  }:null;
+  return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{}),
+    paperSafety:check,paperExit:paperSafety?creatorExit(feed):null});
 }
 // The quote function for the live paper loop: Jupiter quotes priced with the feed's SOL/USD. No SOL price, no quote.
 export const quotesFor=(feed,api=fetch)=>(q,usd)=>{

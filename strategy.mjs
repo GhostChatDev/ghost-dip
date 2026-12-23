@@ -170,8 +170,14 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
-  const q=candidates.find(c=>!opts.fresh||freshPrice(c));
-  if(!q)return candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
+  let refusal=null;
+  const q=candidates.find(c=>{
+    if(opts.fresh&&!freshPrice(c))return false;
+    const check=opts.paperSafety?.(c.mint);
+    if(check&&!check.ok){refusal??=check.why;return false;}
+    return true;
+  });
+  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
   if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
@@ -187,5 +193,8 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     const ratio=quotes.buy.price/next.price;
     if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
+  const checked=opts.paperSafety?.(next.mint);
+  if(checked&&!checked.ok)return 'Paper safety: '+checked.why+' — no buy';
+  if(opts.paperSafety&&!freshPrice(next))return 'Price too old or age unknown: no buy';
   await order(next,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }
