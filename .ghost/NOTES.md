@@ -2,18 +2,19 @@
 
 Written by Ghost Code from the task's records after each save.
 
+## Goal
+the terminal loads with no uncaught error inside the check's frame; Web dashboard checks passes on the new commit
+
 ## Done
-- Step 1: one-column phone layout in deskpage.mjs + 412px test
-- Step 2: daily AI limit in roles.mjs, strategy.mjs, runner.mjs
-- Step 3: AI off or failed means no buy, card says why
-- Step 4: decisions and today's AI spend on the Desk
+- (none)
 
 ## Left
-- Step 5: render.yaml with AI on, RENDER.md, github.io page (in progress)
-- Final: tests and checks green, phone screenshots with details open
+- Find where the terminal changes the URL and why it throws in a frame (in progress)
+- Guard the URL change so it never throws in a frame
+- Run the browser check locally, commit, check_ci green
 
 ## Decisions
-- (none)
+- Only this bug is fixed now; the sign-in change and Step 5 extras wait until the check is green
 
 ## Files touched
 - .github/workflows/ghost-screenshots.yml
@@ -24,6 +25,7 @@ Written by Ghost Code from the task's records after each save.
 - desk.mjs
 - deskpage.mjs
 - ghost-checks.json
+- ghost-speak-web.html
 - index.html
 - package.json
 - portfolio.mjs

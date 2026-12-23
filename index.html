@@ -2,25 +2,609 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ghost Dip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050B1E">
+<title>Ghost Dip | Live Launch Terminal</title>
 <style>
-:root{--bg:#050B1E;--surface:#0B1530;--border:#1E2A55;--text:#FFFFFF;--muted:#8EA0D0;--accent:#4C8DFF}
+:root{color-scheme:dark;--bg:#050B1E;--panel:#0B1530;--panel2:#0D1838;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--teal:#9BB8FF;--green:#2DE0A5;--red:#FF3B6B;--purple:#B49CFF;--yellow:#FFC857;--blue:#4C8DFF;--blue2:#9BB8FF;--track:#22305E}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding:16px}
-main{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;text-align:center;max-width:420px}
-h1{font-size:28px;margin:0 0 8px}
-p{color:var(--muted);margin:0 0 24px}
-a{display:inline-block;min-height:48px;line-height:46px;padding:0 32px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;border:1px solid var(--border)}
-a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-a:active{filter:brightness(0.85)}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+a{color:var(--teal)}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;padding:20px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px;background:#070c15}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)}
+.brand svg{width:46px;height:46px;flex:none}
+.brand strong{display:block;font-size:15px;letter-spacing:.04em;line-height:1.1}
+.brand small{color:var(--muted);font-size:10px;letter-spacing:.12em}
+.nav{display:grid;gap:4px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600}
+.nav a:hover,.nav a.on{background:var(--panel2);color:var(--text)}
+.nav a.on{box-shadow:inset 3px 0 0 var(--purple)}
+.side-card{margin-top:auto;padding:14px;border:1px solid #2b2f58;border-radius:14px;background:linear-gradient(160deg,#1a1840,#0c1020);font-size:12px;color:#b9bdf0}
+.side-card strong{display:block;color:#fff;margin-bottom:2px}
+.content{min-width:0;padding:0 24px 40px}
+.top{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .brand{display:none}
+.top .chip{justify-self:end}
+/* Phone: logo left, feed state right, the feed button on its own full-width row. */
+.ticker{flex:1;min-width:0;display:flex;gap:18px;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--muted)}
+.ticker b{color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--green);box-shadow:0 0 10px var(--green)}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 14px;border-radius:10px;font-weight:700;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#4c5d78}
+.btn.primary{background:linear-gradient(135deg,#6a5cff,#8b7cff);border-color:#8b7cff;color:#fff}
+.btn.go{background:var(--green);border-color:var(--green);color:#05231a}
+.btn.sell{background:#2A1224;border-color:var(--red);color:#ffc2d0}
+.btn.small{padding:5px 10px;font-size:12px}
+.notice{margin:16px 0;padding:12px 14px;border:1px solid #3a3a63;border-radius:12px;background:#12132b;color:#c8cbf5;font-size:12px}
+.notice strong{color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.stat b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:16px}
+.col{display:grid;gap:16px;align-content:start;min-width:0}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;min-width:0;scroll-margin-top:12px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.head h2{margin:0;font-size:15px}
+.head p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.body{padding:16px 18px}
+.label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.big{font-size:clamp(26px,5vw,36px);font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:4px 0}
+.big small{font-size:.5em;color:var(--muted);font-weight:700}
+.change{font-weight:700;font-size:13px}
+.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}.muted{color:var(--muted)}
+.chart{width:100%;height:210px;display:block;margin-top:10px;border-radius:12px;background:#080d17;border:1px solid var(--line)}
+.tfs{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.tfs button{padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;font-size:12px}
+.tfs button.on{color:#fff;border-color:var(--purple);background:#1d1b44}
+.tablewrap{overflow-x:auto}
+.tablewrap:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:10px 14px;border-bottom:1px solid var(--line)}
+td{padding:11px 14px;border-bottom:1px solid #131c2b;white-space:nowrap}
+th,td{padding-left:8px;padding-right:8px}
+/* A row's button (Close) stays in sight when the table is wider than its card. */
+td:last-child:has(button){position:sticky;right:0;background:var(--panel)}
+.ticker{flex-wrap:wrap;row-gap:2px}
+tr.sel td{background:#14193a}
+.empty{padding:22px 18px;color:var(--muted);text-align:center}
+.feed{list-style:none;margin:0;padding:0;max-height:430px;overflow-y:auto}
+.feed li{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #131c2b}
+.feed li.sel{background:#14193a}
+.coin{width:34px;height:34px;border-radius:10px;flex:none;background:#1d2740;display:grid;place-items:center;font-weight:800;font-size:11px;color:var(--teal);overflow:hidden}
+.coin img{width:100%;height:100%;object-fit:cover}
+.fi{flex:1;min-width:0}
+.fi b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi small{color:var(--muted)}
+.form{display:grid;gap:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:grid;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+.field input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#080d17;color:var(--text)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.msg{min-height:20px;font-size:12px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.top .brand{display:flex}.content{padding:0 14px 40px}.ticker{display:none}.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.top .chip{grid-column:2}.top #connectBtn{grid-column:1/-1;width:100%;min-height:44px}}
+.pills button,#tfs button{min-width:44px;min-height:44px}
+#tfs{flex-wrap:wrap}
+/* Ghost Dip desk look (DESIGN.md): one type stack, tabular figures, 14px cards with a 1px border and no shadows. */
+b,.stat b,.big,.num,td{font-variant-numeric:tabular-nums}
+.sidebar{background:var(--bg);border-right-color:var(--line)}
+.side-card{background:linear-gradient(135deg,#0E1B42,var(--panel));border-color:var(--line);color:var(--muted)}
+.side-card strong{color:var(--text)}
+.nav a:hover,.nav a.on{background:var(--track)}
+.nav a.on{box-shadow:inset 3px 0 0 var(--purple)}
+.stat,.card{background:linear-gradient(180deg,#0D1838,var(--panel));border-color:var(--line);border-radius:14px;box-shadow:none}
+.card:hover,.stat:hover{border-color:#2f4285}
+.head{border-bottom-color:var(--line)}.head h2{font-size:16px}
+.label{color:var(--muted);font-size:11px;letter-spacing:.14em}
+.stat b{font-size:34px;line-height:1.1;letter-spacing:-.02em}
+.chip{background:var(--panel);border-color:var(--line);border-radius:999px}
+.btn{background:var(--track);border-color:var(--line);border-radius:10px;min-height:44px}
+.btn:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
+.btn.primary{background:linear-gradient(135deg,var(--blue),var(--blue2));border-color:var(--blue2);color:#061030}
+.btn.go{background:var(--green);border-color:var(--green);color:#05231a}
+.btn.sell{background:#2A1224;border-color:var(--red);color:#ffc2d0}
+.notice{background:var(--panel);border-color:var(--line);color:var(--muted)}.notice strong{color:var(--text)}
+.chart{background:var(--bg);border-color:var(--line);border-radius:14px}
+.tfs button,.pills button{background:var(--track);border-color:var(--line);border-radius:10px;color:var(--muted);min-height:44px;min-width:44px}
+.tfs button.on{border-color:var(--purple);background:#2a2560;color:var(--text)}
+.feed li,.field input{border-color:var(--line)}.field input{background:var(--bg);border-radius:10px;min-height:44px}
+tr.sel td,.feed li.sel{background:#13204a}
+th{color:var(--muted);border-bottom-color:var(--line)}td{border-bottom-color:var(--line)}
+.coin{background:var(--track);color:var(--blue2)}
+.dot.live{box-shadow:none}
+@media(max-width:760px){.stat b{font-size:21px;white-space:nowrap}.stat{padding:14px 12px}.chart{height:230px}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Ghost Dip</h1>
-  <p>The paper trading desk runs on its own server.</p>
-  <a href="https://ghost-dip-desk.onrender.com">Open the Desk</a>
-</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="solg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient>
+    <symbol id="ghostlogo" viewBox="0 0 64 64">
+      <title>Ghost Dip logo: whale and ghost in one figure</title>
+      <image href="data:image/jpeg;base64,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" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid slice"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="app">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><span><strong>GHOST DIP</strong><small>PUMP.FUN TERMINAL</small></span></a>
+    <nav class="nav">
+      <a class="on" href="#terminal">Terminal</a>
+      <a href="#feedCard">Live feed</a>
+      <a href="#positions">Positions</a>
+      <a href="#history">History</a>
+      <a href="#ticket">Trade ticket</a>
+      <a href="pumpbot.html">Auto-trading bot &rarr;</a>
+      <a href="terminal.html">Investor terminal &rarr;</a>
+    </nav>
+    <div class="side-card"><strong>Paper mode</strong>Live pump.fun prices, simulated fills. No wallet is connected and no real SOL is used.</div>
+  </aside>
+  <main class="content" id="top">
+    <div class="top">
+      <a class="brand" href="#top"><svg role="img" aria-label="Ghost Dip logo"><use href="#ghostlogo"/></svg><strong>GHOST DIP</strong></a>
+      <div class="ticker" aria-hidden="true"><span>Launches seen <b id="tkSeen">0</b></span><span>Trades seen <b id="tkTrades">0</b></span><span>Mode <b>PAPER</b></span></div>
+      <span class="chip" id="feedChip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
+      <button class="btn primary" id="connectBtn" type="button">Connect live feed</button>
+    </div>
+    <div class="notice"><strong>Paper trading on the real pump.fun feed.</strong> New launches arrive free from PumpPortal. Trades of the coins you hold come from Solana's public socket, free and with no key. Fills, fees and exits are simulated, and real-money trading is not enabled. Passing tests do not show the strategy makes money.</div>
+    <section class="stats" id="terminal" aria-label="Account summary">
+      <div class="stat"><span class="label">Paper balance</span><b id="sBal">5.0000 SOL</b></div>
+      <div class="stat"><span class="label">Open P&amp;L</span><b id="sOpenPnl">+0.0000 SOL</b></div>
+      <div class="stat"><span class="label">Realized P&amp;L</span><b id="sPnl">+0.0000 SOL</b></div>
+      <div class="stat"><span class="label">Open positions</span><b id="sCount">0</b></div>
+    </section>
+    <div class="layout">
+      <div class="col">
+        <section class="card" aria-label="Selected token chart">
+          <div class="head"><div><h2 id="selName">No token selected</h2><p id="selSub">Pick a launch from the live feed.</p></div><div style="text-align:right"><div class="big" id="selMc">-- <small>SOL</small></div><div class="change" id="selChg">&nbsp;</div></div></div>
+          <div class="body">
+            <svg class="chart" id="chart" viewBox="0 0 600 210" preserveAspectRatio="none" role="img" aria-label="Market cap chart"></svg>
+            <div class="tfs" id="tfs" role="group" aria-label="Chart window"><button type="button" data-win="60" class="on">1m</button><button type="button" data-win="300">5m</button><button type="button" data-win="0">All</button></div>
+          </div>
+        </section>
+        <section class="card" id="positions" aria-label="Open positions">
+          <div class="head"><div><h2>Open positions</h2><p>Any number at once, each with its own take profit and stop loss.</p></div><button class="btn small sell" id="closeAllBtn" type="button">Close all</button></div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="Open positions"><table><thead><tr><th>Token</th><th>Size</th><th>Entry</th><th>Now</th><th>Move</th><th>P&amp;L</th><th>TP / SL</th><th></th></tr></thead><tbody id="posBody"></tbody></table></div>
+          <div class="empty" id="posEmpty">No open positions yet.</div>
+        </section>
+        <section class="card" id="history" aria-label="Closed trades">
+          <div class="head"><div><h2>Closed trades</h2><p>Latest 50, saved in this browser.</p></div></div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="Closed trades"><table><thead><tr><th>Token</th><th>Size</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody id="histBody"></tbody></table></div>
+          <div class="empty" id="histEmpty">Nothing closed yet.</div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card" id="feedCard" aria-label="Live pump.fun launches">
+          <div class="head"><div><h2>Live pump.fun launches</h2><p><span id="feedCount">0</span> new tokens this session</p></div></div>
+          <ul class="feed" id="feed"><li class="muted" id="feedEmpty">Connect the live feed to see launches.</li></ul>
+        </section>
+        <section class="card" id="ticket" aria-label="Trade ticket">
+          <div class="head"><div><h2>Trade ticket</h2><p id="tTarget">Select a token, then buy.</p></div></div>
+          <div class="body"><form class="form" id="ticketForm" autocomplete="off">
+            <label class="field">Size (SOL, max 5)<input id="tSize" type="number" step="0.01" min="0.01" max="5" value="0.5"></label>
+            <div class="pills" role="group" aria-label="Quick sizes"><button type="button" data-size="0.25">0.25</button><button type="button" data-size="0.5">0.5</button><button type="button" data-size="1">1</button><button type="button" data-size="2.5">2.5</button><button type="button" data-size="5">5</button></div>
+            <div class="row2"><label class="field">Take profit %<input id="tTp" type="number" step="1" min="1" max="1000" value="40"></label><label class="field">Stop loss %<input id="tSl" type="number" step="1" min="1" max="90" value="20"></label></div>
+            <div class="row2"><label class="field">Max hold (min)<input id="tHold" type="number" step="1" min="1" max="1440" value="15"></label><label class="field">Cost per side %<input id="tFee" type="number" step="0.1" min="0" max="25" value="2"></label></div>
+            <label class="check"><input id="tRotate" type="checkbox"> Auto-rotate: after an exit, buy the next new launch</label>
+            <button class="btn go" id="buyBtn" type="submit">Paper buy</button>
+            <div class="msg" id="tMsg" role="status" aria-live="polite"></div>
+            <button class="btn small" id="resetBtn" type="button">Reset paper account to 5 SOL</button>
+          </form></div>
+        </section>
+        <section class="card" aria-label="Add any position">
+          <div class="head"><div><h2>Add any position</h2><p>Track a token that is not in the feed, using the ticket settings.</p></div></div>
+          <div class="body"><form class="form" id="manualForm" autocomplete="off">
+            <label class="field">Mint address (optional, gives a live price)<input id="mMint" type="text" maxlength="60" placeholder="Paste a pump.fun mint"></label>
+            <div class="row2"><label class="field">Symbol<input id="mSym" type="text" maxlength="12" placeholder="TOKEN"></label><label class="field">Entry market cap (SOL)<input id="mMc" type="number" step="any" min="0" placeholder="30"></label></div>
+            <button class="btn" id="manualBtn" type="submit">Add paper position</button>
+            <div class="msg" id="mMsg" role="status" aria-live="polite"></div>
+          </form></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+'use strict';
+/* ---------- Paper engine: many positions, 5 SOL cap, no daily limit ---------- */
+const Paper = (() => {
+  const START = 5, MAX = 5, WEEK_STOP = 4, DAY = 86400000;
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const weekKey = now => Math.floor((Math.floor(now / DAY) + 3) / 7);
+  const check = (v, lo, hi, label) => { if (!num(v) || v < lo || v > hi) throw new Error(label + ' must be between ' + lo + ' and ' + hi + '.'); };
+  function create(now) { return {balance: START, realized: 0, weekPnl: 0, week: weekKey(now), positions: [], trades: [], equity: [START], nextId: 1}; }
+  function estimate(p, mark) { const f = 1 - p.fee / 100; return p.size * f * f * (mark / p.entry) - p.size; }
+  function open(s, o, now) {
+    if (weekKey(now) !== s.week) { s.week = weekKey(now); s.weekPnl = 0; }
+    check(o.mark, 1e-9, 1e12, 'Entry market cap');
+    check(o.size, 0.0001, MAX, 'Size');
+    check(o.tp, 1, 1000, 'Take profit'); check(o.sl, 1, 90, 'Stop loss');
+    check(o.holdMin, 1, 1440, 'Max hold'); check(o.fee, 0, 25, 'Cost');
+    if (s.weekPnl <= -WEEK_STOP) throw new Error('Weekly loss limit of 4 SOL reached.');
+    if (o.size > s.balance + 1e-12) throw new Error('Insufficient paper balance.');
+    s.balance -= o.size;
+    const p = {id: s.nextId++, mint: String(o.mint || 'manual-' + s.nextId), symbol: String(o.symbol || 'TOKEN').slice(0, 12), entry: o.mark, last: o.mark, size: o.size, fee: o.fee, tp: o.tp, sl: o.sl, holdMin: o.holdMin, openedAt: now};
+    s.positions.push(p);
+    return p;
+  }
+  function signal(p, mark, now) {
+    const move = (mark / p.entry - 1) * 100;
+    if (move >= p.tp) return 'take profit';
+    if (move <= -p.sl) return 'stop loss';
+    if (now - p.openedAt >= p.holdMin * 60000) return 'max hold';
+    return null;
+  }
+  function close(s, id, mark, reason, now) {
+    const i = s.positions.findIndex(p => p.id === id);
+    if (i < 0) throw new Error('Position not found.');
+    const p = s.positions[i];
+    check(mark, 1e-9, 1e12, 'Exit market cap');
+    const pnl = estimate(p, mark);
+    s.balance += p.size + pnl; s.realized += pnl; s.weekPnl += pnl;
+    s.positions.splice(i, 1);
+    s.trades.unshift({symbol: p.symbol, size: p.size, pnl, reason, at: now});
+    s.trades.length = Math.min(s.trades.length, 50);
+    s.equity.push(s.balance); if (s.equity.length > 120) s.equity.shift();
+    return pnl;
+  }
+  return {START, MAX, create, open, close, estimate, signal};
+})();
+
+/* ---------- Storage ---------- */
+const KEY = 'ghost-terminal-v2';
+const Store = {
+  load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || !d.paper || !Array.isArray(d.paper.positions) || typeof d.paper.balance !== 'number') return null;
+      return d;
+    } catch (e) { return null; }
+  },
+  save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ } }
+};
+
+/* ---------- App state ---------- */
+const saved = Store.load();
+const App = {
+  paper: saved ? saved.paper : Paper.create(Date.now()),
+  rotate: !!(saved && saved.rotate),
+  wantFeed: !!(saved && saved.wantFeed),
+  pendingRotate: false,
+  tokens: new Map(),
+  order: [],
+  selected: saved && saved.selected ? saved.selected : null,
+  trades: 0,
+  win: 60,
+  ws: null,
+  retry: 0
+};
+const $ = id => document.getElementById(id);
+const fmt = (n, d) => (n >= 0 ? '+' : '') + n.toFixed(d === undefined ? 4 : d);
+const persist = () => Store.save({paper: App.paper, rotate: App.rotate, wantFeed: App.wantFeed, selected: App.selected});
+const setMsg = (id, text, bad) => { const el = $(id); el.textContent = text; el.className = 'msg ' + (bad ? 'red' : 'green'); };
+const tokenFor = mint => App.tokens.get(mint);
+const markFor = p => { const t = tokenFor(p.mint); return t && t.mc ? t.mc : p.last; };
+App.seen = 0; App.timer = null; App.dirty = null;
+const FEED = 'wss://pumpportal.fun/api/data';
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const validMc = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+const sub = msg => { const w = App.ws; if (w && w.readyState === 1) { try { w.send(JSON.stringify(msg)); } catch (e) { /* socket closing */ } } };
+
+/* ---------- Trading actions ---------- */
+function readTicket() {
+  return {size: Number($('tSize').value), tp: Number($('tTp').value), sl: Number($('tSl').value), holdMin: Number($('tHold').value), fee: Number($('tFee').value)};
+}
+function openFrom(t) {
+  const o = Object.assign({mint: t.mint, symbol: t.symbol, mark: t.mc}, readTicket());
+  const p = Paper.open(App.paper, o, Date.now());
+  rpcSync();
+  App.selected = p.mint;
+  setMsg('tMsg', 'Paper bought ' + p.symbol + ' for ' + p.size + ' SOL at cap ' + p.entry.toFixed(2) + '.');
+  return p;
+}
+function closePos(id, mark, reason) {
+  const p = App.paper.positions.find(x => x.id === id);
+  if (!p) return 0;
+  const pnl = Paper.close(App.paper, id, mark, reason, Date.now());
+  rpcSync();
+  return pnl;
+}
+
+/* ---------- Live feed ---------- */
+function setFeed(text, live) {
+  $('feedText').textContent = text;
+  $('feedDot').className = 'dot' + (live ? ' live' : '');
+  $('connectBtn').textContent = App.wantFeed ? 'Disconnect feed' : 'Connect live feed';
+}
+function connect() {
+  if (App.ws && App.ws.readyState <= 1) return;
+  clearTimeout(App.timer);
+  let ws;
+  try { ws = new WebSocket(FEED); } catch (e) { setFeed('Feed unavailable'); return; }
+  App.ws = ws;
+  ws.onopen = () => {
+    App.retry = 0; setFeed('Live pump.fun feed', true);
+    // Launches only: per-coin trades come from Solana's public socket (rpcSync below), so no key is needed.
+    sub({method: 'subscribeNewToken'});
+    rpcSync();
+  };
+  ws.onmessage = ev => onMessage(ev.data);
+  ws.onerror = () => { /* onclose handles the retry */ };
+  ws.onclose = () => {
+    if (App.ws !== ws) return;
+    App.ws = null;
+    if (App.wantFeed) {
+      setFeed('Reconnecting...');
+      App.timer = setTimeout(connect, Math.min(15000, 1000 * Math.pow(2, App.retry++)));
+    } else setFeed('Feed off');
+  };
+}
+function disconnect() {
+  App.wantFeed = false; clearTimeout(App.timer);
+  const w = App.ws; App.ws = null;
+  if (w) { try { w.close(); } catch (e) { /* already closed */ } }
+  rpcClose();
+  setFeed('Feed off');
+}
+/* RPC-BEGIN: per-coin trades from Solana's public socket (free, no key). Same event layout as pumplogs.mjs:
+   0..8 tag, 8 mint, 40 SOL, 48 tokens, 56 side, 57 trader, 89 time, 97 virtual SOL left, 105 virtual tokens left. */
+const PUMP_ID = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', TRADE_TAG = 'bddb7fd34ee661ee', RPC = 'wss://api.mainnet-beta.solana.com';
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes) { let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b); let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; } let z = 0; while (z < bytes.length && bytes[z] === 0) z++; return '1'.repeat(z) + s; }
+function tradesFromLogs(logs, sig, now) {
+  const out = [], stack = [];
+  if (!Array.isArray(logs)) return out;
+  logs.forEach((line, i) => {
+    if (typeof line !== 'string') return;
+    const inv = /^Program ([1-9A-HJ-NP-Za-km-z]{32,44}) invoke \[\d+\]$/.exec(line);
+    if (inv) { stack.push(inv[1]); return; }
+    if (/^Program [1-9A-HJ-NP-Za-km-z]{32,44} (success|failed.*)$/.test(line)) { stack.pop(); return; }
+    if (!line.startsWith('Program data: ')) return;
+    let b; try { b = Uint8Array.from(atob(line.slice(14)), c => c.charCodeAt(0)); } catch (e) { return; }
+    if (b.length < 113 || stack[stack.length - 1] !== PUMP_ID) return;
+    const v = new DataView(b.buffer); let tag = '';
+    for (let k = 0; k < 8; k++) tag += v.getUint8(k).toString(16).padStart(2, '0');
+    if (tag !== TRADE_TAG || v.getUint8(56) > 1) return;
+    const sol = Number(v.getBigUint64(40, true)) / 1e9, tokens = Number(v.getBigUint64(48, true)) / 1e6;
+    const ts = Number(v.getBigInt64(89, true)) * 1000;
+    const vSol = Number(v.getBigUint64(97, true)) / 1e9, vTok = Number(v.getBigUint64(105, true)) / 1e6;
+    if (!(sol > 0) || !(tokens > 0) || !(vTok > 0) || !(ts > 0)) return;
+    // Market cap in SOL = price (virtual SOL over virtual tokens) times the 1,000,000,000 supply.
+    out.push({txType: v.getUint8(56) ? 'buy' : 'sell', mint: b58(b.subarray(8, 40)), marketCapSol: vSol / vTok * 1e9, sig: sig + ':' + i, at: Math.min(ts, now)});
+  });
+  return out;
+}
+/* RPC-END */
+const rpc = {ws: null, subs: new Map(), req: new Map(), bySub: new Map(), next: 1, timer: null, retry: 0};
+const realMint = m => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m);
+function watched() { return [...new Set(App.paper.positions.map(p => p.mint).filter(realMint))].slice(0, 8); }
+function rpcSend(msg) { const w = rpc.ws; if (w && w.readyState === 1) { try { w.send(JSON.stringify(msg)); } catch (e) { /* socket closing */ } } }
+function rpcSync() {
+  if (!App.wantFeed) return;
+  const want = watched();
+  for (const [m, id] of rpc.subs) if (!want.includes(m)) { if (id != null) { rpcSend({jsonrpc: '2.0', id: rpc.next++, method: 'logsUnsubscribe', params: [id]}); rpc.bySub.delete(id); } rpc.subs.delete(m); }
+  if (!want.length) { rpcClose(); return; }
+  if (!rpc.ws) { rpcOpen(); return; }
+  for (const m of want) if (!rpc.subs.has(m)) { const id = rpc.next++; rpc.subs.set(m, null); rpc.req.set(id, m); rpcSend({jsonrpc: '2.0', id, method: 'logsSubscribe', params: [{mentions: [m]}, {commitment: 'confirmed'}]}); }
+}
+function rpcOpen() {
+  clearTimeout(rpc.timer);
+  let ws; try { ws = new WebSocket(RPC); } catch (e) { return; }
+  rpc.ws = ws;
+  ws.onopen = () => { rpc.retry = 0; rpcSync(); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.id != null && rpc.req.has(m.id)) { const mint = rpc.req.get(m.id); rpc.req.delete(m.id); if (Number.isInteger(m.result) && rpc.subs.has(mint)) { rpc.subs.set(mint, m.result); rpc.bySub.set(m.result, mint); } else rpc.subs.delete(mint); return; }
+    if (m.method !== 'logsNotification') return;
+    const v = m.params && m.params.result && m.params.result.value;
+    if (!v || v.err || typeof v.signature !== 'string') return;
+    for (const t of tradesFromLogs(v.logs, v.signature, Date.now())) if (App.tokens.has(t.mint) || App.paper.positions.some(p => p.mint === t.mint)) applyTrade(t);
+  };
+  ws.onerror = () => { /* onclose reconnects */ };
+  ws.onclose = () => { if (rpc.ws !== ws) return; rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); if (App.wantFeed && watched().length) rpc.timer = setTimeout(rpcOpen, Math.min(30000, 1000 * Math.pow(2, rpc.retry++))); };
+}
+function rpcClose() { clearTimeout(rpc.timer); const w = rpc.ws; rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); if (w) { try { w.close(); } catch (e) { /* already closed */ } } }
+function onMessage(raw) {
+  let d;
+  try { d = JSON.parse(raw); } catch (e) { return; }
+  if (!d || typeof d !== 'object' || typeof d.mint !== 'string') return;
+  if (d.txType === 'create') {
+    const mc = d.marketCapSol;
+    if (!validMc(mc)) return;
+    App.seen++;
+    const t = {mint: d.mint, name: String(d.name || d.symbol || 'Unknown').slice(0, 40), symbol: String(d.symbol || '?').slice(0, 12), mc, hist: [[Date.now(), mc]]};
+    App.tokens.set(d.mint, t);
+    App.order = App.order.filter(m => m !== d.mint); App.order.unshift(d.mint);
+    if (App.order.length > 40) { const old = App.order.pop(); if (!App.paper.positions.some(p => p.mint === old)) App.tokens.delete(old); }
+    if (!App.selected) App.selected = d.mint;
+    if (App.rotate && App.paper.positions.length === 0) {
+      try { openFrom(t); } catch (e) { App.rotate = false; setMsg('tMsg', 'Auto-rotate stopped: ' + e.message, true); }
+    }
+    schedule(); return;
+  }
+  applyTrade(d);
+}
+function applyTrade(d) {
+  const mc = d.marketCapSol;
+  const held = App.paper.positions.filter(p => p.mint === d.mint);
+  let t = App.tokens.get(d.mint);
+  if ((!t && !held.length) || !validMc(mc)) return;
+  if (!t) { t = {mint: d.mint, name: held[0].symbol, symbol: held[0].symbol, mc, hist: []}; App.tokens.set(d.mint, t); }
+  t.mc = mc; t.hist.push([Date.now(), mc]); if (t.hist.length > 600) t.hist.shift();
+  App.trades++;
+  for (const p of held) {
+    p.last = mc;
+    const r = Paper.signal(p, mc, Date.now());
+    if (r) closePos(p.id, mc, r);
+  }
+  schedule();
+}
+function schedule() { if (!App.dirty) App.dirty = setTimeout(() => { App.dirty = null; render(); }, 120); }
+
+/* ---------- Rendering ---------- */
+function setPnl(node, v) { node.textContent = fmt(v) + ' SOL'; node.className = v >= 0 ? 'green' : 'red'; }
+function drawChart(t, p) {
+  const svg = $('chart'); svg.textContent = '';
+  const W = Math.round(svg.clientWidth) || 600, H = 210; // the real width, so text is never squashed on a phone
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  let pts = t ? t.hist.slice() : [];
+  if (App.win > 0) { const cut = Date.now() - App.win * 1000; pts = pts.filter(q => q[0] >= cut); }
+  if (pts.length < 2) {
+    const tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', W / 2); tx.setAttribute('y', H / 2); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('fill', '#8EA0D0');
+    tx.textContent = p && String(p.mint).startsWith('manual-') ? 'Added by hand: no coin address' : 'Waiting for live trades...'; svg.appendChild(tx); return;
+  }
+  // Desk colours (DESIGN.md): entry amber, take profit green, stop red, price line light blue.
+  const levels = p ? [[p.entry, '#FFC857'], [p.entry * (1 + p.tp / 100), '#2DE0A5'], [p.entry * (1 - p.sl / 100), '#FF3B6B']] : [];
+  const all = pts.map(q => q[1]).concat(levels.map(l => l[0]));
+  let lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  if (hi === lo) hi = lo * 1.01 + 1e-9;
+  const t0 = pts[0][0], span = Math.max(1, pts[pts.length - 1][0] - t0);
+  const X = ts => (ts - t0) / span * W, Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 16);
+  for (const l of levels) {
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', 0); ln.setAttribute('x2', W); ln.setAttribute('y1', Y(l[0])); ln.setAttribute('y2', Y(l[0]));
+    ln.setAttribute('stroke', l[1]); ln.setAttribute('stroke-dasharray', '5 4'); ln.setAttribute('opacity', '.7'); svg.appendChild(ln);
+  }
+  const pl = document.createElementNS(NS, 'polyline');
+  pl.setAttribute('points', pts.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' '));
+  pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#9BB8FF'); pl.setAttribute('stroke-width', '2'); svg.appendChild(pl);
+}
+function render() {
+  const s = App.paper;
+  let open = 0;
+  s.positions.forEach(p => { open += Paper.estimate(p, markFor(p)); });
+  $('sBal').textContent = s.balance.toFixed(4) + ' SOL';
+  setPnl($('sOpenPnl'), open); setPnl($('sPnl'), s.realized);
+  $('sCount').textContent = String(s.positions.length);
+  $('tkSeen').textContent = String(App.seen); $('tkTrades').textContent = String(App.trades);
+  $('feedCount').textContent = String(App.seen);
+  $('tRotate').checked = App.rotate;
+  $('closeAllBtn').disabled = s.positions.length === 0;
+
+  const pb = $('posBody'); pb.textContent = '';
+  for (const p of s.positions) {
+    const m = markFor(p), mv = (m / p.entry - 1) * 100, pnl = Paper.estimate(p, m);
+    const tr = el('tr'); tr.setAttribute('data-mint', p.mint); if (p.mint === App.selected) tr.className = 'sel';
+    [p.symbol, p.size.toFixed(2) + ' SOL', p.entry.toFixed(2), m.toFixed(2), fmt(mv, 1) + '%', fmt(pnl) + ' SOL', '+' + p.tp + '% / -' + p.sl + '%'].forEach((txt, i) => {
+      const td = el('td', txt); if (i === 4 || i === 5) td.className = pnl >= 0 ? 'green' : 'red'; tr.appendChild(td);
+    });
+    const td = el('td'); const b = el('button', 'Close', 'btn small sell'); b.type = 'button'; b.setAttribute('data-close', String(p.id)); td.appendChild(b); tr.appendChild(td);
+    pb.appendChild(tr);
+  }
+  $('posEmpty').style.display = s.positions.length ? 'none' : 'block';
+
+  const hb = $('histBody'); hb.textContent = '';
+  for (const h of s.trades) {
+    const tr = el('tr');
+    tr.appendChild(el('td', h.symbol)); tr.appendChild(el('td', h.size.toFixed(2) + ' SOL'));
+    tr.appendChild(el('td', fmt(h.pnl) + ' SOL', h.pnl >= 0 ? 'green' : 'red')); tr.appendChild(el('td', h.reason));
+    hb.appendChild(tr);
+  }
+  $('histEmpty').style.display = s.trades.length ? 'none' : 'block';
+
+  const fl = $('feed'); fl.textContent = '';
+  if (!App.order.length) { const li = el('li', 'Connect the live feed to see launches.', 'muted'); li.id = 'feedEmpty'; fl.appendChild(li); }
+  for (const mint of App.order) {
+    const t = App.tokens.get(mint); if (!t) continue;
+    const li = el('li'); li.setAttribute('data-mint', mint); if (mint === App.selected) li.className = 'sel';
+    li.appendChild(el('div', t.symbol.slice(0, 2).toUpperCase(), 'coin'));
+    const fi = el('div', undefined, 'fi'); fi.appendChild(el('b', t.name)); fi.appendChild(el('small', t.symbol + ' \u00b7 cap ' + t.mc.toFixed(2) + ' SOL')); li.appendChild(fi);
+    const b = el('button', 'Buy', 'btn small go'); b.type = 'button'; b.setAttribute('data-buy', mint); li.appendChild(b);
+    fl.appendChild(li);
+  }
+
+  const t = App.tokens.get(App.selected), p = s.positions.find(x => x.mint === App.selected);
+  if (t || p) {
+    const name = t ? t.name : p.symbol, sym = t ? t.symbol : p.symbol, mc = t ? t.mc : p.last;
+    $('selName').textContent = name; $('selSub').textContent = sym + ' \u00b7 market cap in SOL';
+    $('selMc').textContent = mc.toFixed(2);
+    if (t && t.hist.length > 1) { const c = (t.mc / t.hist[0][1] - 1) * 100; $('selChg').textContent = fmt(c, 1) + '% since first seen'; $('selChg').className = 'change ' + (c >= 0 ? 'green' : 'red'); }
+    else { $('selChg').textContent = '\u00a0'; $('selChg').className = 'change'; }
+    $('tTarget').textContent = 'Buy ' + sym + ' at cap ' + mc.toFixed(2) + ' SOL';
+  } else {
+    $('selName').textContent = 'No token selected'; $('selSub').textContent = 'Pick a launch from the live feed.';
+    $('selMc').textContent = '--'; $('selChg').textContent = '\u00a0'; $('tTarget').textContent = 'Select a token, then buy.';
+  }
+  drawChart(t, p);
+  persist();
+}
+
+/* ---------- Events ---------- */
+const guard = fn => ev => { try { fn(ev); } catch (e) { setMsg('tMsg', e.message, true); } render(); };
+$('connectBtn').addEventListener('click', () => {
+  if (App.wantFeed) disconnect(); else { App.wantFeed = true; setFeed('Connecting...'); connect(); }
+  render();
+});
+$('feed').addEventListener('click', guard(ev => {
+  const b = ev.target.closest('[data-buy]');
+  if (b) { const t = App.tokens.get(b.getAttribute('data-buy')); if (t) openFrom(t); return; }
+  const li = ev.target.closest('li[data-mint]'); if (li) App.selected = li.getAttribute('data-mint');
+}));
+$('posBody').addEventListener('click', guard(ev => {
+  const b = ev.target.closest('[data-close]');
+  if (b) { const p = App.paper.positions.find(x => String(x.id) === b.getAttribute('data-close')); if (p) closePos(p.id, markFor(p), 'manual'); return; }
+  const tr = ev.target.closest('tr[data-mint]'); if (tr) App.selected = tr.getAttribute('data-mint');
+}));
+$('closeAllBtn').addEventListener('click', guard(() => { App.paper.positions.slice().forEach(p => closePos(p.id, markFor(p), 'manual')); }));
+$('ticketForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  guard(() => {
+    const t = App.tokens.get(App.selected);
+    if (!t) throw new Error('Pick a token from the live feed first.');
+    openFrom(t);
+  })();
+});
+$('manualForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  guard(() => {
+    const sym = $('mSym').value.trim().toUpperCase() || 'TOKEN', mint = $('mMint').value.trim(), mc = Number($('mMc').value);
+    const o = Object.assign({mint: mint || undefined, symbol: sym, mark: mc}, readTicket());
+    const p = Paper.open(App.paper, o, Date.now());
+    if (mint && !App.tokens.has(mint)) App.tokens.set(mint, {mint, name: sym, symbol: sym, mc, hist: [[Date.now(), mc]]});
+    rpcSync(); App.selected = p.mint;
+    $('mSym').value = ''; $('mMc').value = ''; $('mMint').value = '';
+    setMsg('mMsg', 'Added ' + sym + ' at cap ' + mc + ' SOL.');
+  })();
+});
+$('resetBtn').addEventListener('click', guard(() => { App.paper = Paper.create(Date.now()); setMsg('tMsg', 'Paper account reset to 5 SOL.'); }));
+$('tRotate').addEventListener('change', () => { App.rotate = $('tRotate').checked; render(); });
+document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => {
+  $('tSize').value = b.getAttribute('data-size');
+  setMsg('tMsg', 'Paper order size: ' + $('tSize').value + ' SOL');
+}));
+const windowLabel = document.createElement('small');
+windowLabel.setAttribute('role','status');
+$('tfs').after(windowLabel);
+document.querySelectorAll('#tfs button').forEach(b => b.addEventListener('click', () => {
+  App.win = Number(b.getAttribute('data-win'));
+  windowLabel.textContent = 'Chart window: ' + b.textContent;
+  document.querySelectorAll('#tfs button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+setInterval(() => {
+  const now = Date.now(); let changed = false;
+  App.paper.positions.slice().forEach(p => { const r = Paper.signal(p, markFor(p), now); if (r) { closePos(p.id, markFor(p), r); changed = true; } });
+  if (changed) render();
+}, 5000);
+
+window.GhostTerminal = {Paper, App, render};
+if (App.wantFeed) { connect(); setFeed('Reconnecting...'); } else setFeed('Feed off');
+render();
+</script>
 </body>
 </html>
