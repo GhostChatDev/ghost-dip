@@ -124,6 +124,9 @@ th{color:var(--muted);border-bottom-color:var(--line)}td{border-bottom-color:var
 .coin{background:var(--track);color:var(--blue2)}
 .dot.live{box-shadow:none}
 @media(max-width:760px){.stat b{font-size:21px;white-space:nowrap}.stat{padding:14px 12px}.chart{height:230px}}
+/* An iPhone zooms the page in when a field has letters under 16px, and stays zoomed in. */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>

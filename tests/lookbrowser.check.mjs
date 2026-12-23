@@ -1,0 +1,113 @@
+// The look of the pages in a real browser: no zoom jump on a phone, text lined up, and colours a person can read in light and dark.
+// Run by hand and before a push: node --test tests/lookbrowser.check.mjs (needs Playwright, like phonebrowser.check.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {desk,report} from '../desk.mjs';
+import {book} from '../strategy.mjs';
+
+let chromium;
+try{({chromium}=await import('playwright'));}
+catch{try{({chromium}=await import('/opt/ghost-check/node_modules/playwright/index.mjs'));}catch{throw Error('Playwright is missing: the look check needs it');}}
+const KEY='test-admin-key-0123456789abcdef',coin='C'.repeat(44),t0=Date.now();
+const books={since:t0-864e5,aiCost:0.0312,rows:['+20/-8','+30/-10','+40/-12','+80/-20'].map((name,i)=>({name,main:!i,closed:128*(i+1),wins:51*i,net:1.5-i,netAfterAi:[12.05,3.1,-4.25,-101.4][i],drop:2.5*i}))};
+const snap=()=>({testBooks:books,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+  [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
+  running:true,busy:false,message:'Scanning',at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
+const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
+const PHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true},WIDE={viewport:{width:1280,height:800}};
+const usdc={owner:null,wc:null,view:()=>({owner:true,jupiter:true,limits:{perTrade:1,perDay:5,slippageBps:100},spent:0,open:null,log:[]})};
+const {server,url}=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,portfolio:history,usdc});
+const browser=await chromium.launch();
+test.after(async()=>{await browser.close();server.close();});
+async function openDesk(options,{owner=true,details=true}={}){
+  const ctx=await browser.newContext(options),page=await ctx.newPage();
+  await page.goto(url+(owner?'#'+KEY:''),{waitUntil:'networkidle'});
+  await page.waitForFunction(o=>document.getElementById('state').textContent.startsWith(o?'running':'private'),owner);
+  if(details)await page.locator('#details').click();
+  return page;
+}
+// An iPhone zooms the whole page in when a field with letters under 16px gets the focus, and stays zoomed in.
+const small=()=>[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea')]
+  .filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>(e.id||e.name||e.tagName)+' '+getComputedStyle(e).fontSize);
+
+test('Z1. no text field on the desk makes a phone zoom in, and a person can still zoom with two fingers',async()=>{
+  const page=await openDesk(PHONE);
+  assert.ok(await page.locator('.in').count()>=3);assert.deepEqual(await page.evaluate(small),[]);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).touchAction),'manipulation','a double tap on a button does not zoom');
+  assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable|maximum-scale/);
+  await page.context().close();
+});
+test('Z2. the same on every page of the small website',async()=>{
+  for(const file of ['desk-link.html','launch.html','terminal.html','pumpbot.html']){
+    const ctx=await browser.newContext(PHONE),page=await ctx.newPage();
+    await page.route('**/*',r=>r.request().url().startsWith('http://site.test/')?r.fulfill({contentType:'text/html',body:fs.readFileSync(new URL('../'+file,import.meta.url),'utf8')}):r.abort());
+    await page.goto('http://site.test/'+file+'?offline=1',{waitUntil:'domcontentloaded'});
+    assert.deepEqual(await page.evaluate(small),[],file);
+    assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable|maximum-scale/,file);
+    await ctx.close();
+  }
+});
+test('Z3. nothing is wider than the screen on a very small phone, a phone on its side, or a page zoomed to 200%',async()=>{
+  for(const [name,width,height] of [['320 px',320,568],['on its side',844,390],['desktop at 200%',640,400]])for(const owner of [true,false]){
+    const page=await openDesk({viewport:{width,height}},{owner});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+(owner?' owner':' visitor'));
+    await page.context().close();
+  }
+});
+test('A1. text lines up: in every card the first words start on the same line, and the numbers of a table end on the same line',async()=>{
+  for(const [name,o] of [['phone',PHONE],['desktop',WIDE]]){
+    const page=await openDesk(o);
+    const bad=await page.evaluate(()=>{
+      const out=[],seen=e=>e.getBoundingClientRect().width>0;
+      const left=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getBoundingClientRect().left);};
+      for(const c of document.querySelectorAll('.right>.card,#legal')){
+        if(!seen(c)||c.id==='pscore')continue; // the score ring is centred on purpose
+        const edge=Math.round(c.getBoundingClientRect().left+parseFloat(getComputedStyle(c).paddingLeft)+1);
+        for(const e of c.querySelectorAll(':scope>.cap,:scope>.flow>.cap,:scope>p.sub,:scope>div.sub,.facts>.sub,:scope>table tr>:first-child'))
+          if(seen(e)&&e.textContent.trim()&&Math.abs(left(e)-edge)>2)out.push(c.id+': "'+e.textContent.slice(0,24)+'" is '+(left(e)-edge)+'px off');
+      }
+      const start=e=>Math.round(e.getBoundingClientRect().left),title=left(document.querySelector('#walletgraph .cap')),inset=e=>start(e)-start(e.closest('.card,header'));
+      for(const e of [document.querySelector('.logo'),document.getElementById('wgranges')])if(Math.abs(inset(e)-(title-start(document.getElementById('walletgraph'))))>2)out.push((e.id||e.className)+' is out of line');
+      if(Math.abs(left(document.getElementById('health'))-start(document.querySelector('.logo')))>2)out.push('the status line is out of line');
+      for(let i=1;i<5;i++){const ends=new Set([...document.querySelectorAll('#booktable tr')].map(tr=>{const r=document.createRange();r.selectNodeContents(tr.children[i]);return Math.round(r.getBoundingClientRect().right);}));
+        if(Math.max(...ends)-Math.min(...ends)>1)out.push('table column '+i+' ends at '+[...ends]);}
+      return out;
+    });
+    assert.deepEqual(bad,[],name);await page.context().close();
+  }
+});
+test('A2. the columns of the books table share the width: no gap bigger than a third of the table',async()=>{
+  const page=await openDesk(WIDE);
+  const w=await page.evaluate(()=>{const t=document.getElementById('booktable').getBoundingClientRect().width;return [...document.querySelectorAll('#booktable th')].map(h=>h.getBoundingClientRect().width/t);});
+  assert.ok(Math.max(...w)<=0.34,'widest column '+Math.max(...w).toFixed(2));await page.context().close();
+});
+test('C1. every word can be read: 4.5 to 1 or more against its background, in light and in dark',async()=>{
+  for(const colorScheme of ['light','dark'])for(const owner of [true,false]){
+    const page=await openDesk({...WIDE,colorScheme},{owner});
+    const bad=await page.evaluate(()=>{
+      const cv=document.createElement('canvas');cv.width=cv.height=1;const g=cv.getContext('2d',{willReadFrequently:true});
+      const over=(css,on)=>{g.fillStyle='rgb('+on+')';g.fillRect(0,0,1,1);g.fillStyle=css;g.fillRect(0,0,1,1);return [...g.getImageData(0,0,1,1).data].slice(0,3);};
+      const lum=c=>{const [r,b,l]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*b+.0722*l;};
+      const back=e=>{const chain=[];for(let n=e;n;n=n.parentElement)chain.unshift(getComputedStyle(n).backgroundColor);return chain.reduce((on,c)=>over(c,on),[255,255,255]);};
+      const out=new Set(),walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+      while(walk.nextNode()){const t=walk.currentNode,e=t.parentElement;if(!t.textContent.trim()||!e.getClientRects().length||e.closest('script,style,:disabled'))continue;
+        const bg=back(e),fg=over(getComputedStyle(e).color,bg),a=lum(fg),b=lum(bg),r=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        if(r<4.5)out.add(r.toFixed(2)+' "'+t.textContent.trim().slice(0,26)+'"');}
+      return [...out];
+    });
+    assert.deepEqual(bad,[],colorScheme+(owner?' owner':' visitor'));await page.context().close();
+  }
+});
+test('C3. the chosen time range can be told from the others, in light and in dark',async()=>{
+  for(const colorScheme of ['light','dark']){
+    const page=await openDesk({...PHONE,colorScheme});
+    const [a,b]=await page.evaluate(()=>['#wgranges button[aria-pressed=true]','#wgranges'].map(q=>getComputedStyle(document.querySelector(q)).backgroundColor.match(/\d+/g).slice(0,3).reduce((x,y)=>x+ +y,0)));
+    assert.ok(Math.abs(a-b)>=24,colorScheme+': '+a+' against '+b);await page.context().close();
+  }
+});
+test('C2. the page follows the light or dark setting of the phone, like Ghost Chat',async()=>{
+  const seen={};
+  for(const colorScheme of ['light','dark']){const page=await openDesk({...PHONE,colorScheme});seen[colorScheme]=await page.evaluate(()=>getComputedStyle(document.body).backgroundColor);await page.context().close();}
+  assert.equal(seen.light,'rgb(252, 249, 242)');assert.notEqual(seen.dark,seen.light);
+});

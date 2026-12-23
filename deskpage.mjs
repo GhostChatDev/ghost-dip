@@ -1,82 +1,92 @@
-// The desk page. Built to match design/reference.jpg (see DESIGN.md). All values come from the worker snapshot;
+// The desk page. Its look follows Ghost Chat, light and dark (see DESIGN.md). All values come from the worker snapshot;
 // a missing value shows "-". Scanned coins are hidden until the person presses "Show scanned coins".
 // Every service card shows the rule or prompt it works by (serviceRules.mjs, taken from the code that runs).
 import {SERVICE_RULES} from './serviceRules.mjs';
-export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#FCF9F2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#212524">
 <title>Ghost Dip Desk · trading bot wallet</title><style>
-:root{color-scheme:dark;--bg:#050B1E;--card:#0A1430;--line:#1C2850;--text:#F4F7FF;--muted:#93A4D1;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF4D73;--purple:#B49CFF;--warn:#FFC857;--track:#1A2650;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--gap:12px;--pad:16px}
-/* Base */
+/* The look of Ghost Chat: warm paper, one teal accent, the phone's own letters, round cards. Light or dark follows the device. */
+:root{color-scheme:light dark;--bg:#FCF9F2;--card:#FFFEFB;--sunk:#F5F0E3;--on:#FFFEFB;--line:rgba(31,30,29,.13);--line2:rgba(31,30,29,.22);--text:#1F1E1D;--muted:#56544E;--accent:#18747B;--accent2:#135E64;--soft:rgba(29,127,134,.1);--onaccent:#FFFFFF;--ok:#2D7A4D;--oksoft:rgba(45,122,77,.08);--bad:#B3382C;--badsoft:rgba(179,56,44,.07);--shadow:0 1px 2px rgba(31,30,29,.05);
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--gap:16px;--pad:20px}
+@media(prefers-color-scheme:dark){:root{--bg:#212524;--card:#2A2926;--sunk:#1A1D1C;--on:#3D3C38;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.18);--text:#F2F0EA;--muted:#B0AEA6;--accent:#4DB3BA;--accent2:#6CC6CC;--soft:rgba(77,179,186,.14);--onaccent:#0F2224;--ok:#5CB582;--oksoft:rgba(92,181,130,.1);--bad:#EE8576;--badsoft:rgba(238,133,118,.09);--shadow:0 1px 2px rgba(0,0,0,.3)}}
+/* Base. A double tap never zooms the page; two fingers always can. */
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0 auto;max-width:1240px;padding:0 20px 32px;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
-h1,h2,p{margin:0}b,.num,.bal,.move,#wgstats{font-variant-numeric:tabular-nums}
-.cap{color:var(--blue2);font:600 11px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}
-.sub{color:var(--muted);font-size:13px}
-a{color:var(--blue2)}
-/* Buttons, tags and fields: one shape, 44px tall so a thumb can hit them */
-button{font:600 13px/1.2 system-ui,sans-serif;color:var(--text);background:var(--track);border:1px solid #2B3A6E;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
-button:hover:not(:disabled){background:#24336A}button:focus-visible,.in:focus-visible,input:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
-.pill{display:inline-block;border:1px solid var(--line);border-radius:7px;padding:3px 9px;font:600 11px/1.5 var(--mono);letter-spacing:.04em;color:var(--muted);white-space:nowrap}
-.pill.ok{color:var(--ok);border-color:rgba(45,224,165,.45);background:rgba(45,224,165,.07)}.pill.bad{color:var(--bad);border-color:rgba(255,77,115,.45);background:rgba(255,77,115,.07)}
-button.pill{font:600 13px/1.2 system-ui,sans-serif;letter-spacing:0;color:var(--text);border-radius:10px;padding:0 14px}
-button.pill.bad{color:var(--bad)}
-.in{font:14px system-ui,sans-serif;color:var(--text);background:#070F26;border:1px solid var(--line);border-radius:10px;min-height:44px;width:100%;padding:0 12px;min-width:0}
-.in::placeholder{color:#6A7AA8}.in:disabled{opacity:.55}
-input[type=checkbox]{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--blue)}
-.tick{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-size:13px}
-.field{display:grid;gap:4px;color:var(--muted);font-size:12px;min-width:0}
-.form{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:10px;align-items:end;margin-top:12px}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
+body{margin:0 auto;max-width:1160px;padding:0 24px 40px;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}b{font-weight:600}b,.num,.bal,.move,#wgstats,#state{font-variant-numeric:tabular-nums}
+.cap{font-size:17px;line-height:1.35;font-weight:600;letter-spacing:-.01em}.cap small{display:block;color:var(--muted);font-size:13px;font-weight:400;letter-spacing:0}
+.cap.in2{font-size:14px;letter-spacing:0;margin-top:20px}
+.sub{color:var(--muted);font-size:14px}
+a{color:var(--accent)}
+/* Buttons, tags and fields: round, 44px tall so a thumb can hit them. Letters in a field are 16px: under that an iPhone zooms the page in. */
+button,input{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,button.pill{font-size:14px;line-height:1.2;font-weight:600;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover:not(:disabled){background:var(--soft)}button:focus-visible,.in:focus-visible,input:focus-visible,a:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+#signin,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:hover:not(:disabled),#usdcgo:hover:not(:disabled){background:var(--accent2)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:transparent;background:var(--oksoft)}.pill.bad,button.pill.bad,#botkill{color:var(--bad)}.pill.bad{border-color:transparent;background:var(--badsoft)}button.pill.bad{border-color:var(--bad)}
+.in{font-size:16px;line-height:1.3;color:var(--text);background:var(--bg);border:1px solid var(--line2);border-radius:12px;min-height:44px;width:100%;padding:0 14px;min-width:0}
+.in::placeholder{color:var(--muted);opacity:1}.in:disabled{opacity:.6}
+input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
+.tick{display:flex;gap:12px;align-items:flex-start;color:var(--muted);font-size:14px}
+.field{display:grid;gap:6px;color:var(--text);font-size:14px;font-weight:600;min-width:0}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:12px;align-items:end;margin-top:16px}
 .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 /* Top bar */
 .top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;margin-bottom:var(--gap);background:var(--bg);border-bottom:1px solid var(--line)}
-.top .cap{color:var(--muted);min-width:0}.top .acts{flex-wrap:nowrap;flex:none}
+.top .cap{min-width:0;color:var(--muted);font-size:14px;font-weight:400;letter-spacing:0}.top .acts{flex-wrap:nowrap;flex:none}
 /* Cards */
-.card,header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:var(--pad);min-width:0}
-.card.on{border-color:var(--ok)}
-.flow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:26px;margin-bottom:10px}.flow .cap,.flow .sub{min-width:0}
-.card>.cap{margin-bottom:10px}
+.card,header{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:var(--pad);min-width:0;box-shadow:var(--shadow)}
+.card.on{border-color:var(--accent)}
+.flow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:28px;margin-bottom:12px}.flow .cap,.flow .sub{min-width:0}.flow>.sub{text-align:right}.flow>.pill{flex:none}
+.card>.cap{margin-bottom:12px}.card>.cap.in2{margin-bottom:4px}
 /* Header: logo, name and state on the left, balance on the right */
-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:18px 20px;margin-bottom:var(--gap)}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:24px var(--pad);margin-bottom:var(--gap)}
 .id{display:flex;align-items:center;gap:16px;min-width:0}
-.logo{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none;border:1px solid var(--line)}
-.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;flex:none;background:var(--purple);color:#0b1030}.run:hover:not(:disabled){background:#C7B5FF}.run svg{width:24px;height:24px}
-h1{font-size:32px;line-height:1.15;letter-spacing:-.02em}h1 span{color:var(--blue)}
-.state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.logo{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none}
+.run,.run:hover:not(:disabled){background:var(--accent);color:var(--onaccent)}.run{width:56px;height:56px;border:none;padding:0;display:grid;place-items:center;flex:none}.run:hover:not(:disabled){background:var(--accent2)}.run svg{width:24px;height:24px}
+h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
+.state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
-.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1.1;letter-spacing:-.02em}.bal svg{display:block;width:200px;height:36px;margin:6px 0 6px auto}
-#health{color:var(--muted);font-size:13px;margin-bottom:var(--gap);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px var(--pad)}#health.ask{color:var(--text);font-size:16px;font-weight:600;border-color:var(--blue)}
+.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1.1;letter-spacing:-.025em}.bal svg{display:block;width:220px;height:36px;margin:8px 0 8px auto}
+#health{color:var(--muted);font-size:14px;margin-bottom:var(--gap);background:var(--sunk);border-radius:14px;padding:12px calc(var(--pad) + 1px)}#health.ask{color:var(--text);font-size:16px;font-weight:600;background:var(--soft)}
 #watch{margin-bottom:var(--gap)}
+/* The script names the line colours by hex; here each one gets the shade that reads well in light and in dark. */
+[stroke="#2DE0A5"]{stroke:var(--ok)}[stroke="#FF3B6B"]{stroke:var(--bad)}[stroke="#4C8DFF"]{stroke:var(--accent)}
+#cash[style*="45, 224, 165"],.chart span[style*="45, 224, 165"]{color:var(--ok)!important}#cash[style*="255, 59, 107"],.chart span[style*="255, 59, 107"]{color:var(--bad)!important}
 /* Page grid */
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);align-items:start}
 .col{display:grid;gap:var(--gap)}.right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap)}.wide{grid-column:1/-1}
 /* Service cards */
-.svc{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 10px;align-items:center;--c:var(--blue2)}.svc[data-k=feed],.svc[data-k=exec]{--c:var(--ok)}.svc[data-k=scan]{--c:var(--bad)}.svc[data-k=ai]{--c:var(--purple)}.svc[data-k=risk]{--c:var(--warn)}.svc[data-k=you]{--c:var(--muted)}
-.svc svg{grid-row:1/3;width:34px;height:34px;padding:8px;border-radius:9px;border:1px solid var(--line);background:#0E1A3D;stroke:var(--c);fill:none;stroke-width:2}
-.svc h2{font-size:15px;letter-spacing:.02em;color:var(--c)}.svc[data-k=you] h2{color:var(--text)}
-.svc .pill{padding:2px 7px;font-size:10px}
-.svc p{grid-column:2/-1;color:var(--muted);font-size:12px;line-height:1.4}.svc .hl,.svc .d,.svc .rule{grid-column:1/-1}.svc .hl{margin-top:8px;color:var(--c);font-size:13px;font-weight:600}.svc .d{font:12px/1.5 var(--mono)}.svc .hl:empty,.svc .d:empty{display:none}
-.svc .rule{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.svc{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:16px}
+.svc svg{grid-row:1/3;width:36px;height:36px;padding:9px;border-radius:50%;background:var(--soft);stroke:var(--accent);fill:none;stroke-width:2}
+.svc h2{font-size:15px;line-height:1.35;font-weight:600;text-transform:lowercase}.svc h2::first-letter{text-transform:uppercase}
+.svc .pill{padding:2px 8px;font-size:11px}
+.svc p{grid-column:2/-1;color:var(--muted);font-size:13px;line-height:1.45}.svc .hl,.svc .d,.svc .rule{grid-column:1/-1}.svc .hl{margin-top:12px;color:var(--text);font-weight:600}.svc .hl:empty,.svc .d:empty{display:none}
+.svc .rule{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 /* Numbers, bars, rows */
-.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}
-#wgranges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:340px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#070F26}#wgranges button{border:none;border-radius:8px;background:none;color:var(--muted);padding:0}#wgranges button[aria-pressed=true]{background:var(--track);color:var(--text)}
-#wgchart,#pfchart{display:block;width:100%;height:140px;margin:12px 0 10px}#pfchart{height:90px}#wgline,#pfline{vector-effect:non-scaling-stroke}
-.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}.step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.step b{display:block;font-size:11px}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
-.bar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 36px;gap:12px;align-items:center;min-height:30px}.bar b{text-align:right}.bar u{display:block;height:6px;border-radius:9px;background:var(--track);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--purple))}
-#stats .sub{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-#pscore{display:grid;align-content:start;justify-items:center;text-align:center}#pscore .flow{width:100%}
-.ring{display:grid;place-items:center;width:128px;height:128px;margin:4px 0 14px;border-radius:50%;background:conic-gradient(var(--ok) calc(var(--v,0)*1%),var(--track) 0)}.ring>div{display:grid;place-content:center;gap:4px;width:106px;height:106px;border-radius:50%;background:var(--card);text-align:center}.ring b{font-size:34px;line-height:1}.ring small{font-size:12px;line-height:1.2}
-#decide{margin-top:10px}
-.pos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}#poscoin{font-size:22px;line-height:1.2;margin-bottom:8px}#pos{margin-top:10px}
-table{width:100%;border-collapse:collapse}td{padding:5px 0;border-top:1px solid var(--line)}tr:first-child td{border-top:none}td:last-child{text-align:right}.move{font-size:32px;line-height:1.2;font-weight:700;color:var(--bad);margin-top:6px}.move.up{color:var(--ok)}
-.chart{position:relative;min-height:130px}.chart svg{width:100%;height:130px}.chart span{position:absolute;right:0;font:11px var(--mono);color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
-.scroll{max-height:280px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:8px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
-.tag{font:700 11px var(--mono);margin-right:8px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
-.facts{display:grid;gap:8px}.facts .sub{padding-left:10px;border-left:2px solid var(--line)}.facts .sub.ok{border-color:var(--ok)}.facts .sub.bad{border-color:var(--bad)}.facts .sub:empty{display:none}
-#account{display:grid;gap:12px;align-content:start}#account .cap{margin:0}/* A row whose control is hidden (visitor view) goes away with it. */
-#account .mode{justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-#booktable{font-size:14px}#booktable th{color:var(--muted);font-size:11px;font-weight:600;vertical-align:bottom;padding:0 0 6px 8px}#booktable td{white-space:nowrap;padding:8px 0 8px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:10px}
-#botcard>.sub{margin-top:6px}#botlog{max-height:340px}
-footer{margin:20px 0 12px;text-align:center}
-#legal{margin-top:0}#legal p{margin-top:8px;font-size:12px}#legal b{color:var(--text)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:14px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}
+#wgranges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;max-width:360px;padding:3px;border-radius:999px;background:var(--sunk)}#wgranges button{border:none;color:var(--muted);padding:0}#wgranges button[aria-pressed=true]{background:var(--on);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+#wgchart,#pfchart{display:block;width:100%;height:150px;margin:16px 0 12px}#pfchart{height:90px}#wgline,#pfline{vector-effect:non-scaling-stroke}
+.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}.step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.step b{display:block;font-size:12px}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:12px}
+.bar{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) 36px;gap:12px;align-items:center;min-height:32px;font-size:14px}.bar b{text-align:right}.bar u{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:var(--accent)}
+#stats .sub{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+#pscore{display:grid;align-content:start;justify-items:center;text-align:center}#pscore .flow{width:100%;text-align:left}
+.ring{display:grid;place-items:center;width:128px;height:128px;margin:4px 0 16px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--v,0)*1%),var(--line) 0)}.ring>div{display:grid;place-content:center;gap:4px;width:110px;height:110px;border-radius:50%;background:var(--card);text-align:center}.ring b{font-size:34px;line-height:1;letter-spacing:-.02em}.ring small{font-size:12px;line-height:1.2}
+#decide{margin-top:12px}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}#poscoin{font-size:20px;line-height:1.3;font-weight:600;margin-bottom:8px}#pos{margin-top:12px;font-size:14px}
+table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid var(--line)}tr:first-child td{border-top:none}td:last-child{text-align:right}.move{font-size:28px;line-height:1.2;font-weight:600;color:var(--bad);margin-top:8px;text-align:right}.move.up{color:var(--ok)}.move.none{display:none}
+.chart{position:relative;min-height:130px}.chart svg{width:100%;height:130px}.chart span{position:absolute;right:0;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:2px}
+.scroll{max-height:300px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:10px 0;font-size:14px;overflow-wrap:anywhere}.row:first-child{border-top:none}
+/* In the log every line starts at the same place, and a long line goes on under its own words. */
+.row:has(>.tag){padding-left:82px;text-indent:-82px}.tag{display:inline-block;width:82px;text-indent:0;font-size:12px;font-weight:600;color:var(--muted)}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--accent)}
+.facts .sub{padding:9px 0;border-top:1px solid var(--line)}.facts .sub:first-child{padding-top:0;border-top:none}.facts .sub:last-child{padding-bottom:0}.facts .sub.ok{color:var(--ok)}.facts .sub.bad{color:var(--bad)}.facts .sub:empty{display:none}
+#account{display:grid;gap:14px;align-content:start}#account .cap{margin:0}/* A row whose control is hidden (visitor view) goes away with it. */
+#account .mode{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
+@media(min-width:641px){#booktable{table-layout:fixed}}
+#botcard>.sub{margin-top:8px}#botcard .sub b,#legal b{color:var(--text)}#botlog{max-height:340px}
+footer{margin:24px 0 16px;text-align:center}
+#legal{margin-top:0}#legal p{margin-top:10px;font-size:13px}
 /* Default view is the wallet: balance, its line, the bot's state, the account. "Show paper desk details" puts the paper panels back.
    Nothing on the page animates except the balance number when the bot wallet goes up or down (see drawBot). */
 body.real #svc,body.real main .right>section:not(#portfolio){display:none}
@@ -88,50 +98,50 @@ body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppo
 body.details #pscore{display:grid}
 body.details #svc{display:grid}
 body.details main{grid-template-columns:230px minmax(0,1fr)}
-@media(min-width:901px){body.details main{grid-template-columns:260px minmax(0,1fr)}}
+@media(min-width:901px){body.details main{grid-template-columns:280px minmax(0,1fr)}}
 /* Phone and tablet: one column. */
 @media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.id>div{flex:1 1 100%;min-width:0}.run{flex:none}main section{min-width:0;overflow-wrap:anywhere}.pill{max-width:100%;white-space:normal}}
-@media(max-width:900px){body{padding:0 12px 24px}#wgchange{white-space:nowrap;flex:none}body.details #svc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:900px){body{padding:0 16px 32px}#wgchange,.top .pill{white-space:nowrap;flex:none}.id{flex-wrap:nowrap}.id>div{flex:1 1 auto}.id .run{order:3}body.details #svc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 /* Phone: logo, name and the run button on one line; the balance below, full width. */
-@media(max-width:640px){:root{--gap:10px;--pad:14px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between}.top .pill{flex:none;font-size:10px;letter-spacing:0;padding:3px 7px;white-space:nowrap}.top button{padding:0 11px;font-size:12.5px;min-width:0}
-header{grid-template-columns:minmax(0,1fr);gap:14px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.id .run{order:3;width:52px;height:52px}.logo{width:52px;height:52px}h1{font-size:23px}.state{margin-top:4px;gap:6px}
-.bal{text-align:left;padding-top:14px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:8px 0}
-body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:12px}#booktable th{font-size:10px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}}
+@media(max-width:640px){:root{--gap:12px;--pad:16px}body{padding:0 12px 24px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between;gap:8px}.top .pill{font-size:11px;padding:3px 8px}.top button{padding:0 14px;font-size:13px;min-width:0}
+header{grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
+.bal{text-align:left;padding-top:16px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:12px 0}
+body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
  <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="68" height="68"><button class="run" id="run" aria-label="Start or stop the paper loop" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1><span>Ghost Dip</span> Desk</h1><div class="state"><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div></div></div>
+  <div><h1>Ghost Dip Desk</h1><div class="state"><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div></div></div>
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" preserveAspectRatio="none" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><div id="wl">-</div><div class="sub" id="started">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
 <p class="sub" id="watch" hidden>Watch only: open your private link to control the bot.</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
- <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio · value over time</span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" preserveAspectRatio="none"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
+ <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio<small>Value over time</small></span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" preserveAspectRatio="none"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
  <section class="card" id="status"><div class="flow"><span class="cap">Bot status</span></div><div class="facts"><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div><div class="sub" id="books">-</div></div></section>
  <section class="card" id="account"><div class="flow" style="margin:0"><span class="cap">Account</span><span class="sub" id="who">not signed in</span></div>
 <div class="acts"><button type="button" class="pill" id="signin">Sign in with wallet</button><button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button></div>
 <div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
 <div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
 <label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
- <section class="card wide" id="bookscard" hidden><div class="cap">Paper books · same buys, other exits</div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
+ <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
- <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
- <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
- <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" preserveAspectRatio="none"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
- <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
+ <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
+ <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules<small>Score</small></span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
+ <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk<small>Position</small></span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio<small>Receipts on chain</small></span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" preserveAspectRatio="none"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
+ <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy<small>You sign in your own wallet</small></span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
 <div class="form"><label class="field" for="usdcmint">Coin address<input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"></label><label class="field" for="usdcusd">USDC<input id="usdcusd" class="in" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"></label><div class="acts"><button type="button" id="usdcgo">Prepare swap</button><button type="button" id="usdcdrop" hidden>Drop order</button></div></div>
 <div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
- <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC · its own server wallet</span><span class="pill" id="botpill">-</span></div>
+ <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC<small>Its own server wallet</small></span><span class="pill" id="botpill">-</span></div>
 <div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It uses the same entry and exit rules as the paper desk. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
 <div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
 <label class="tick" for="botack" style="margin-top:12px"><input type="checkbox" id="botack"><span>I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</span></label>
 <div class="acts" style="margin-top:12px"><button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
-<div class="sub" id="botmsg" aria-live="polite">-</div><div class="cap" style="margin-top:10px">Receipts on chain · newest first · scroll</div><div class="scroll" id="botlog" tabindex="0" role="log" aria-label="Receipts on chain, newest first"></div></section>
+<div class="sub" id="botmsg" aria-live="polite">-</div><div class="cap in2">Receipts on chain · newest first · scroll</div><div class="scroll" id="botlog" tabindex="0" role="log" aria-label="Receipts on chain, newest first"></div></section>
  <section class="card" id="pstats"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card" id="plog"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide" id="feedscan"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
@@ -141,7 +151,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
 <footer class="sub" id="foot">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
-<section class="card" id="legal"><div class="cap">Privacy · disclaimer · terms of use</div>
+<section class="card" id="legal"><div class="cap">Privacy<small>Disclaimer · terms of use</small></div>
 <p class="sub"><b>Experimental project.</b> Ghost Dip is an experiment that shows Ghost Code can build this kind of project. It is not a finished product, it comes with no promise, and it may stop or change at any time.</p>
 <p class="sub"><b>Risk.</b> Trading crypto can lose all the money you put in. Paper results and past results do not predict real ones. Bugs, fees, slippage, outages and scams (rug pulls, honeypot coins) lose money. Keys kept on a server can be stolen.</p>
 <p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
@@ -310,7 +320,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('pospill').textContent=p?'OPEN · STOP ARMED':'NO POSITION';$('pospill').className='pill '+(p?'ok':'');
   const rows=p?[['size',usd(p.cost)+' · '+(p.qty>=1e6?(p.qty/1e6).toFixed(2)+'M':p.qty.toPrecision(3))+' units'],['entry','$'+p.price.toPrecision(4)],['buy quote',p.quotes?'$'+p.quotes.buy.price.toPrecision(4)+(p.quotes.buy.router?' · '+p.quotes.buy.router:''):'-'],['sell quote',p.quotes?'$'+p.quotes.sell.price.toPrecision(4)+(p.quotes.sell.router?' · '+p.quotes.sell.router:''):'-'],['stop','−'+s.rules.stopLossPct+'% · before entry'],['take profit','+'+s.rules.takeProfitPct+'% over entry']]:[['size','-'],['entry','-'],['buy quote','-'],['sell quote','-'],['stop','−'+s.rules.stopLossPct+'%'],['take profit','+'+s.rules.takeProfitPct+'%']];
   $('pos').replaceChildren(...rows.map(([k,v])=>{const tr=el('tr');tr.append(el('td','sub',k),el('td','num',v));return tr;}));
-  $('move').textContent=p&&s.move!=null?pct(s.move):'-';$('move').className='move'+(s.move>0?' up':'');
+  $('move').textContent=p&&s.move!=null?pct(s.move):'-';$('move').className='move'+(!p||s.move==null?' none':s.move>0?' up':'');
   const chart=$('chart');chart.replaceChildren();
   const sp=s.spark||[];
   if(sp.length>=2){
