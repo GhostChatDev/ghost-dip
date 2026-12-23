@@ -340,7 +340,8 @@ terminal.on('line',raw=>{
   if(cmd==='live'){
     live=false;
     if(!armed(env)||!process.stdin.isTTY||state.live.owner&&state.live.owner!==env.WALLET_ADDRESS)return say('Live locked: check server settings, wallet and interactive terminal.');
-    const g=liveGate(state.paper,state.ai.spent);
+    // The whole AI cost, like the desk: today's part alone is 0 after midnight. An old saved total can miss a cost: the higher one counts.
+    const g=liveGate(state.paper,Math.max(aiTotal(state.ai),state.ai.spent));
     if(!g.ok)return say('Live locked: '+g.reason+'.');
     console.log(fs.readFileSync(new URL('./RISKS.md',import.meta.url),'utf8'));
     confirming=true;return say('After independent review, type exactly: [x] I read the risks and accept REAL SOL');

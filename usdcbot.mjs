@@ -12,7 +12,8 @@ const JUP='https://api.jup.ag/swap/v2',MARGIN=30;
 export const botBook=()=>({day:day(),daily:0,spent:0,pos:null,pending:null,log:[],failed:[],kill:false,halted:false,last:null,seen:{}});
 export function freshBot(b){
   const s=b??botBook();
-  if(s.day!==day()){s.day=day();s.daily=0;s.spent=0;s.halted=false;}
+  // A buy still waiting for the chain at midnight UTC can fill in the new day: it stays in the new day's spend (drop() gives it back).
+  if(s.day!==day()){s.day=day();s.daily=0;s.spent=s.pending?.side==='buy'&&Number.isFinite(s.pending.usd)?s.pending.usd:0;s.halted=false;}
   for(const k of ['daily','spent'])if(!Number.isFinite(s[k]))s[k]=0;
   if(!Array.isArray(s.log))s.log=[];if(!Array.isArray(s.failed))s.failed=[];if(!s.seen)s.seen={};
   if(s.daily<=-BOT_LIMITS.dailyLoss)s.halted=true; // the day's loss limit: no new buys until tomorrow
@@ -104,6 +105,7 @@ export async function settleBot(b,address,api=fetch){
   const usdc=(num(m.preTokenBalances,address,USDC)-num(m.postTokenBalances,address,USDC))*sign;
   const qty=(num(m.postTokenBalances,address,p.mint)-num(m.preTokenBalances,address,p.mint))*sign;
   if(!positive(usdc)||!positive(qty))throw Error('Unmatched fill');
+  freshBot(b); // the day may have changed while we asked the chain: a result counts for the day it is booked
   const f={time:Date.now(),mode:'bot',side:p.side,mint:p.mint,qty,usdc,price:usdc/qty,fee:m.fee/1e9,reason:p.reason,signature:p.signature};
   if(buy)b.pos={mint:p.mint,qty,raw:String(rawSum(m.postTokenBalances,address,p.mint)-rawSum(m.preTokenBalances,address,p.mint)),cost:usdc,price:usdc/qty,time:Date.now()};
   else{const pnl=usdc-b.pos.cost;f.pnl=Number(pnl.toFixed(6));b.daily=Number((b.daily+pnl).toFixed(6));b.last=p.mint;b.pos=null;}
