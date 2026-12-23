@@ -7,11 +7,11 @@ Wallet graph draws /portfolio history with working range buttons and empty state
 
 ## Done
 - One 8% stop + FEED age (strategy.mjs, desk.mjs, deskpage.mjs, new tests)
+- Wire wallet graph to /portfolio with ranges + empty state (deskpage.mjs, new test)
+- Bot-mode Start 403: locked test on main requires 200 + runner refusal — kept as is, explained
 
 ## Left
-- Wire wallet graph to /portfolio with ranges + empty state (deskpage.mjs, new test) (in progress)
-- Bot-mode Start refused 403 at desk (desk.mjs, new test)
-- Layout + buttons: check_app at phone/desktop, fix findings
+- Layout + buttons: check_app at phone/desktop, fix findings (in progress)
 - Docs update, full checks, see_app, final report
 
 ## Decisions
@@ -21,6 +21,8 @@ Wallet graph draws /portfolio history with working range buttons and empty state
 - The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
 
 ## Files touched
+- BUILD-PLAN.md
+- DESIGN.md
 - desk.mjs
 - deskpage.mjs
 - strategy.mjs

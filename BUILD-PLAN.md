@@ -43,9 +43,8 @@ Proof: new tests pass; existing exits/gate/safety tests still pass untouched.
 At ≤900px `body.details main` is one column; cards align, nothing clips at 360–430px; run button stays 60×60. Press every button in check_app: details toggle, run, paper/real, sign-in, bot switch, kill, copy addresses, ranges. Fix or hide anything dead for a visitor.
 Proof: check_app passes at phone/tablet/desktop; see_app screenshots compared with design/reference.jpg.
 
-**Step 4 — Close the bot Start hole (desk.mjs, new test).**
-Desk answers 403 to a Start while the bot is on, before it reaches the runner. `canStart` stays as the second line.
-Proof: new test sends the admin-key Start with bot on and gets 403; botmode/botroutes tests still pass.
+**Step 4 — Close the bot Start hole (desk.mjs, new test). — NOT DONE, and why:**
+`tests/startowner.test.mjs` is on main (locked) and asserts that a Start with the shared admin key while the bot is on gets 200 and is refused by the runner's `canStart`. Moving the refusal to the desk (403) would break that locked test, and tests on main are never weakened. The protection itself is real and tested: the loop never starts from the admin link while the bot is on. Changing where the refusal happens needs the owner's ok to change that test in a separate approved change.
 
 **Step 5 — Deploy always-on (owner step, money).**
 Render blueprint from `render.yaml`, secrets set only in the dashboard (`GHOST_ADMIN_KEY`, `OWNER_WALLET`; AI key optional). Paid instance — a disk needs one; check the current price on render.com before committing to it (not checked here). Then, on the live server: watch one full paper cycle and report feed age at buy, coins scanned/passed, one close with fee and slippage. Restart once: cash, journal and equity history must survive.
