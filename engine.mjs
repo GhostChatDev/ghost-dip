@@ -44,7 +44,9 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   const asked=async q=>{const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);return ok;};
-  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,onSafety,
+  const safetyChecks=[];
+  const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,
+    onSafety:verdict=>{safetyChecks.push(verdict);onSafety?.(verdict);},
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
   // The live loop passes its AI log: every answer the paid review wrote during THIS scan is recorded, one row per coin, with
@@ -60,7 +62,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     ai=[...by.values()];
   }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
-  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true}:{}),...(recorded?{ai:recorded}:{})},start);
+  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks}:{}),...(recorded?{ai:recorded}:{})},start);
   return result;
 }
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
@@ -189,7 +191,11 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
           else if(e.type==='tick'){
             running=true;paperSafety=d.paperSafety===true;
             const gate=approveFor(name,d,books,b,out.tapeHasAi,aiSpent);
-            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve:gate,paperSafety});
+            const checks=Array.isArray(d.safetyChecks)?d.safetyChecks:null;
+            const passed=new Set(checks?.filter(x=>x.ok).map(x=>x.mint));
+            const refused=new Set(checks?.filter(x=>!x.ok).map(x=>x.mint));
+            const approve=checks?q=>passed.has(q.mint)&&!refused.has(q.mint)&&gate(q):gate;
+            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,rules,running:()=>running,approve,paperSafety});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }
