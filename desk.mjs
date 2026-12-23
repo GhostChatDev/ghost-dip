@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {day,valid,eligible,RULES} from './strategy.mjs';
+import {day,valid,eligible,RULES,lossBlocks} from './strategy.mjs';
 import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
@@ -47,7 +47,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   // with an old price, then the rest; ties go to the most net buys.
   const rank=q=>eligible(q)?(isFresh(q)?3:2):1;
   const best=[...range].sort((a,c)=>rank(c)-rank(a)||((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
-  const tag=best?best.mint.slice(0,6)+'…: ':'';
+  const tag=best?best.mint.slice(0,6)+'…: ':'',lost=lossBlocks(b,now);
   let why;
   if(b.pos)why='holding a coin: no new buys until it is sold';
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
@@ -57,6 +57,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   else if(!best)why='no coin in the $8k–15k range right now';
   else if(!eligible(best))why=tag+failReason(best);
   else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
+  else if(lost.has(best.mint))why=tag+'sold at a loss less than 60 minutes ago, so it is skipped ('+Math.ceil((lost.get(best.mint)-now)/60000)+' min left)';
   else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
   else if(!isFresh(best))why=tag+'price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
   else why=tag+'passes the entry rules and has a fresh price; the bot buys only when its price is above the last scan and the re-check holds';

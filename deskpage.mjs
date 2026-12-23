@@ -73,6 +73,7 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0;border-top:1px solid 
 .facts{display:grid;gap:8px}.facts .sub{padding-left:10px;border-left:2px solid var(--line)}.facts .sub.ok{border-color:var(--ok)}.facts .sub.bad{border-color:var(--bad)}.facts .sub:empty{display:none}
 #account{display:grid;gap:12px;align-content:start}#account .cap{margin:0}/* A row whose control is hidden (visitor view) goes away with it. */
 #account .mode{justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#booktable{font-size:14px}#booktable th{color:var(--muted);font-size:11px;font-weight:600;vertical-align:bottom;padding:0 0 6px 8px}#booktable td{white-space:nowrap;padding:8px 0 8px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:10px}
 #botcard>.sub{margin-top:6px}#botlog{max-height:340px}
 footer{margin:20px 0 12px;text-align:center}
 #legal{margin-top:0}#legal p{margin-top:8px;font-size:12px}#legal b{color:var(--text)}
@@ -95,7 +96,7 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 @media(max-width:640px){:root{--gap:10px;--pad:14px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between}.top .pill{flex:none;font-size:10px;letter-spacing:0;padding:3px 7px;white-space:nowrap}.top button{padding:0 11px;font-size:12.5px;min-width:0}
 header{grid-template-columns:minmax(0,1fr);gap:14px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.id .run{order:3;width:52px;height:52px}.logo{width:52px;height:52px}h1{font-size:23px}.state{margin-top:4px;gap:6px}
 .bal{text-align:left;padding-top:14px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:8px 0}
-body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}}
+body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:12px}#booktable th{font-size:10px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
@@ -114,6 +115,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
 <div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
 <label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
+ <section class="card wide" id="bookscard" hidden><div class="cap">Paper books · same buys, other exits</div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
@@ -174,15 +176,15 @@ function drawPrivate(s){
   $('foot').textContent='Private desk. Not financial advice.';
   $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
-  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','wgempty','usdcdrop'])$(id).hidden=true;
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','wgstats'])$(id).textContent='';
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','wgempty','usdcdrop'])$(id).hidden=true;
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats'])$(id).textContent='';
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
   $('cash').style.color='';$('move').className='move';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
-  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog'])$(id).replaceChildren();
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows'])$(id).replaceChildren();
   for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
   $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;
   $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
@@ -250,6 +252,12 @@ function draw(s){
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);
   $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
+  const bt=s.testBooks;$('bookscard').hidden=!bt;
+  if(bt){
+    $('bookrows').replaceChildren(...bt.rows.map(r=>{const tr=el('tr'),drop=usd(-r.drop||0);
+      tr.append(el('td','',r.name+(r.main?' *':'')),el('td','num',String(r.closed)),el('td','num',String(r.wins)),el('td','num '+(r.netAfterAi>0?'ok':r.netAfterAi<0?'bad':''),usd(r.netAfterAi)),el('td','num',drop));return tr;}));
+    $('booknote').textContent='+20/-8 = sell at 20% up or 8% down. * the book in use. Finished trades since '+new Date(bt.since).toLocaleDateString()+'. All books share one AI cost, '+costTxt(bt.aiCost)+': it was paid once but is taken off every row, so do not add the rows up. Worst drop = the biggest fall of the profit from its best point, before AI cost. A test book buys only when the book in use buys. The bot never changes a setting by itself.';
+  }
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   // The line under the balance: in bot mode it is the bot wallet's real USDC balance (up and down with the wallet); otherwise settled paper profit.
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;

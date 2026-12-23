@@ -64,7 +64,9 @@ test('412 px, hosted, a visitor: the private message shows, the cards keep their
 const {report}=await import('../desk.mjs');
 const {book}=await import('../strategy.mjs');
 const coin='C'.repeat(44),t0=Date.now();
-const full=()=>({...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+// Wide numbers, so the books table is measured at its worst.
+const books={since:t0-864e5,aiCost:0.0312,rows:['+20/-8','+30/-10','+40/-12','+80/-20'].map((name,i)=>({name,main:!i,closed:1284,wins:512,net:-1234.5,netAfterAi:-1234.56,drop:1310.77}))};
+const full=()=>({testBooks:books,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers in the last minute',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5,why:'',on:true}),
   running:true,busy:false,message:'Scanning',at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
@@ -85,6 +87,7 @@ test('tidy layout at phone, tablet and desktop size, and a logo without words',a
     await page.goto(url+hash,{waitUntil:'networkidle'});
     if(wide)await page.addStyleTag({content:'*{letter-spacing:.06em!important}'});
     await page.waitForFunction(h=>document.getElementById('state').textContent.startsWith(h?'running':'private'),hash);
+    assert.equal(await page.locator('#booktable').isVisible(),!!hash,who+': the books table is for the owner only');
     for(const open of [false,true]){
       if(open)await page.locator('#details').click();
       const bad=await page.evaluate(()=>{

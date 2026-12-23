@@ -26,11 +26,12 @@ const row={mint:SCANNED,cap:11000,buys:30,sells:5,change:20,volume:2000,price:0.
 const snapshot=(extra={})=>({...report(paper(),[row],null,null,[],[],null,[{mint:COIN,role:'decision',said:'BUY',pass:true,reason:'ai-reason',cost:0.01,at:now-91000}]),
   running:true,busy:false,message:'secret-message',at:now,ai:0.01,balanceSol:null,
   portfolio:{closed:0,wins:0,net:0,fees:0,curve:[0],receipts:[{time:now,side:'buy',mint:REALCOIN,sol:0.005,fee:0,signature:SIG}],halted:false,daily:0,limits:{}},
-  bot:{on:false,armed:true,address:BOTWALLET,funds:{usdc:12.3456,sol:0.02},pos:null,log:[{side:'buy',mint:REALCOIN,usdc:1,signature:SIG}]},botWallet:[10,12.3456],botBooks:'Books: BUY 1.0000 USDC',...extra});
+  bot:{on:false,armed:true,address:BOTWALLET,funds:{usdc:12.3456,sol:0.02},pos:null,log:[{side:'buy',mint:REALCOIN,usdc:1,signature:SIG}]},botWallet:[10,12.3456],botBooks:'Books: BUY 1.0000 USDC',
+  testBooks:{since:now-864e5,aiCost:0.25,rows:[{name:'+20/-8',main:true,closed:3,wins:2,net:64.46,netAfterAi:64.21,drop:1.5},{name:'+80/-20',main:false,closed:2,wins:0,net:-41.12,netAfterAi:-41.37,drop:43.19}]},...extra});
 const state={paper:paper(),bot:{pos:null,log:[]},history:[{t:now-1000,cash:77.77,pos:0,total:77.77,bot:12.3456}],ai:{total:0.01}};
 const usdcView=()=>({owner:true,jupiter:true,limits:{perTrade:1,perDay:5,slippageBps:100},spent:3.21,open:{mint:REALCOIN,usd:1,at:now,signature:SIG},log:[{time:now,usdc:1,qty:5,mint:REALCOIN,signature:SIG}]});
 const REAL=[BOTWALLET,'12.3456',REALCOIN,SIG,'Books:','3.21'];
-const PAPER=[COIN,SCANNED,'77.77','paper-reason','ai-reason','secret-message'];
+const PAPER=[COIN,SCANNED,'77.77','64.21','41.37','43.19','paper-reason','ai-reason','secret-message'];
 
 async function open(t,{owner=address,snap=snapshot,adminKey=ADMIN}={}){
   const calls=[],auth=createAuth({owner});
@@ -163,13 +164,27 @@ test('page: a visitor reads the private message, and the cards keep their titles
   for(const title of TITLES)assert.ok(p.el('svc').children.some(c=>c.children.some(x=>x.textContent===title)),title);
 });
 
+test('page: the owner sees the paper books in a table; a visitor does not get the card at all',()=>{
+  const p=page();
+  p.draw(snapshot({viewer:'owner',usdc:null,wc:null}));
+  assert.equal(p.el('bookscard').hidden,false);
+  assert.deepEqual(p.el('bookrows').children.map(r=>r.children.map(c=>c.textContent)),[['+20/-8 *','3','2','$64.21','-$1.50'],['+80/-20','2','0','-$41.37','-$43.19']]);
+  assert.deepEqual(p.el('bookrows').children.map(r=>r.children[3].className),['num ok','num bad'],'a profit is green, a loss is red');
+  assert.match(p.el('booknote').textContent,/Worst drop = the biggest fall of the profit from its best point, before AI cost/);
+  assert.match(p.el('booknote').textContent,/book in use.*AI cost.*\$0\.25.*never changes a setting by itself/);
+  p.draw({viewer:'public',wc:null});
+  assert.equal(p.el('bookscard').hidden,true);assert.equal(p.el('bookrows').children.length,0);
+  p.draw(snapshot({viewer:'owner',usdc:null,wc:null,testBooks:undefined}));
+  assert.equal(p.el('bookscard').hidden,true,'no numbers from the server, no empty card');
+});
+
 test('page: when the login ends, every number, coin and trade is wiped from the screen',async()=>{
   const p=page();
   p.draw(snapshot({viewer:'owner',usdc:usdcView(),wc:null}));
   assert.match(p.el('cash').textContent,/77\.77/);assert.match(p.shown(),/ai-reason/);
   p.draw({viewer:'public',wc:null});
   const left=p.shown();
-  for(const w of ['77.77','CCCC','DDDD','BBBB','RRRR','SSSS','12.34','3.21','paper-reason','ai-reason','secret-message'])assert.ok(!left.includes(w),'still on the page: '+w);
+  for(const w of ['77.77','64.21','41.37','43.19','taken off every row','CCCC','DDDD','BBBB','RRRR','SSSS','12.34','3.21','paper-reason','ai-reason','secret-message'])assert.ok(!left.includes(w),'still on the page: '+w);
   assert.equal(p.el('spark').points,'');
   p.draw(snapshot({viewer:'owner',usdc:usdcView(),wc:null}));
   assert.match(p.el('cash').textContent,/77\.77/,'signing in again brings it back');

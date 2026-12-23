@@ -18,6 +18,7 @@ import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
 import {nextBot,botGate,botView,canStart} from './botmode.mjs';
+import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView} from './portfolio.mjs';
@@ -49,6 +50,8 @@ aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
 // from then, so both books cover the same time. Nothing is made up for the days before.
 if(!state.rules)state.rules=shadowBook(state.paper);
+// state.tests = the test books (testbooks.mjs): the paper book's buys with other exits. They never count for the live gate.
+const tests=testBooks(state,aiTotal(state.ai));
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
 // state.bot = the USDC bot's own book (real money, its own server wallet). It is never mixed with the paper book.
@@ -108,6 +111,7 @@ async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
   if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running,undefined,true))save();}catch{}}
+  if(await exitTests(tests,feed,mint,()=>running))save();
   if(b.pos?.mint!==mint)return;
   try{const why=await exitFromTrade(b,feed,mint,()=>running,undefined,true);if(why){
     if(why==='creator sold')lastSafety={mint,ok:false,why,at:Date.now()};
@@ -121,12 +125,17 @@ function ensureFeed(){
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
-  feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null});
+  feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
   void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
 const smartState={blocked:null};
+// The other paper books (rules only, test books) may hold other coins than the paper book. Their coins are watched too, and get a backup
+// price every 5 s on a timer of their own, so a slow AI answer never makes it old. The paper book never sees these rows. Paper mode only.
+const others=()=>live||botOn?[]:otherCoins(state);
+let heldRows=[];
+const backupTimer=setInterval(()=>{if(running)void backupPrices(others(),feed,heldRows).then(rows=>{heldRows=rows;});},5000);
 // Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
 // Rows from the last scan are used when the feed has no price for the held coin.
 const lastPrice=pos=>pos?(feed?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
@@ -205,7 +214,7 @@ async function tick(){
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
-        paperSafety:true,onSafety,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
+        paperSafety:true,onSafety,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -227,7 +236,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);feedLink?.stop();terminal?.close();server?.close();}
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);feedLink?.stop();terminal?.close();server?.close();}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   // A real position or order in the saved state. On your own machine the desk still refuses: reconcile in the terminal first.
@@ -255,7 +264,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?aiState(state.ai,aiKey()).why:'',on:paid&&hosted}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?aiState(state.ai,aiKey()).why:'',aiOn:paid&&hosted,balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){

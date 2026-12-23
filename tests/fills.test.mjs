@@ -74,8 +74,8 @@ test('F5. both quotes: bought at the quoted buy price, not the DEX Screener pric
   assert.notEqual(b.pos.price,1e-5*1.01,'not the DEX Screener price with the old 1% slippage');
   assert.equal(b.log[0].price,1.25e-5);
   assert.ok(Math.abs(b.pos.quotes.buy.price-1.25e-5)<1e-12&&Math.abs(b.pos.quotes.sell.price-1.2e-5)<1e-12);
-  const gross=b.pos.cost,fee=gross*0.0225+0.02;
-  assert.equal(gross,5);assert.ok(Math.abs(b.pos.qty-(gross-fee)/1.25e-5)<1e-6,'the 2.25% fee and $0.02 still count');
+  const gross=b.pos.cost,fee=gross*0.01+0.02; // the quoted price is already after the 1.25% pool fee (tests/quotefee.test.mjs)
+  assert.equal(gross,5);assert.ok(Math.abs(b.pos.qty-(gross-fee)/1.25e-5)<1e-6,'1% and $0.02 are added, the pool fee is not charged twice');
 });
 
 // The shared decide() (live paper loop and replay) with fresh-priced rows, the way the live feed gives them.

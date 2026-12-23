@@ -101,6 +101,9 @@ export function liveGate(b,aiSpent=0){
 }
 // Honest paper entry: a buy quote and a sell-back quote from Jupiter (GET /swap/v2/order, no key, quote only: no taker, so no
 // transaction is returned). Tokens have 6 decimals, SOL 9. Prices are USD per token. Any failure gives null: nothing is guessed.
+// The pool's own fee on the Pump.fun curve. A Jupiter quote is already after it (measured: tests/quotefee.test.mjs), so a fill at
+// a quoted price must not pay it again.
+export const POOL_FEE=0.0125;
 export const QUOTE_BAND=1.5; // the quoted buy price must be within 1.5x (up or down) of the price seen on the scan
 export const stakeUsd=(b,r=RULES)=>Math.min(r.stake,b.cash*r.stakePct);
 const JUP='https://api.jup.ag/swap/v2/order',WSOL='So11111111111111111111111111111111111111112';
@@ -123,12 +126,35 @@ export async function jupQuote({mint,usd,solUsd,api=fetch}){
 function paper(b,q,side,reason,r=RULES,quotes=null){
   const buy=side==='buy',price=buy&&quotes?quotes.buy.price:q.price*(buy?1.01:0.99);
   const gross=buy?stakeUsd(b,r):price*b.pos.qty;
-  const fee=gross*0.0225+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
+  // 2.25% = the pool fee and 1% on top. A quoted buy has the pool fee in its price; a market price (every sale, replay) does not.
+  const fee=gross*(buy&&quotes?0.0225-POOL_FEE:0.0225)+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
   if(!positive(qty)||!positive(gross))throw Error('Invalid fill');
   const time=Date.now();
   if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross,...(quotes?{quotes}:{})};}
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
+}
+// After a losing sale a paper book does not buy that coin again for 60 minutes. A loss is what is left after the fees of both
+// sides, whatever the exit reason. Read from the book's own saved log, so it holds after a restart and in replay.
+// Returns the coins blocked now, with the time each block ends.
+export const LOSS_BLOCK_MS=3600000;
+export function lossBlocks(b,now=Date.now()){
+  const out=new Map();let cost=null;
+  for(const f of b.log??[]){
+    if(f?.mode!=='paper')continue;
+    if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
+    if(cost!==null&&f.price*f.qty-f.fee<cost&&now-f.time<LOSS_BLOCK_MS)out.set(f.mint,f.time+LOSS_BLOCK_MS);
+    cost=null;
+  }
+  return out;
+}
+// A test book (testbooks.mjs) makes the buy the paper book just made: the same coin at the same price, with its own cash. It keeps its
+// own limits: one coin at a time, not the last coin sold, not within 60 minutes of its own loss, cash from $10, its own daily loss.
+export function copyBuy(b,pos,lossUsd){
+  rollover(b);
+  if(b.pos||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<200))return false;
+  // With no quote the price paid already has the 1% slippage in it, and paper() adds it again.
+  paper(b,{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',RULES,pos.quotes??null);return true;
 }
 // A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
 export const MAX_PRICE_AGE_MS=5000;
@@ -177,14 +203,16 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
-  let refusal=null;
+  const lost=liveOrder?null:lossBlocks(b); // paper only
+  let refusal=null,skipped=false;
   const q=candidates.find(c=>{
+    if(lost?.has(c.mint)){skipped=true;return false;}
     if(opts.fresh&&!freshPrice(c))return false;
     const check=opts.paperSafety?.(c.mint);
     if(check&&!check.ok){refusal??=check.why;return false;}
     return true;
   });
-  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
+  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':skipped?'Coin was sold at a loss less than 60 minutes ago: no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
   if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
