@@ -18,7 +18,7 @@ export async function botCycle(ctx){
   const funds=await botFunds(key.address,api); // null = node unreadable: no new buys, exits still run
   let refused=null;
   const order=async(q,side,why)=>{
-    const r=await swap(b,{side,mint:q.mint,usd:side==='buy'?BOT_LIMITS.perTrade:undefined,reason:why,q},{key,jupKey,save,api});
+    const r=await swap(b,{side,mint:q.mint,usd:side==='buy'?BOT_LIMITS.perTrade:undefined,reason:why,q},{key,jupKey,save,api,running});
     if(!r.ok)refused=r.why;
   };
   const text=await step(b,rows,approve,refresh,running,order,canBuyWith(funds),{usd:true,fresh:true,feedDown:!feedUp,

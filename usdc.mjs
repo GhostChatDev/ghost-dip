@@ -40,7 +40,8 @@ export async function prepare({owner,mint,usd,spentToday,open},key,api=fetch){
 export function receipt(tx,{owner,mint}={}){
   const m=tx?.meta;
   if(!m||m.err!==null||!Array.isArray(m.preTokenBalances)||!Array.isArray(m.postTokenBalances))return null;
-  if(!tx.transaction?.message?.accountKeys?.includes(owner))return null;
+  // With `jsonParsed` the node writes each account as {pubkey,signer,...}; with `json` as plain text.
+  if(!tx.transaction?.message?.accountKeys?.some(k=>(typeof k==='string'?k:k?.pubkey)===owner))return null;
   const held=(rows,token)=>rows.filter(t=>t.owner===owner&&t.mint===token).reduce((s,t)=>s+(Number(t.uiTokenAmount?.uiAmount)||0),0);
   const usdc=held(m.preTokenBalances,USDC)-held(m.postTokenBalances,USDC);
   const qty=held(m.postTokenBalances,mint)-held(m.preTokenBalances,mint);

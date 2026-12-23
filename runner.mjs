@@ -11,7 +11,7 @@ import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth} from './auth.mjs';
-import {fresh as usdcFresh} from './usdcdesk.mjs';
+import {fresh as usdcFresh,openView} from './usdcdesk.mjs';
 import {LIMITS as USDC_LIMITS} from './usdc.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 import {botBook,freshBot} from './usdcbot.mjs';
@@ -297,9 +297,10 @@ if(dashboard){
     portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:env.OWNER_WALLET,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
-      view:()=>({owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
-        open:state.usdc.open?{mint:state.usdc.open.mint,usd:state.usdc.open.usd,at:state.usdc.open.at,signature:state.usdc.open.signature??null}:null,
-        log:state.usdc.log.slice(-20).reverse()})}});
+      // usdcFresh first: after midnight, and when an unsigned order is too old, the page must not wait for a click to show it.
+      view:()=>{usdcFresh(state.usdc);return {owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
+        open:openView(state.usdc.open),last:state.usdc.last??null,
+        log:state.usdc.log.slice(-20).reverse()};}}});
   server=local.server;
   if(hosted){
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to see the desk and to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: the private link is off'+(env.OWNER_WALLET?', only the owner wallet can open the desk.':' and OWNER_WALLET is not set, so nobody can open the desk.')));

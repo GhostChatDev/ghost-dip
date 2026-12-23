@@ -54,4 +54,4 @@ jobs:
       - name: Run the phone desk check (real browser, 412px)
         run: node --test tests/phonebrowser.check.mjs
       - name: Run the look and wallet sign-in checks (real browser)
-        run: node --test tests/lookbrowser.check.mjs tests/signinbrowser.check.mjs
+        run: node --test tests/lookbrowser.check.mjs tests/signinbrowser.check.mjs tests/usdcbrowser.check.mjs
