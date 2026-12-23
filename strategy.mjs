@@ -193,6 +193,9 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     const ratio=quotes.buy.price/next.price;
     if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
+  // The last look at the chain comes after the quotes, so a sale made while we waited for them still blocks the fill.
+  if(opts.confirm&&!await opts.confirm(next.mint))return 'Paper safety: creator unknown — no buy';
+  if(!running())return 'Stopped or pending';
   const checked=opts.paperSafety?.(next.mint);
   if(checked&&!checked.ok)return 'Paper safety: '+checked.why+' — no buy';
   if(opts.paperSafety&&!freshPrice(next))return 'Price too old or age unknown: no buy';

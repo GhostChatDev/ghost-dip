@@ -44,18 +44,19 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   const safetyChecks=[];
-  // The chain confirms no trade is missing, before the paid review and again after it. A "no" is recorded like any refusal.
-  const confirmed=async q=>{
-    if(!paperSafety||!confirm||await confirm(q.mint))return true;
-    const verdict={mint:q.mint,ok:false,why:'creator unknown'};safetyChecks.push(verdict);onSafety?.(verdict);
+  // The chain confirms no trade is missing, before the paid review and again after the quotes. A "no" is recorded like any refusal.
+  const confirmed=async mint=>{
+    if(!paperSafety||!confirm||await confirm(mint))return true;
+    const verdict={mint,ok:false,why:'creator unknown'};safetyChecks.push(verdict);onSafety?.(verdict);
     return false;
   };
   const asked=async q=>{
-    if(!await confirmed(q))return false;
+    if(!await confirmed(q.mint))return false;
     const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);
-    return ok&&confirmed(q);
+    return ok;
   };
   const result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,
+    confirm:paperSafety&&confirm?confirmed:null,
     onSafety:verdict=>{safetyChecks.push(verdict);onSafety?.(verdict);},
     refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
@@ -88,7 +89,7 @@ export async function scanBoth({shadow=null,quotesFor:qf=null,...scan}){
       const d=keepDex(scan.dex??[],shadow.pos?.mint??null);
       const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
       await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
-        approve:async q=>!scan.paperSafety||!scan.confirm||scan.confirm(q.mint),
+        confirm:scan.paperSafety?scan.confirm:null,
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
@@ -107,7 +108,7 @@ export function installClock(start){
 // One scan decision (paper). Same code the live paper loop runs every few seconds.
 // `quotes` (optional, live paper): async (row,usd) => {buy:{price},sell:{price}} or null. With it, a buy needs both quotes and fills
 // at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
-export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null}){
+export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null,confirm=null}){
   const d=keepDex(dex,b.pos?.mint);
   const all=rows??rowsFor(feed,d);
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
@@ -115,7 +116,7 @@ export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>tr
     const verdict=skip?.has(mint)?{ok:false,why:'refused in the recorded scan'}:safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
   }:null;
   return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{}),
-    paperSafety:check,paperExit:paperSafety?creatorExit(feed):null});
+    paperSafety:check,confirm,paperExit:paperSafety?creatorExit(feed):null});
 }
 // The quote function for the live paper loop: Jupiter quotes priced with the feed's SOL/USD. No SOL price, no quote.
 export const quotesFor=(feed,api=fetch)=>(q,usd)=>{

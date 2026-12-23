@@ -77,20 +77,20 @@ export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
   queue.push(...keep.sort((a,b)=>b.at-a.at).slice(0,200));
 }
 
-// A missed LAST trade leaves no hole in the chain, so ask the coin's own account how many tokens are left right now.
-// BondingCurve account (official Pump IDL): 8 bytes discriminator, then virtual_token_reserves u64 (6 decimals).
-// Any doubt (no account, error, different number) is "not confirmed", so there is no paper buy.
+// A count of tokens cannot show a sale and a buy that cancel out, so compare the transactions themselves: every successful
+// transaction that touched the coin's curve account, back to the launch, must be one the feed saw. Any doubt (no list,
+// launch not in it, more than 1000, one unknown transaction) is "not confirmed", so there is no paper buy.
 export async function confirmTrades(feed,mint,{fetchFn=fetch,http=URLS.rpcHttp}={}){
-  const curve=feed.curveOf(mint);
-  if(!curve||feed.headOf(mint)===null)return false;
+  const curve=feed.curveOf(mint),born=feed.launchOf(mint);
+  if(!curve||!born||feed.headOf(mint)===null)return false;
   try{
     const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[curve,{encoding:'base64',commitment:'confirmed'}]})});
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getSignaturesForAddress',params:[curve,{limit:1000,commitment:'confirmed'}]})});
     if(!res.ok)return false;
-    const data=Buffer.from((await res.json()).result.value.data[0],'base64');
-    if(data.subarray(0,8).toString('hex')!=='17b7f83760d8ac60')return false;
-    const head=feed.headOf(mint); // read after the wait: trades may have arrived
-    return head!==null&&Math.abs(Number(data.readBigUInt64LE(8))/1e6-head)<0.01;
+    const list=(await res.json()).result;
+    // Read the feed after the wait: trades may have arrived meanwhile.
+    return list.some(x=>x.signature===born)&&feed.headOf(mint)!==null&&
+      list.every(x=>x.err||x.signature===born||feed.sawTx(mint,x.signature));
   }catch{return false;}
 }
 

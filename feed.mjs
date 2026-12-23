@@ -13,7 +13,8 @@ export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Mat
 export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
   const curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
-  return {mint:m.mint,curve:address(curve)?curve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null,
+  return {mint:m.mint,curve:address(curve)?curve:null,...(typeof m.signature==='string'?{sig:m.signature}:{}), // sig = the launch transaction
+    creator:address(m.traderPublicKey)?m.traderPublicKey:null,
     reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
 
@@ -96,7 +97,7 @@ export function createFeed({max=FEED}={}){
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
     addToken(t){
-      const s=slot(t.mint);s.curve=t.curve??s.curve;
+      const s=slot(t.mint);s.curve=t.curve??s.curve;s.born=t.sig??s.born;
       if(address(t.creator)&&s.creator!==t.creator){
         s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
       }
@@ -125,6 +126,7 @@ export function createFeed({max=FEED}={}){
       const s=slot(t.mint);
       if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
       link1(s,t);
+      (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
@@ -138,6 +140,8 @@ export function createFeed({max=FEED}={}){
     trades(m){return [...(mints.get(m)?.trades||[])];},
     // Tokens left after the newest linked trade, or null when the chain has a hole. The chain itself must confirm it.
     headOf(m){const s=mints.get(m);return s&&complete(s)?s.head:null;},
+    launchOf(m){return mints.get(m)?.born??null;},
+    sawTx(m,sig){return !!mints.get(m)?.txs?.has(sig);},
     // Keep an observed creator sale even after its trade leaves the bounded tape.
     safetyOf(m,now=Date.now()){
       const s=mints.get(m);

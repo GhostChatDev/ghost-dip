@@ -9,7 +9,7 @@ const A='A'.repeat(44),B='D'.repeat(44),creator='B'.repeat(44),curve='E'.repeat(
 const wallet=i=>'C'.repeat(43)+'ABCDEFGHJKLMNPQRSTUVW'[i];
 
 // Two safe-looking coins with rising prices; A has one more buy, so it is the first choice.
-async function live({confirm=null,unsafeA=false}={}){
+async function live({confirm=null,unsafeA=false,quotes=null}={}){
   const clock=installClock(start),events=[],b=book(55),feed=createFeed(),reserve={[A]:1e9,[B]:1e9};
   tapFeed(feed,(type,data,t=Date.now())=>events.push({type,data,t}));
   const trade=(mint,i,price)=>{
@@ -17,7 +17,7 @@ async function live({confirm=null,unsafeA=false}={}){
     assert.equal(feed.ingest({mint,sig:mint[0]+i,wallet:wallet(i),side:'buy',sol:1,tokens:1/price,price,time:Date.now(),reserve:reserve[mint]}),true);
   };
   let calls=0;
-  const tick=()=>scanPaper({rec:{record:(type,data,t)=>events.push({type,data,t})},b,feed,feedUp:true,paperSafety:true,confirm,
+  const tick=()=>scanPaper({rec:{record:(type,data,t)=>events.push({type,data,t})},b,feed,feedUp:true,paperSafety:true,confirm,quotes,
     approve:async()=>{calls++;return true;}});
   try{
     feed.setSolUsd(100);
@@ -36,10 +36,16 @@ test('a coin the chain does not confirm is never reviewed or bought, live or in 
   assert.deepEqual((await replayRun(events)).sets.default.book.log,[]);
 });
 
-test('a trade found missing during the review blocks the fill',async()=>{
-  let n=0;
-  const {b,calls}=await live({confirm:async()=>++n%2===1});
+test('a trade found missing while waiting for quotes blocks the fill',async()=>{
+  let sold=false;
+  const {b,calls}=await live({confirm:async()=>!sold,quotes:async()=>{sold=true;return {buy:{price:1.07e-5},sell:{price:1.07e-5}};}});
   assert.equal(calls,1);assert.equal(b.pos,null);
+});
+
+test('when the chain refuses the first coin, replay ends the scan too, as live did',async()=>{
+  const {b,events}=await live({confirm:async mint=>mint!==A});
+  assert.equal(b.pos,null);
+  assert.deepEqual((await replayRun(events)).sets.default.book.log,[]);
 });
 
 test('replay skips the coin live skipped and buys the next one, as live did',async()=>{
@@ -48,18 +54,17 @@ test('replay skips the coin live skipped and buys the next one, as live did',asy
   assert.deepEqual((await replayRun(events)).sets.default.book.log,b.log);
 });
 
-test('the chain check compares the coin account with the newest trade seen',async()=>{
+test('the chain check needs every transaction back to the launch',async()=>{
   const feed=createFeed();
-  feed.addToken({mint:A,creator,curve,reserve:1000});
-  feed.ingest({mint:A,sig:'s',wallet:wallet(0),side:'buy',sol:1,tokens:10,price:0.1,time:Date.now(),reserve:990});
-  const account=left=>async()=>{
-    const d=Buffer.alloc(49);Buffer.from('17b7f83760d8ac60','hex').copy(d);d.writeBigUInt64LE(BigInt(left*1e6),8);
-    return {ok:true,json:async()=>({result:{value:{data:[d.toString('base64'),'base64']}}})};
-  };
-  assert.equal(await confirmTrades(feed,A,{fetchFn:account(990)}),true);
-  assert.equal(await confirmTrades(feed,A,{fetchFn:account(1000)}),false,'a last trade we never saw, such as a creator sale');
+  feed.addToken({mint:A,creator,curve,sig:'born',reserve:1000});
+  feed.ingest({mint:A,sig:'s1:3',wallet:wallet(0),side:'buy',sol:1,tokens:10,price:0.1,time:Date.now(),reserve:990});
+  const chain=(...list)=>({fetchFn:async()=>({ok:true,json:async()=>({result:list.map(x=>typeof x==='string'?{signature:x,err:null}:x)})})});
+  assert.equal(await confirmTrades(feed,A,chain('s1','born')),true);
+  assert.equal(await confirmTrades(feed,A,chain({signature:'x',err:{}},'s1','born')),true,'a failed transaction moved nothing');
+  assert.equal(await confirmTrades(feed,A,chain('sale','buyback','s1','born')),false,'a missed sale and buy that leave the count unchanged');
+  assert.equal(await confirmTrades(feed,A,chain('s1')),false,'the list does not reach the launch');
   assert.equal(await confirmTrades(feed,A,{fetchFn:async()=>{throw Error('offline');}}),false);
-  assert.equal(await confirmTrades(feed,B,{fetchFn:account(990)}),false,'unknown coin');
+  assert.equal(await confirmTrades(feed,B,chain('born')),false,'unknown coin');
 });
 
 test('a trade that arrives before the launch message still counts',()=>{
@@ -71,6 +76,7 @@ test('a trade that arrives before the launch message still counts',()=>{
 
 test('the coin account is read under the name the live feed uses',()=>{
   assert.equal(parseNewToken({txType:'create',mint:A,bondingCurveKey:curve}).curve,curve);
+  assert.equal(parseNewToken({txType:'create',mint:A,signature:'born'}).sig,'born');
 });
 
 test('the rules-only book also waits for the chain check',async()=>{
