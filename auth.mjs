@@ -32,9 +32,11 @@ export function createAuth({owner,now=Date.now,challengeMs=300000,sessionMs=12*3
     const [exp,rnd,sig]=nonce.split('.');
     if(!exp||!rnd||!sig||!/^\d+$/.test(exp)||Number(exp)<now())return false;
     const want=mac(exp+'.'+rnd);
-    return sig.length===want.length&&timingSafeEqual(Buffer.from(sig),Buffer.from(want))&&!used.has(nonce);
+    // Letters outside plain hex take more bytes than they count as characters, and timingSafeEqual throws on unequal bytes.
+    return /^[0-9a-f]{32}$/.test(sig)&&timingSafeEqual(Buffer.from(sig),Buffer.from(want))&&!used.has(nonce);
   };
   return {
+    hasOwner:b58dec(owner)?.length===32, // a real address, with no space or other text around it
     challenge(){
       const exp=String(now()+challengeMs),rnd=randomBytes(12).toString('hex');
       const nonce=exp+'.'+rnd+'.'+mac(exp+'.'+rnd);

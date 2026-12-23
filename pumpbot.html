@@ -95,6 +95,9 @@ legend{padding:0 6px;font-size:11px;font-weight:750;letter-spacing:.08em;text-tr
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:980px){.g-main,.g-2{grid-template-columns:1fr}}
 @media (max-width:640px){.top{padding:10px 12px}.view{padding:12px 12px 40px}.tabs{padding:10px 12px 0}.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi b{font-size:16px}.brand small{display:none}}
+/* An iPhone zooms the page in when a field has letters under 16px, and stays zoomed in. */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>

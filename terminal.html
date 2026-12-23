@@ -192,6 +192,9 @@ tbody tr:hover{background:#ffffff05}
   .panel{left:12px;right:12px;width:auto}
 }
 @media print{.side,.top,#toasts,.btn,.notice{display:none!important}.app{display:block}body{background:#fff;color:#000}.view{display:none!important}#v-reports{display:block!important}.card{border-color:#ccc;background:#fff}td,th{color:#000}}
+/* An iPhone zooms the page in when a field has letters under 16px, and stays zoomed in. */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}#wAdd{width:245px!important}}
 </style>
 </head>
 <body>
