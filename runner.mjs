@@ -59,6 +59,7 @@ state.usdc=usdcFresh(state.usdc??{});
 state.bot=freshBot(state.bot??botBook());
 const botKey=loadBotKey(env.BOT_WALLET_SECRET);
 const ownerWallet=ownerAddress(env.OWNER_WALLET); // the one place that reads the setting: sign-in, the USDC card and the bot use this
+const auth=createAuth({owner:ownerWallet});
 const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!env.JUPITER_API_KEY&&!!ownerWallet;
 let botOn=false,botFundsLast=null;
 // Set once the worker's prices exist (below): every save then records the value history.
@@ -274,7 +275,7 @@ if(dashboard){
     }
     else if(cmd==='start'&&!closing&&!busy&&!running){
       // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).
-      const m=canStart({bot:botOn,owner:extra?.owner===true});
+      const m=canStart({bot:botOn,owner:extra?.owner===true,walletOnly:hosted&&auth.hasOwner});
       if(!m.ok){say(m.say);}
       else {running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
     }
@@ -294,7 +295,7 @@ if(dashboard){
       const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,aiTotal(state.ai)),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
       live=m.live;say(m.say);
     }
-  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth:createAuth({owner:ownerWallet}),
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,
     portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:ownerWallet,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,

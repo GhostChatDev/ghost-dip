@@ -17,10 +17,11 @@ export function botGate(g,env={}){
   return {...g,ok,reason:ok?'ok (the owner lowered the gate to '+min+' paper closes)':'Need '+min+' paper closes (have '+(g?.closes??0)+')'};
 }
 // Who may press Start while the bot is on. When the bot is on, Start runs REAL USDC buys, so it is the owner's own
-// wallet session only: the shared admin link is not the owner. With the bot off, anyone who may use the desk may start paper.
-export function canStart({bot,owner}){
-  if(!bot)return {ok:true,say:''};
-  if(owner===true)return {ok:true,say:''};
+// wallet session only: the shared admin link is not the owner. With the bot off, Start is paper money.
+// `walletOnly` (the hosted desk with a usable OWNER_WALLET): paper too starts only from the owner's wallet; the link can still stop it.
+export function canStart({bot,owner,walletOnly=false}){
+  if(owner===true||!bot&&!walletOnly)return {ok:true,say:''};
+  if(!bot)return {ok:false,say:'Not started: only the owner wallet can start trading. Sign in with your wallet, then press Start.'};
   return {ok:false,say:'Not started: the bot is on, so Start would trade real USDC. Sign in with the owner wallet to start it. No order sent.'};
 }
 // The bot's swap asks Jupiter for the Metis router only (the one Jupiter program on the signing list). Other routers are
