@@ -199,7 +199,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
     const body=await readJson(req);
     if(!body)return deny(413);
-    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):deny(403);}
+    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):json(403,{ownerSet:!!opts.auth.hasOwner});} // says only whether an owner wallet is set, never which
     // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
     // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
     // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).

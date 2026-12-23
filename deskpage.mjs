@@ -19,9 +19,9 @@ h1,h2,p{margin:0}b{font-weight:600}b,.num,.bal,.move,#wgstats,#state{font-varian
 a{color:var(--accent)}
 /* Buttons, tags and fields: round, 44px tall so a thumb can hit them. Letters in a field are 16px: under that an iPhone zooms the page in. */
 button,input{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button,button.pill{font-size:14px;line-height:1.2;font-weight:600;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
-button:hover:not(:disabled){background:var(--soft)}button:focus-visible,.in:focus-visible,input:focus-visible,a:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
-#signin,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:hover:not(:disabled),#usdcgo:hover:not(:disabled){background:var(--accent2)}
+button,button.pill,.btn{font-size:14px;line-height:1.2;font-weight:600;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
+.btn{display:inline-grid;place-items:center;text-decoration:none}@media(hover:hover){button:hover:not(:disabled),.btn:hover{background:var(--soft)}}button:focus-visible,.in:focus-visible,input:focus-visible,a:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+#signin,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:active:not(:disabled),#usdcgo:active:not(:disabled){background:var(--accent2)}@media(hover:hover){#signin:hover:not(:disabled),#usdcgo:hover:not(:disabled){background:var(--accent2)}}
 .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .pill.ok{color:var(--ok);border-color:transparent;background:var(--oksoft)}.pill.bad,button.pill.bad,#botkill{color:var(--bad)}.pill.bad{border-color:transparent;background:var(--badsoft)}button.pill.bad{border-color:var(--bad)}
 .in{font-size:16px;line-height:1.3;color:var(--text);background:var(--bg);border:1px solid var(--line2);border-radius:12px;min-height:44px;width:100%;padding:0 14px;min-width:0}
@@ -43,7 +43,7 @@ input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:none;accent-colo
 header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:24px var(--pad);margin-bottom:var(--gap)}
 .id{display:flex;align-items:center;gap:16px;min-width:0}
 .logo{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none}
-.run,.run:hover:not(:disabled){background:var(--accent);color:var(--onaccent)}.run{width:56px;height:56px;border:none;padding:0;display:grid;place-items:center;flex:none}.run:hover:not(:disabled){background:var(--accent2)}.run svg{width:24px;height:24px}
+.run,.run:hover:not(:disabled){background:var(--accent);color:var(--onaccent)}.run{width:56px;height:56px;border:none;padding:0;display:grid;place-items:center;flex:none}.run:active:not(:disabled){background:var(--accent2)}.run svg{width:24px;height:24px}
 h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em}
 .state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
@@ -80,7 +80,7 @@ table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid 
 /* In the log every line starts at the same place, and a long line goes on under its own words. */
 .row:has(>.tag){padding-left:82px;text-indent:-82px}.tag{display:inline-block;width:82px;text-indent:0;font-size:12px;font-weight:600;color:var(--muted)}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--accent)}
 .facts .sub{padding:9px 0;border-top:1px solid var(--line)}.facts .sub:first-child{padding-top:0;border-top:none}.facts .sub:last-child{padding-bottom:0}.facts .sub.ok{color:var(--ok)}.facts .sub.bad{color:var(--bad)}.facts .sub:empty{display:none}
-#account{display:grid;gap:14px;align-content:start}#account .cap{margin:0}/* A row whose control is hidden (visitor view) goes away with it. */
+#account{display:grid;gap:14px;align-content:start}#account .cap{margin:0}#account .flow{display:block}#account .cap,#who{display:block;text-align:left}/* A row whose control is hidden (visitor view) goes away with it. */
 #account .mode{justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 #booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
 @media(min-width:641px){#booktable{table-layout:fixed}}
@@ -106,7 +106,7 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 @media(max-width:640px){:root{--gap:12px;--pad:16px}body{padding:0 12px 24px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between;gap:8px}.top .pill{font-size:11px;padding:3px 8px}.top button{padding:0 14px;font-size:13px;min-width:0}
 header{grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
 .bal{text-align:left;padding-top:16px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:12px 0}
-body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
+body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>*{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
@@ -122,6 +122,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
  <section class="card" id="status"><div class="flow"><span class="cap">Bot status</span></div><div class="facts"><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div><div class="sub" id="books">-</div></div></section>
  <section class="card" id="account"><div class="flow" style="margin:0"><span class="cap">Account</span><span class="sub" id="who">not signed in</span></div>
 <div class="acts"><button type="button" class="pill" id="signin">Sign in with wallet</button><button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button></div>
+<div class="acts" id="walletapps" hidden><a class="btn" id="inphantom" rel="noopener noreferrer">Open in Phantom</a><a class="btn" id="insolflare" rel="noopener noreferrer">Open in Solflare</a></div>
 <div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
 <div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
 <label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
@@ -438,15 +439,29 @@ async function loginWith(w){
   const c=await (await post('/auth/challenge')).json();
   const signed=await w.signMessage(new TextEncoder().encode(c.message),'utf8');
   const r=await post('/auth/login',{address,nonce:c.nonce,signature:b58(signed.signature||signed)});
-  if(!r.ok){$('who').textContent='this wallet is not the owner';return;}
+  if(!r.ok){
+    const no=await r.json().catch(()=>({}));
+    $('who').textContent=no.ownerSet===false?'No owner wallet is set on the server yet. In Render, set OWNER_WALLET to your public wallet address.':short(address)+' is not the owner wallet. Pick the owner wallet in your wallet app and try again.';return;
+  }
   key=(await r.json()).token;wallet=w;
   $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
   $('aikey').disabled=false;$('aisave').disabled=false;load();
 }
 $('signin').onclick=async()=>{
-  const w=window.solana||window.phantom&&window.phantom.solana;
-  if(!w||!w.signMessage){$('who').textContent='no Solana wallet in this browser. On a phone, open this page inside the browser of your wallet app (Phantom or Solflare), or use WalletConnect.';return;}
-  try{await loginWith(w);}catch{$('who').textContent='sign-in cancelled';}
+  // Phantom, Solflare and other wallets put themselves in the page under these names.
+  const w=[window.phantom&&window.phantom.solana,window.solflare,window.solana].find(x=>x&&x.signMessage);
+  if(!w){
+    // Safari and Chrome on a phone hold no wallet: the desk has to be opened inside the wallet app, where this button works.
+    // The link has the site's address only. The key of a private link never leaves this page.
+    const n=window.navigator||{},phone=/iPhone|iPad|Android|Mobile/i.test(n.userAgent||'')||(/Mac/.test(n.platform||'')&&n.maxTouchPoints>1);
+    if(phone){
+      const site=encodeURIComponent(location.origin+'/');
+      $('inphantom').href='https://phantom.app/ul/browse/'+site+'?ref='+site;$('insolflare').href='https://solflare.com/ul/v1/browse/'+site+'?ref='+site;
+      $('walletapps').hidden=false;
+    }
+    $('who').textContent=phone?'Open the desk in your wallet app, then sign in there.':'No Solana wallet in this browser. Add the Phantom or Solflare extension, then reload this page.';return;
+  }
+  try{await loginWith(w);}catch(e){$('who').textContent=e&&(e.name==='TimeoutError'||e.name==='TypeError')?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.';}
 };
 $('signinwc').onclick=async()=>{
   try{

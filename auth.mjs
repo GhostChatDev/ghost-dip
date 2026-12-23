@@ -22,6 +22,7 @@ const SPKI=Buffer.from('302a300506032b6570032100','hex'); // ed25519 public key 
 export const message=nonce=>'Ghost Dip sign-in\nnonce: '+nonce;
 
 export function createAuth({owner,now=Date.now,challengeMs=300000,sessionMs=12*3600000}={}){
+  owner=String(owner??'').trim(); // a space or new line pasted with the address would lock the owner out
   // A challenge is stateless: "<expiry>.<random>.<hmac>". The server keeps nothing for it, so a flood of /auth/challenge
   // requests cannot push the owner's pending challenge out. Only a challenge used for a good login is remembered (replay guard).
   const secret=randomBytes(32),used=new Map(),sessions=new Map();
@@ -35,6 +36,7 @@ export function createAuth({owner,now=Date.now,challengeMs=300000,sessionMs=12*3
     return sig.length===want.length&&timingSafeEqual(Buffer.from(sig),Buffer.from(want))&&!used.has(nonce);
   };
   return {
+    hasOwner:!!owner,
     challenge(){
       const exp=String(now()+challengeMs),rnd=randomBytes(12).toString('hex');
       const nonce=exp+'.'+rnd+'.'+mac(exp+'.'+rnd);
