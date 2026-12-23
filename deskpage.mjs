@@ -189,6 +189,7 @@ function draw(s){
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
   drawUsdc(s.usdc);drawBot(s);
+  if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -400,10 +401,11 @@ $('usdcgo').onclick=async()=>{
 $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
 // Total portfolio graph: GET /portfolio, paper equity for everyone; the bot wallet's line for the owner in bot mode.
 // A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
-let wgRange='1d';
+let wgRange='1d',wgLast=null;
 const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;loadGraph();};return b;});
 $('wgranges').replaceChildren(...wgBtns);
 function drawGraph(p){
+  wgLast=p;
   const src=(last&&last.bot&&last.bot.on&&p.bot)?p.bot:p,pts=src.points||[];
   $('wgempty').hidden=pts.length>0;
   if(pts.length){
