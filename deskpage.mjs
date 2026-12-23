@@ -417,13 +417,17 @@ function drawGraph(p){
   $('wgchange').className='pill '+((src.change??0)>=0?'ok':'bad');
   $('wgstats').textContent='start '+usd(src.start)+' · high '+usd(src.high)+' · low '+usd(src.low)+' · max drawdown '+(Number.isFinite(src.maxDrawdownPct)?src.maxDrawdownPct.toFixed(1)+'%':'-');
 }
+let wgSeq=0; // only the newest request may draw: an older one can answer last
 async function loadGraph(){
+  const seq=++wgSeq;
   for(const b of wgBtns)b.setAttribute('aria-pressed',String(b.dataset.range===wgRange));
   try{
     const r=await fetch('/portfolio?range='+wgRange,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();
-    drawGraph(await r.json());$('wgmsg').textContent='';
-  }catch{$('wgmsg').textContent="Couldn't load the value history. We'll try again.";}
+    const p=await r.json();
+    if(seq!==wgSeq)return;
+    drawGraph(p);$('wgmsg').textContent='';
+  }catch{if(seq===wgSeq)$('wgmsg').textContent="Couldn't load the value history. We'll try again.";}
 }
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
 $('real').onclick=()=>load('mode');
