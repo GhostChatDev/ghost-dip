@@ -39,3 +39,13 @@ test('K4. the answer to a refused sign-in says whether a usable owner address is
     assert.equal(r.status,403);assert.deepEqual(await r.json(),{ownerSet},JSON.stringify(value));
   }
 });
+test('K5. when the answer cannot be built, the status is 500 and never an empty "ok"',async t=>{
+  const ADMIN='test-admin-key-0123456789abcdef';
+  for(const hosted of [true,false]){
+    let broken=false;const no=()=>{if(broken)throw Error('unexpected');return {cash:55};};
+    const {server,url}=await desk(0,no,()=>{},{hosted,adminKey:ADMIN,auth:createAuth({owner}),portfolio:no});t.after(()=>server.close());broken=true;
+    const u=new URL(url),headers={Authorization:'Bearer '+(hosted?ADMIN:u.hash.slice(1)),Origin:u.origin};
+    for(const [method,path] of [['POST','/status'],['POST','/start'],['GET','/portfolio']])assert.equal((await fetch(u.origin+path,{method,headers})).status,500,(hosted?'hosted ':'local ')+path);
+    broken=false;assert.equal((await fetch(u.origin+'/status',{method:'POST',headers})).status,200);
+  }
+});

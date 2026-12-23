@@ -432,7 +432,7 @@ function b58(bytes){let n=0n;for(const x of bytes)n=n*256n+BigInt(x);let s='';wh
 const post=(path,body,token)=>fetch(path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(8000)});
 // Wallet sign-in: a browser wallet (Phantom, Solflare) signs a one-time message. No private key and no payment leaves the wallet.
 // One sign-in for every wallet: a browser wallet (Phantom, Solflare) or a WalletConnect wallet on a phone.
-let wallet=null,wcAdapter=null,asking=0;const refused=new Set();
+let wallet=null,wcAdapter=null,asking=0,asked=null;const later=new Set(); // later: wallets that said no, so another one goes first
 async function loginWith(w){
   // Browser wallets answer connect() with {publicKey}; the WalletConnect adapter answers nothing and sets w.publicKey.
   const conn=await w.connect(),pk=(conn&&conn.publicKey)||w.publicKey;
@@ -446,7 +446,7 @@ async function loginWith(w){
   if(!r.ok){
     const no=await r.json().catch(()=>({}));
     $('who').textContent=no.ownerSet===false?'The server has no usable owner address. In Render, set OWNER_WALLET to your public wallet address, with no space or other text around it.':
-      short(address)+' is not the owner wallet, or signing took over 5 minutes. '+(wallets().length>1?'Tap the button again to use your other wallet.':'Choose the owner wallet in your wallet app and try again.');return false;
+      short(address)+' is not the owner wallet, or signing took over 5 minutes. '+(others(w)?OTHER:'Choose the owner wallet in your wallet app and try again.');return false;
   }
   key=(await r.json()).token;wallet=w;
   $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
@@ -454,17 +454,23 @@ async function loginWith(w){
 }
 // Wallets put themselves in the page under these names; one wallet can use two of them.
 const wallets=()=>[...new Set([window.solana,window.phantom&&window.phantom.solana,window.solflare])].filter(x=>x&&x.signMessage);
-// One question at a time. After a minute without an answer the button works again.
+const others=w=>wallets().length>1&&wallets().includes(w),OTHER='Tap the button again to use your other wallet.';
+// One question at a time. After a minute without an answer the button works again, with the next wallet.
 async function signIn(w){
-  if(Date.now()-asking<60000)return;
-  const before=$('who').textContent;asking=Date.now();
-  try{if(await loginWith(w)){refused.clear();$('walletapps').hidden=true;}else refused.add(w);}
-  catch(e){$('who').textContent=wallet?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.';}
-  finally{asking=0;}
+  if(asking)return;
+  const before=$('who').textContent,mine=asking=Date.now();asked=w;
+  try{if(await loginWith(w)){later.clear();$('walletapps').hidden=true;}else later.add(w);}
+  catch(e){
+    if(!wallet&&!(e&&e.server))later.add(w);
+    if(asking===mine)$('who').textContent=wallet?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.'+(others(w)?' '+OTHER:'');
+  }
+  finally{if(asking===mine)asking=0;}
 }
+const gaveUp=()=>{if(asking&&Date.now()-asking>=60000){later.add(asked);asking=0;}};
 $('signin').onclick=async()=>{
-  const all=wallets();if(all.every(x=>refused.has(x)))refused.clear();
-  const w=all.find(x=>!refused.has(x)); // a wallet that was not the owner's goes to the back of the line
+  gaveUp();
+  const all=wallets();if(all.every(x=>later.has(x)))later.clear();
+  const w=all.find(x=>!later.has(x));
   if(!w){
     // Safari and Chrome on a phone hold no wallet: the desk has to be opened inside the wallet app, where this button works.
     // The link has the site's address only. The key of a private link never leaves this page.
@@ -485,7 +491,9 @@ $('signinwc').onclick=async()=>{
     // 'mainnet-beta' is the value the adapter checks for mainnet; anything else opens a Devnet session.
     if(!wcAdapter)wcAdapter=new WC({network:'mainnet-beta',options:{projectId:last.wc}});
   }catch{$('who').textContent='WalletConnect could not start. Use the wallet app instead.';return;}
-  return signIn(wcAdapter);
+  gaveUp();await signIn(wcAdapter);
+  // Not signed in: let go of this wallet, or the next tap would silently use the same one again.
+  if(!asking&&wallet!==wcAdapter)try{await wcAdapter.disconnect();}catch{}
 };
 $('aisave').onclick=async()=>{
   const r=await post('/aikey',{key:$('aikey').value},key);

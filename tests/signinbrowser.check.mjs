@@ -120,3 +120,25 @@ test('S11. every button answers the mouse with a colour, the round one too',asyn
   for(const id of ['run','signin','details']){const colour=()=>page.evaluate(i=>getComputedStyle(document.getElementById(i)).backgroundColor,id);await page.mouse.move(2,2);const rest=await colour();await page.locator('#'+id).hover();assert.notEqual(await colour(),rest,id);}
   await page.context().close();
 });
+test('S12. two wallets: a "no" in the first, or no answer for a minute, moves on to the other one',async()=>{
+  for(const how of ['no','silent']){
+    const page=await open(DESKTOP,{before:several([['solana',other],['phantom',me]]),tap:false});
+    await page.evaluate(h=>{window.solana.connect=()=>{window.asked.push('solana');return h==='no'?Promise.reject(Error('User rejected the request.')):new Promise(()=>{});};},how);
+    await page.locator('#signin').click();
+    if(how==='no')await said(page,/cancelled.*other wallet/);else await page.evaluate(()=>{const real=Date.now;Date.now=()=>real()+61000;});
+    await page.locator('#signin').click();await said(page,/^signed in/);
+    assert.deepEqual(await page.evaluate(()=>window.asked),['solana','phantom'],how);await page.context().close();
+  }
+});
+test('S13. WalletConnect: after a wallet that is not the owner, the next tap asks for a wallet anew',async()=>{
+  const wc=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc:{...usdc,wc:'example-id'},portfolio:()=>({points:[]})}),people=[other,me];
+  try{
+    const page=await open(IPHONE,{site:wc,tap:false,before:async p=>{await p.exposeFunction('signAs',(i,m)=>people[i].sign(Uint8Array.from(m)));}});
+    // Like the real adapter: connect() does nothing while a wallet is connected.
+    await page.evaluate(list=>{let next=0;window.GhostWC={WalletConnectWalletAdapter:class{constructor(){this.publicKey=null;}
+      async connect(){if(this.publicKey)return;this.i=next;next=Math.min(next+1,1);const a=list[this.i];this.publicKey={toString:()=>a};}async disconnect(){this.publicKey=null;}
+      async signMessage(m){return Uint8Array.from(await window.signAs(this.i,[...m]));}}};},people.map(p=>p.address));
+    await page.locator('#signinwc').click();await said(page,/not the owner/);
+    await page.locator('#signinwc').click();await said(page,/^signed in/);await page.context().close();
+  }finally{wc.server.close();}
+});

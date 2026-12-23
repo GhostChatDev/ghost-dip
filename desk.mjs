@@ -249,7 +249,8 @@ export async function desk(port,snapshot,control,opts={}){
       if(!opts.portfolio)return deny(404);
       if(!isRange(range))return deny(400);
       if(hosted&&!isAdmin){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({viewer:'public'}));}
-      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify(opts.portfolio(range,session)));
+      const body=JSON.stringify(opts.portfolio(range,session)); // built before the 200, so an error here is never sent as "ok"
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(body);
     }
     if(hosted){
       if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
@@ -262,7 +263,8 @@ export async function desk(port,snapshot,control,opts={}){
       if(BOT_ROUTES.includes(req.url)&&(!session||req.headers.origin!=='https://'+req.headers.host))return deny(403);
       // The admin key alone (a link that was shared) is not the owner: only a wallet session may switch to real money.
       if(req.url!=='/status'){if(!isAdmin)return deny(403);control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});}
-      res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(hostedView(session,isAdmin)));
+      const body=JSON.stringify(hostedView(session,isAdmin));
+      res.writeHead(200,{'Content-Type':'application/json'});return res.end(body);
     }
     if(req.headers.host!==host)return deny(403);
     if(req.method==='GET'&&req.url==='/'){
@@ -276,7 +278,8 @@ export async function desk(port,snapshot,control,opts={}){
     if(!['/start','/stop','/status','/mode',...BOT_ROUTES].includes(req.url))return deny(404);
     if(BOT_ROUTES.includes(req.url)&&!session)return deny(403); // the private link alone is not the owner: sign in with the owner wallet
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});
-    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null}));
+    const body=JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null});
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(body);
   };
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
   if(hosted)return {server,url:'http://127.0.0.1:'+server.address().port+'/',admin:!!admin};
