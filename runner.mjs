@@ -245,7 +245,7 @@ if(dashboard){
     botOn=true;console.log('[BOT USDC] A real bot position or order was open when the server stopped. Bot mode is on, not running: press Start to manage it.');
   }
   const {desk,report}=await import('./desk.mjs');
-  // GHOST_HOSTED=on: public website (anyone watches, GHOST_ADMIN_KEY starts/stops). Paper only: live is never armed here.
+  // GHOST_HOSTED=on: public address, private desk (GHOST_ADMIN_KEY or the owner wallet sees the numbers and starts/stops). Paper only: live is never armed here.
   // (`hosted` is declared at the top of the file.)
   // GHOST_AI=on on a hosted server is the same consent as typing `ai on`, with the same key, unknown-charge and cap checks.
   if(env.GHOST_AI==='on'){
@@ -293,7 +293,7 @@ if(dashboard){
         log:state.usdc.log.slice(-20).reverse()})}});
   server=local.server;
   if(hosted){
-    console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: watch only, nobody can start or stop.'));
+    console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to see the desk and to start or stop.':'GHOST_ADMIN_KEY missing or under 24 characters: the private link is off'+(env.OWNER_WALLET?', only the owner wallet can open the desk.':' and OWNER_WALLET is not set, so nobody can open the desk.')));
     // GHOST_AUTOSTART=on: start scanning by itself after a restart (hosts restart servers), so the paper count keeps going.
     if(env.GHOST_AUTOSTART==='on'&&!running){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
   }

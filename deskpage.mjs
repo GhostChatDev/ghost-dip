@@ -4,98 +4,131 @@
 import {SERVICE_RULES} from './serviceRules.mjs';
 export const deskPage=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ghost Dip Desk · trading bot wallet</title><style>
-:root{--bg:#050B1E;--card:#0B1530;--line:#1E2A55;--text:#fff;--muted:#8EA0D0;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF3B6B;--purple:#B49CFF;--warn:#FFC857;--track:#22305E}
-*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px}
-b,.num{font-variant-numeric:tabular-nums}.cap{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
-.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}
-button{font:600 13px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
-button:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
-[hidden]{display:none!important}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0 18px}
-.id{display:flex;align-items:center;gap:14px}.logo{width:60px;height:60px;border-radius:14px;object-fit:cover}.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d9ccff,var(--purple) 55%,#5a3fc0);color:#0b1030}.run svg{width:24px;height:24px}
-h1{margin:0;font-size:34px;line-height:1.1;background:linear-gradient(90deg,var(--blue),var(--blue2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--bad)}
-.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1}.bal svg{width:220px;height:48px}
-main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
-.col{display:grid;gap:12px}.right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.wide{grid-column:1/-1}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
-.card.on{border-color:var(--ok);box-shadow:0 0 18px rgba(45,224,165,.18)}
-.svc{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center}.svc svg{width:34px;height:34px;padding:8px;border-radius:9px;background:var(--track);stroke:var(--blue2);fill:none;stroke-width:2}
-.svc h2{margin:0;font-size:16px;letter-spacing:.04em}.svc[data-k=feed] h2,.svc[data-k=exec] h2{color:var(--ok)}.svc[data-k=scan] h2{color:var(--bad)}.svc[data-k=ai] h2{color:var(--purple)}.svc[data-k=risk] h2{color:var(--warn)}.svc[data-k=ledger] h2{color:var(--blue2)}.svc p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}.svc .rule{grid-column:1/-1;margin:6px 0 0;padding-top:6px;border-top:1px dashed var(--line);color:var(--text);font-size:12px}.svc[data-k=you] h2{color:var(--text)}.svc[data-k=you] svg{stroke:var(--muted)}.svc .hl{color:var(--blue2)}.svc .d{color:var(--muted);font-size:12px}
-.flow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}
-.step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.tabs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.step b{display:block;font-size:11px;letter-spacing:.02em}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
-.bar{display:grid;grid-template-columns:150px 1fr 40px;gap:10px;align-items:center;margin:9px 0}.bar u{display:block;height:7px;border-radius:9px;background:var(--track);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--purple))}
-.ring{display:grid;place-items:center;width:130px;height:130px;margin:10px auto;border-radius:50%;background:conic-gradient(var(--ok) calc(var(--v,0)*1%),var(--track) 0)}.ring div{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--card);text-align:center}.ring b{font-size:34px;line-height:1}
-table{width:100%;border-collapse:collapse}td{padding:4px 0}td:last-child{text-align:right}.move{font-size:38px;font-weight:700;color:var(--bad)}.move.up{color:var(--ok)}
-.chart{position:relative;height:130px}.chart svg{width:100%;height:100%}.chart span{position:absolute;right:0;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
-.scroll{max-height:260px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:7px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
-.tag{font-weight:700;margin-right:6px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
-#health{color:var(--muted);font-size:13px;margin:0 0 12px}#scans[hidden]{display:none}
-.in{font:14px system-ui;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;min-width:0;flex:1 1 220px}
-@media(max-width:900px){main{grid-template-columns:1fr}.right{grid-template-columns:1fr}h1{font-size:24px}.bal{text-align:left}.bal b{font-size:32px}.bar{grid-template-columns:96px 1fr 34px}.step b{font-size:10px;letter-spacing:0}}
-/* Professional look: framed app shell, sticky status bar, calm cards. Look only: no ids or texts changed. */
-body{max-width:1320px;margin:0 auto;padding:0 20px 28px;background:radial-gradient(1200px 500px at 70% -10%,#0f1f55 0,transparent 60%),var(--bg)}
-.top{position:sticky;top:0;z-index:5;padding:12px 0;background:rgba(5,11,30,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-header{background:linear-gradient(135deg,#0E1B42,var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin:18px 0 16px}
-.card{background:linear-gradient(180deg,#0D1838,var(--card))}
-.card:hover{border-color:#2f4285}
-.card .cap,.flow .cap{color:var(--blue2)}
-.svc h2{font-weight:700}
-button:hover:not(:disabled){background:#2b3b72;border-color:#3a4e96}
-.run{box-shadow:0 0 0 4px rgba(180,156,255,.18)}
-.pill{background:rgba(255,255,255,.03);font-weight:600}
-.bal b{letter-spacing:-.02em}
-#health{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
-.row:hover{background:rgba(255,255,255,.02)}
-footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
+:root{color-scheme:dark;--bg:#050B1E;--card:#0A1430;--line:#1C2850;--text:#F4F7FF;--muted:#93A4D1;--blue:#4C8DFF;--blue2:#9BB8FF;--ok:#2DE0A5;--bad:#FF4D73;--purple:#B49CFF;--warn:#FFC857;--track:#1A2650;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--gap:12px;--pad:16px}
+/* Base */
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:1240px;padding:0 20px 32px;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,p{margin:0}b,.num,.bal,.move,#wgstats{font-variant-numeric:tabular-nums}
+.cap{color:var(--blue2);font:600 11px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.sub{color:var(--muted);font-size:13px}
+a{color:var(--blue2)}
+/* Buttons, tags and fields: one shape, 44px tall so a thumb can hit them */
+button{font:600 13px/1.2 system-ui,sans-serif;color:var(--text);background:var(--track);border:1px solid #2B3A6E;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover:not(:disabled){background:#24336A}button:focus-visible,.in:focus-visible,input:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:7px;padding:3px 9px;font:600 11px/1.5 var(--mono);letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:rgba(45,224,165,.45);background:rgba(45,224,165,.07)}.pill.bad{color:var(--bad);border-color:rgba(255,77,115,.45);background:rgba(255,77,115,.07)}
+button.pill{font:600 13px/1.2 system-ui,sans-serif;letter-spacing:0;color:var(--text);border-radius:10px;padding:0 14px}
+button.pill.bad{color:var(--bad)}
+.in{font:14px system-ui,sans-serif;color:var(--text);background:#070F26;border:1px solid var(--line);border-radius:10px;min-height:44px;width:100%;padding:0 12px;min-width:0}
+.in::placeholder{color:#6A7AA8}.in:disabled{opacity:.55}
+input[type=checkbox]{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--blue)}
+.tick{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-size:13px}
+.field{display:grid;gap:4px;color:var(--muted);font-size:12px;min-width:0}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:10px;align-items:end;margin-top:12px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* Top bar */
+.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;margin-bottom:var(--gap);background:var(--bg);border-bottom:1px solid var(--line)}
+.top .cap{color:var(--muted);min-width:0}.top .acts{flex-wrap:nowrap;flex:none}
+/* Cards */
+.card,header{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:var(--pad);min-width:0}
+.card.on{border-color:var(--ok)}
+.flow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:26px;margin-bottom:10px}.flow .cap,.flow .sub{min-width:0}
+.card>.cap{margin-bottom:10px}
+/* Header: logo, name and state on the left, balance on the right */
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;padding:18px 20px;margin-bottom:var(--gap)}
+.id{display:flex;align-items:center;gap:16px;min-width:0}
+.logo{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none;border:1px solid var(--line)}
+.run{width:60px;height:60px;border-radius:50%;border:none;padding:0;display:grid;place-items:center;flex:none;background:var(--purple);color:#0b1030}.run:hover:not(:disabled){background:#C7B5FF}.run svg{width:24px;height:24px}
+h1{font-size:32px;line-height:1.15;letter-spacing:-.02em}h1 span{color:var(--blue)}
+.state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
+.bal{text-align:right}.bal b{display:block;font-size:40px;line-height:1.1;letter-spacing:-.02em}.bal svg{display:block;width:200px;height:36px;margin:6px 0 6px auto}
+#health{color:var(--muted);font-size:13px;margin-bottom:var(--gap);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px var(--pad)}#health.ask{color:var(--text);font-size:16px;font-weight:600;border-color:var(--blue)}
+#watch{margin-bottom:var(--gap)}
+/* Page grid */
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);align-items:start}
+.col{display:grid;gap:var(--gap)}.right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap)}.wide{grid-column:1/-1}
+/* Service cards */
+.svc{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 10px;align-items:center;--c:var(--blue2)}.svc[data-k=feed],.svc[data-k=exec]{--c:var(--ok)}.svc[data-k=scan]{--c:var(--bad)}.svc[data-k=ai]{--c:var(--purple)}.svc[data-k=risk]{--c:var(--warn)}.svc[data-k=you]{--c:var(--muted)}
+.svc svg{grid-row:1/3;width:34px;height:34px;padding:8px;border-radius:9px;border:1px solid var(--line);background:#0E1A3D;stroke:var(--c);fill:none;stroke-width:2}
+.svc h2{font-size:15px;letter-spacing:.02em;color:var(--c)}.svc[data-k=you] h2{color:var(--text)}
+.svc .pill{padding:2px 7px;font-size:10px}
+.svc p{grid-column:2/-1;color:var(--muted);font-size:12px;line-height:1.4}.svc .hl,.svc .d,.svc .rule{grid-column:1/-1}.svc .hl{margin-top:8px;color:var(--c);font-size:13px;font-weight:600}.svc .d{font:12px/1.5 var(--mono)}.svc .hl:empty,.svc .d:empty{display:none}
+.svc .rule{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+/* Numbers, bars, rows */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:0}.tab b{display:block}.tab small{color:var(--muted)}
+#wgranges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:340px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#070F26}#wgranges button{border:none;border-radius:8px;background:none;color:var(--muted);padding:0}#wgranges button[aria-pressed=true]{background:var(--track);color:var(--text)}
+#wgchart,#pfchart{display:block;width:100%;height:140px;margin:12px 0 10px}#pfchart{height:90px}#wgline,#pfline{vector-effect:non-scaling-stroke}
+.steps{display:flex;justify-content:space-between;gap:6px;margin-top:38px;position:relative}.step{text-align:center;flex:1;min-width:0;position:relative}.step .pill{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}.step i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;border:1px solid var(--line);font-style:normal;color:var(--muted)}.step i svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.step b{display:block;font-size:11px}.step.ok i{border-color:var(--ok);color:var(--ok)}.step.no i{border-color:var(--bad);color:var(--bad)}.step small{display:block;color:var(--muted);font-size:11px}
+.bar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 36px;gap:12px;align-items:center;min-height:30px}.bar b{text-align:right}.bar u{display:block;height:6px;border-radius:9px;background:var(--track);overflow:hidden;text-decoration:none}.bar u s{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--purple))}
+#stats .sub{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+#pscore{display:grid;align-content:start;justify-items:center;text-align:center}#pscore .flow{width:100%}
+.ring{display:grid;place-items:center;width:128px;height:128px;margin:4px 0 14px;border-radius:50%;background:conic-gradient(var(--ok) calc(var(--v,0)*1%),var(--track) 0)}.ring>div{display:grid;place-content:center;gap:4px;width:106px;height:106px;border-radius:50%;background:var(--card);text-align:center}.ring b{font-size:34px;line-height:1}.ring small{font-size:12px;line-height:1.2}
+#decide{margin-top:10px}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}#poscoin{font-size:22px;line-height:1.2;margin-bottom:8px}#pos{margin-top:10px}
+table{width:100%;border-collapse:collapse}td{padding:5px 0;border-top:1px solid var(--line)}tr:first-child td{border-top:none}td:last-child{text-align:right}.move{font-size:32px;line-height:1.2;font-weight:700;color:var(--bad);margin-top:6px}.move.up{color:var(--ok)}
+.chart{position:relative;min-height:130px}.chart svg{width:100%;height:130px}.chart span{position:absolute;right:0;font:11px var(--mono);color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
+.scroll{max-height:280px;overflow:auto;scrollbar-width:thin}.row{border-top:1px solid var(--line);padding:8px 0;font-size:13px;overflow-wrap:anywhere}.row:first-child{border-top:none}
+.tag{font:700 11px var(--mono);margin-right:8px}.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.ai{color:var(--blue2)}
+.facts{display:grid;gap:8px}.facts .sub{padding-left:10px;border-left:2px solid var(--line)}.facts .sub.ok{border-color:var(--ok)}.facts .sub.bad{border-color:var(--bad)}.facts .sub:empty{display:none}
+#account{display:grid;gap:12px;align-content:start}#account .cap{margin:0}/* A row whose control is hidden (visitor view) goes away with it. */
+#account .mode{justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)}#account .mode:has(#real[hidden]),#aikeybox:has(#aikey[hidden]){display:none}#aikeybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#botcard>.sub{margin-top:6px}#botlog{max-height:340px}
+footer{margin:20px 0 12px;text-align:center}
+#legal{margin-top:0}#legal p{margin-top:8px;font-size:12px}#legal b{color:var(--text)}
+/* Default view is the wallet: balance, its line, the bot's state, the account. "Show paper desk details" puts the paper panels back.
+   Nothing on the page animates except the balance number when the bot wallet goes up or down (see drawBot). */
 body.real #svc,body.real main .right>section:not(#portfolio){display:none}
-#portfolio a{color:var(--accent,#9BB8FF)}
-@media(max-width:900px){body{padding:0 12px 20px}header{padding:14px}.top{padding:8px 0}}
-/* Default view is the wallet: the balance, its line, the receipts on chain and the bot controls. The live feed is not shown.
-   "Show paper desk details" puts the paper panels back. Simple motion: only the balance number moves when the wallet goes
-   up or down (see drawBot); nothing else on the page animates, the graph lines are redrawn from the data. */
+body.real main .right>section#status{display:block}body.real main .right>section#account{display:grid}
 #feedflow,#feedscan,.svc[data-k=feed]{display:none}
 #svc,#usdccard,#papersafety,#psig,#pscore,#ppos,#pstats,#plog{display:none}
 body.details #papersafety:not([hidden]){display:block}
 body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
+body.details #pscore{display:grid}
 body.details #svc{display:grid}
-main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
-#botlog{max-height:340px}
-/* Desktop: title block on the left, balance block in its own column on the right (as in the reference photo).
-   Phone: one column, balance under the title. */
-@media(min-width:901px){header{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:center;column-gap:28px}.bal{text-align:right}.bal svg{margin-left:auto}}
-@media(max-width:900px){.bal svg{width:160px;height:36px}header{display:block}}
+body.details main{grid-template-columns:230px minmax(0,1fr)}
+@media(min-width:901px){body.details main{grid-template-columns:260px minmax(0,1fr)}}
+/* Phone and tablet: one column. */
 @media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.id>div{flex:1 1 100%;min-width:0}.run{flex:none}main section{min-width:0;overflow-wrap:anywhere}.pill{max-width:100%;white-space:normal}}
+@media(max-width:900px){body{padding:0 12px 24px}#wgchange{white-space:nowrap;flex:none}body.details #svc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+/* Phone: logo, name and the run button on one line; the balance below, full width. */
+@media(max-width:640px){:root{--gap:10px;--pad:14px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between}.top .pill{flex:none;font-size:10px;letter-spacing:0;padding:3px 7px;white-space:nowrap}.top button{padding:0 11px;font-size:12.5px;min-width:0}
+header{grid-template-columns:minmax(0,1fr);gap:14px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.id .run{order:3;width:52px;height:52px}.logo{width:52px;height:52px}h1{font-size:23px}.state{margin-top:4px;gap:6px}
+.bal{text-align:left;padding-top:14px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:8px 0}
+body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}}
 </style>
-<div class="top"><span class="cap">ghost dip · solana · trading bot wallet · every trade on chain</span><span><button type="button" id="details" aria-pressed="false">Show paper desk details</button> <span class="pill" id="mode">PAPER MODE · SIMULATION</span></span></div>
+<div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
- <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="60" height="60"><button class="run" id="run" aria-label="Start or stop the paper loop" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-  <div><h1>Ghost Dip Desk</h1><div><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span> <button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button> <label class="sub" id="ackbox" for="ack"><input type="checkbox" id="ack"> I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</label></div><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div>
-  <div class="sub"><button type="button" class="pill" id="signin">Sign in with wallet</button> <button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button> <span id="who">not signed in</span> <input type="password" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled> <button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div></div></div>
- <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="sub" id="started">-</div><div id="wl">-</div><div class="sub" id="books">-</div></div>
+ <div class="id"><img class="logo" src="/logo" alt="Ghost Dip logo" width="68" height="68"><button class="run" id="run" aria-label="Start or stop the paper loop" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+  <div><h1><span>Ghost Dip</span> Desk</h1><div class="state"><span class="dot" id="dot"></span><span id="state">connecting</span> <span class="pill bad" id="coin">EXEC · -</span></div></div></div>
+ <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" preserveAspectRatio="none" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><div id="wl">-</div><div class="sub" id="started">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
 <p class="sub" id="watch" hidden>Watch only: open your private link to control the bot.</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
- <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio · value over time</span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" style="width:100%;height:120px"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
+ <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio · value over time</span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" preserveAspectRatio="none"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
+ <section class="card" id="status"><div class="flow"><span class="cap">Bot status</span></div><div class="facts"><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div><div class="sub" id="books">-</div></div></section>
+ <section class="card" id="account"><div class="flow" style="margin:0"><span class="cap">Account</span><span class="sub" id="who">not signed in</span></div>
+<div class="acts"><button type="button" class="pill" id="signin">Sign in with wallet</button><button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button></div>
+<div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
+<div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
+<label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
- <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="right"><div class="chart" id="chart"></div><div><h2 id="poscoin" style="margin:0 0 6px;font-size:22px">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
- <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" style="width:100%;height:90px"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
+ <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
+ <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk · position</span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio · receipts on chain</span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" preserveAspectRatio="none"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy · you sign in your own wallet</span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
-<div class="flow" style="margin-top:8px"><label class="sub" for="usdcmint">Coin address</label><input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"> <label class="sub" for="usdcusd">USDC</label><input id="usdcusd" class="in" style="max-width:110px" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"> <button type="button" id="usdcgo">Prepare swap</button> <button type="button" id="usdcdrop" hidden>Drop order</button></div>
+<div class="form"><label class="field" for="usdcmint">Coin address<input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"></label><label class="field" for="usdcusd">USDC<input id="usdcusd" class="in" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"></label><div class="acts"><button type="button" id="usdcgo">Prepare swap</button><button type="button" id="usdcdrop" hidden>Drop order</button></div></div>
 <div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
  <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC · its own server wallet</span><span class="pill" id="botpill">-</span></div>
 <div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It uses the same entry and exit rules as the paper desk. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
 <div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
-<div class="flow" style="margin-top:8px"><label class="sub" for="botack"><input type="checkbox" id="botack"> I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</label>
-<button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
+<label class="tick" for="botack" style="margin-top:12px"><input type="checkbox" id="botack"><span>I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</span></label>
+<div class="acts" style="margin-top:12px"><button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
 <div class="sub" id="botmsg" aria-live="polite">-</div><div class="cap" style="margin-top:10px">Receipts on chain · newest first · scroll</div><div class="scroll" id="botlog" tabindex="0" role="log" aria-label="Receipts on chain, newest first"></div></section>
  <section class="card" id="pstats"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card" id="plog"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
@@ -106,7 +139,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
 <footer class="sub" id="foot">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
-<section class="card" id="legal" style="margin-top:14px"><div class="cap">Privacy · disclaimer · terms of use</div>
+<section class="card" id="legal"><div class="cap">Privacy · disclaimer · terms of use</div>
 <p class="sub"><b>Experimental project.</b> Ghost Dip is an experiment that shows Ghost Code can build this kind of project. It is not a finished product, it comes with no promise, and it may stop or change at any time.</p>
 <p class="sub"><b>Risk.</b> Trading crypto can lose all the money you put in. Paper results and past results do not predict real ones. Bugs, fees, slippage, outages and scams (rug pulls, honeypot coins) lose money. Keys kept on a server can be stolen.</p>
 <p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
@@ -116,7 +149,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <script src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
-const $=id=>document.getElementById(id);let key=location.hash.slice(1);
+const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey; // key = what is sent: the private link's key, or the wallet's token after sign-in
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
 const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
@@ -125,8 +158,39 @@ const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
 const bar=(label,value,max)=>{const r=el('div','bar');r.append(el('span',null,label));const u=el('u'),s=el('s');s.style.width=Math.max(0,Math.min(100,value/max*100))+'%';u.append(s);r.append(u,el('b',null,String(Math.round(value))));return r;};
+// The six service cards: what each one is called and does. The numbers come from the snapshot.
+const SVC=[['feed','FEED','streams live market data'],['scan','SCANNER','ranks coins by the entry rules'],['ai','ANALYST','AI analyst decides on each entry'],['risk','RISK','AI risk check on the order'],['exec','EXECUTION','AI gives the final go'],['ledger','LEDGER','writes everything down'],['you','YOU','the owner sets the rules']];
+const svcCard=(k,hl,detail,cls,pill,on)=>{const [,name,desc]=SVC.find(x=>x[0]===k),c=el('section','card svc'+(on?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;};
 let last=null,seq=0,started=null,botPrev=null,watchOnly=false;
+// Hosted desk without a login (or a login that ended): the layout and the card titles stay, every number, coin and trade goes.
+function drawPrivate(s){
+  const canStop=!!(s.real&&s.running),say=s.real?'Real money is on: sign in with the owner wallet':'Private desk: open your private link';
+  last=s;started=null;botPrev=null;wgLast=null;++wgSeq;
+  if(document.body)document.body.classList.toggle('real',false);
+  $('health').textContent=say;$('health').classList.toggle('ask',true);$('state').textContent='private';$('dot').className='dot off';
+  $('mode').textContent=s.mode==='paper'?'PAPER MODE · SIMULATION':s.real?'REAL MODE · REAL SOL':'PRIVATE DESK';$('mode').className='pill'+(s.real?' bad':'');
+  $('modeline').textContent='private desk · watch only: nobody can start the bot or spend money from here';
+  $('agent').textContent='Ghost Dip · no AI model is called from this page';
+  $('foot').textContent='Private desk. Not financial advice.';
+  $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
+  $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','wgempty','usdcdrop'])$(id).hidden=true;
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','wgstats'])$(id).textContent='';
+  $('started').textContent='balance hidden';
+  for(const id of ['cash','wgchange','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
+  for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
+  $('cash').style.color='';$('move').className='move';$('ring').style.setProperty('--v',0);
+  $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
+  for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog'])$(id).replaceChildren();
+  for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
+  $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;
+  $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
+}
 function draw(s){
+  if(s.viewer==='public')return drawPrivate(s);
+  const back=last&&last.viewer==='public';
+  if(back)$('health').classList.toggle('ask',false);
   last=s;const now=Date.now();
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
@@ -135,9 +199,9 @@ function draw(s){
   $('state').textContent=(s.running?'running':'stopped')+' · '+String(Math.floor(secs/3600)).padStart(2,'0')+':'+String(Math.floor(secs%3600/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
   const RUN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
   $('dot').className='dot'+(s.running?'':' off');$('run').innerHTML=s.running?PAUSE:RUN;
-  $('run').setAttribute('aria-label',s.viewer==='public'?'Watch only: the owner starts and stops the paper loop':s.running?'Stop the paper loop':'Start the paper loop');
-  $('run').disabled=s.viewer==='public'||watchOnly; // hosted site: visitors watch, only the owner's admin key can start or stop
-  $('coin').textContent='EXEC · '+short(s.traded);
+  $('run').setAttribute('aria-label',s.running?'Stop the paper loop':'Start the paper loop');
+  $('run').disabled=watchOnly;
+  $('coin').textContent='EXEC · '+short(s.traded);$('coin').className='pill bad';
   const real=s.mode==='live';
  const verdict=s.safety;
  $('papersafety').hidden=real||s.paperSafetyActive===false;
@@ -151,15 +215,10 @@ function draw(s){
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
   rb.className='pill'+(real?' bad':'');
-  rb.disabled=s.viewer==='public'||s.running||watchOnly;
-  rb.setAttribute('aria-label',s.viewer==='public'?'Watch only':s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
-  // A visitor on the hosted page sees only what is true there: paper, AI off, nobody can start the bot or spend money.
-  if(s.viewer==='public')$('modeline').textContent='paper only on this hosted page · AI is off here · watch only: nobody can start the bot or spend money';
-  const pub=s.viewer==='public';
-  for(const id of ['real','aikey','aisave'])$(id).hidden=pub;
-  const ackBox=$('ackbox');if(ackBox)ackBox.hidden=pub;
-  if(pub){$('run').setAttribute('aria-label','Watch only: starting the bot needs the owner key');$('agent').textContent='Ghost Dip · paper money only · no AI model is called from this page';}
-  else if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
+  rb.disabled=s.running||watchOnly;
+  rb.setAttribute('aria-label',s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
+  for(const id of ['real','aikey','aisave','ackbox'])$(id).hidden=false;
+  if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
   $('proof').className='sub'+(s.proofOf==='real'?' ok':s.proofOf==='luck possible'||s.proofOf==='failed on new data'?' bad':'');
@@ -196,22 +255,23 @@ function draw(s){
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
-  drawUsdc(s.usdc);drawBot(s);
+  $('signinwc').hidden=!last.wc;drawUsdc(s.usdc);drawBot(s);
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
+  if(back)loadGraph(); // just logged in: the value line was not asked for until now
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
   const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
-   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
-   ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
-   ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
-   ['exec','EXECUTION','AI gives the final go','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','LEDGER','writes everything down','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
-   ['you','YOU','the owner sets the rules','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
-  $('svc').replaceChildren(...svc.map(([k,name,desc,hl,detail,cls,pill])=>{const c=el('section','card svc'+(k==='exec'&&s.position?' on':''));c.dataset.k=k;c.append(icon(k),el('h2',null,name),el('span','pill '+cls,pill),el('p',null,desc),el('p','hl',hl),el('p','d',detail));if(RULE[k])c.append(el('p','rule','Rule: '+RULE[k]));return c;}));
+   ['feed','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
+   ['scan','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
+   ['ai','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
+   ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
+   ['exec','paper fills with fees + slippage','orders '+s.journal.length+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
+   ['ledger','journal + AI costs','fills '+s.closed+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
+   ['you','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
+  $('svc').replaceChildren(...svc.map(([k,hl,detail,cls,pill])=>svcCard(k,hl,detail,cls,pill,k==='exec'&&s.position)));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
 const count=(n,w)=>n+' '+w+(n===1?'':'s');
 const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el('span','pill ok',tag));const i=el('i');i.append(icon(ICON_OF[name]));d.append(i,el('b',null,name),el('small',null,cap));return d;};
@@ -278,7 +338,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('zone').replaceChildren(...(zone.length?zone.map(zrow):[el('p','sub','Nothing in the buy zone right now.')]));
 }
 const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
-$('copyall').onclick=()=>copy((last?last.liveMints:[]).join(String.fromCharCode(10)));
+$('copyall').onclick=()=>copy((last&&last.liveMints||[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 $('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
 // The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
@@ -331,12 +391,19 @@ $('botkill').onclick=async()=>{
   if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
   await load(last&&last.bot&&last.bot.kill?'unkill':'kill');$('botmsg').textContent=last&&last.message||'-';
 };
+// Wipes first: what the wallet login showed must not stay on the page.
+function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
+// The private link opened in a tab that already shows the desk: the browser does not reload the page, so read the new key here.
+if(typeof window!=='undefined')window.onhashchange=()=>{const k=location.hash.slice(1);if(k&&k!==linkKey){linkKey=k;useLink('not signed in');load();}};
 async function load(action='status'){
   const n=++seq;
   try{
     const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
     if(r.status===403){watchOnly=true;$('watch').hidden=false;$('run').disabled=true;$('real').disabled=true;if(n===seq)$('health').textContent='Read-only link. Open the private link from the worker terminal to control the bot.';return;}
-    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;watchOnly=false;$('watch').hidden=true;draw(s);
+    if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;watchOnly=false;$('watch').hidden=true;
+    // The wallet login ended (12 hours, or the server restarted): go back to the private link, if this page was opened with one.
+    if(s.viewer==='public'&&key!==linkKey){useLink('signed out: sign in with the wallet again for real-money details');return load();}
+    draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
 const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -382,13 +449,15 @@ $('aisave').onclick=async()=>{
 const b64=b=>{let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
 function drawUsdc(u){
   const c=$('usdccard');if(!u){c.hidden=true;return;}
-  c.hidden=false;$('signinwc').hidden=!last.wc;
-  $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time · spent today '+u.spent+' USDC';
+  c.hidden=false;
+  $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time'+(u.locked?'':' · spent today '+u.spent+' USDC');
   $('usdcpill').textContent=u.open?(u.open.signature?'sent · waiting for the chain':'prepared · not sent'):'no open order';
   $('usdcpill').className='pill '+(u.open?'bad':'ok');
   $('usdcgo').disabled=!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||!!u.open.signature;
   if(!u.owner)$('usdcmsg').textContent='Set OWNER_WALLET on the server first: that wallet is the only one that can buy.';
   else if(!u.jupiter)$('usdcmsg').textContent='Set JUPITER_API_KEY on the server first: it is needed to ask Jupiter for a swap.';
+  // The private link alone does not get the orders and receipts (real money): the server leaves them out and says so.
+  if(u.locked){$('usdcpill').textContent='owner wallet only';$('usdcpill').className='pill';$('usdcgo').disabled=true;$('usdcdrop').hidden=true;$('usdclog').replaceChildren(el('p','sub','Sign in with the owner wallet to see real USDC orders and receipts.'));return;}
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
 $('usdcgo').onclick=async()=>{
@@ -408,7 +477,7 @@ $('usdcgo').onclick=async()=>{
   }catch{$('usdcmsg').textContent='cancelled or failed: nothing was sent by this page. Check your wallet activity.';}
 };
 $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
-// Total portfolio graph: GET /portfolio, paper equity for everyone; the bot wallet's line for the owner in bot mode.
+// Total portfolio graph: GET /portfolio, paper equity for anyone logged in; the bot wallet's line for the owner in bot mode.
 // A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
 let wgRange='1d',wgLast=null;
 const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;loadGraph();};return b;});
@@ -430,11 +499,12 @@ let wgSeq=0; // only the newest request may draw: an older one can answer last
 async function loadGraph(){
   const seq=++wgSeq;
   for(const b of wgBtns)b.setAttribute('aria-pressed',String(b.dataset.range===wgRange));
+  if(last&&last.viewer==='public')return; // no login: there is no history to ask for
   try{
     const r=await fetch('/portfolio?range='+wgRange,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
     if(!r.ok)throw Error();
     const p=await r.json();
-    if(seq!==wgSeq)return;
+    if(seq!==wgSeq||p.viewer==='public')return;
     drawGraph(p);$('wgmsg').textContent='';
   }catch{if(seq===wgSeq)$('wgmsg').textContent="Couldn't load the value history. We'll try again.";}
 }

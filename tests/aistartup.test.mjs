@@ -10,11 +10,12 @@ import {tmpdir} from 'node:os';
 import {aiStartLimit} from '../roles.mjs';
 import {strictAi} from '../strategy.mjs';
 
+const ADMIN='test-admin-key-0123456789abcdef'; // made-up test key: the hosted desk answers only with a login
 // D. the real startup: hosted, GHOST_AI=on, no key.
 test('D. at startup, hosted + GHOST_AI=on + no key: strict gate, and the card says why',async t=>{
   const data=mkdtempSync(join(tmpdir(),'gd-ai-'));
   const child=spawn(process.execPath,['runner.mjs','--desk'],{cwd:new URL('..',import.meta.url),
-    env:{...process.env,GHOST_HOSTED:'on',GHOST_AI:'on',OPENROUTER_API_KEY:'',GHOST_LOCK_FILE:join(data,'test-ai.lock'),GHOST_DATA_DIR:data,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AUTOSTART:'off'}});
+    env:{...process.env,GHOST_HOSTED:'on',GHOST_AI:'on',OPENROUTER_API_KEY:'',GHOST_ADMIN_KEY:ADMIN,GHOST_LOCK_FILE:join(data,'test-ai.lock'),GHOST_DATA_DIR:data,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AUTOSTART:'off'}});
   t.after(()=>{child.kill('SIGKILL');rmSync(data,{recursive:true,force:true});});
   let out='';
   const port=await new Promise(resolve=>{
@@ -24,7 +25,7 @@ test('D. at startup, hosted + GHOST_AI=on + no key: strict gate, and the card sa
     child.on('exit',()=>{clearTimeout(timer);resolve(null);});
   });
   assert.ok(port,'the hosted desk starts ('+out.slice(-200)+')');
-  const s=await (await fetch(`http://127.0.0.1:${port}/status`,{method:'POST'})).json();
+  const s=await (await fetch(`http://127.0.0.1:${port}/status`,{method:'POST',headers:{authorization:'Bearer '+ADMIN}})).json();
   assert.equal(s.aiWhy,'AI is off: no key on the server','the card says why');
   assert.equal(s.aiOn,false);
 });

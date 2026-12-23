@@ -6,7 +6,7 @@ import {createAuth,b58enc} from '../auth.mjs';
 
 // The bot trades real USDC from its own server wallet. What /status says about it (wallet address, balance, open position,
 // trade log with chain signatures, balance history) is for the owner's wallet session only. A visitor on the hosted desk and
-// the shared admin link get paper numbers and nothing about the bot.
+// the shared admin link get nothing about the bot; the paper numbers need the admin link (the private link).
 const ADMIN='test-admin-key-0123456789abcdef'; // made-up test key
 const pair=()=>{
   const {publicKey,privateKey}=generateKeyPairSync('ed25519');
@@ -25,7 +25,7 @@ test('hosted: a visitor and the admin link alone get no bot wallet, balance, tra
     const r=await post(tok);
     assert.equal(r.status,200);
     const text=await r.text(),s=JSON.parse(text);
-    assert.equal(s.cash,55,'paper numbers still shown');
+    assert.equal(s.cash,tok===ADMIN?55:undefined,'paper numbers only with the private link');
     assert.equal(s.bot,null);assert.equal(s.botWallet,null);assert.equal(s.botBooks,null);
     for(const word of ['B'.repeat(44),'12.5','S'.repeat(80),'Books:'])assert.ok(!text.includes(word),'leaked: '+word.slice(0,12));
   }
