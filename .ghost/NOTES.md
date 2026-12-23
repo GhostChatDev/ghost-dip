@@ -23,7 +23,9 @@ the live terminal page uses the Vercel desk's colours, type and card style at de
 - deskpage.mjs
 - engine.mjs
 - feed.mjs
+- ghost-scratch/live2.mjs
 - ghost-scratch/why.mjs
+- ghost-speak-web.html
 - index.html
 - net.mjs
 - runner.mjs
