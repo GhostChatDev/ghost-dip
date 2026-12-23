@@ -7,10 +7,10 @@ Unsafe or unknown paper entries are blocked before AI review; a creator sale tri
 
 ## Done
 - Read project rules and trace paper entries and exits
+- Add the paper safety gate and desk status
 
 ## Left
-- Add the paper safety gate and desk status (in progress)
-- Test, commit and check B1
+- Test, commit and check B1 (in progress)
 
 ## Decisions
 - Finish and check B1 before starting the next build step.
@@ -23,3 +23,4 @@ Unsafe or unknown paper entries are blocked before AI review; a creator sale tri
 - runner.mjs
 - safety.mjs
 - strategy.mjs
+- tests/safety2.test.mjs
