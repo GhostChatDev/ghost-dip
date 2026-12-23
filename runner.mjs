@@ -11,7 +11,7 @@ import {loadTraders,followed,smartApprove} from './zone.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth} from './auth.mjs';
-import {fresh as usdcFresh} from './usdcdesk.mjs';
+import {fresh as usdcFresh,openView} from './usdcdesk.mjs';
 import {LIMITS as USDC_LIMITS} from './usdc.mjs';
 import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
 import {botBook,freshBot} from './usdcbot.mjs';
@@ -298,7 +298,7 @@ if(dashboard){
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:env.OWNER_WALLET,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
       view:()=>({owner:!!env.OWNER_WALLET,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
-        open:state.usdc.open?{mint:state.usdc.open.mint,usd:state.usdc.open.usd,at:state.usdc.open.at,signature:state.usdc.open.signature??null}:null,
+        open:openView(state.usdc.open),
         log:state.usdc.log.slice(-20).reverse()})}});
   server=local.server;
   if(hosted){

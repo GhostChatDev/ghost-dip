@@ -49,7 +49,7 @@ export function checkSwap(o,{taker,inMint,outMint,amount}){
 const quoteUrl=(inMint,outMint,amount,taker)=>JUP+'/order?'+new URLSearchParams({inputMint:inMint,outputMint:outMint,amount:String(amount),taker,slippageBps:String(BOT_LIMITS.slippageBps),excludeRouters:'jupiterz,dflow,okx'});
 // Sends one order. Returns {ok:true,order} or {ok:false,why}. After ok the order is saved as pending and is NEVER sent again.
 export async function swap(b,o,ctx){
-  const {key,jupKey,save,api=fetch}=ctx;
+  const {key,jupKey,save,api=fetch,running=()=>true}=ctx;
   const why=refuseBot(b,o);if(why)return {ok:false,why};
   if(!jupKey)return {ok:false,why:'JUPITER_API_KEY is not set'};
   const buy=o.side==='buy',inMint=buy?USDC:o.mint,outMint=buy?o.mint:USDC;
@@ -62,6 +62,8 @@ export async function swap(b,o,ctx){
     const ratio=(o.usd/(outAmt/1e6))/o.q.price;
     if(!(ratio>=1/1.5&&ratio<=1.5))return {ok:false,why:'Jupiter price does not match the scan: no buy'};
   }
+  // Jupiter took its time: the kill switch or Stop may have been pressed since. Nothing slow comes between this look and the send.
+  const now=refuseBot(b,o)||(buy&&!running()?'stopped: no buy':'');if(now)return {ok:false,why:now};
   let signed;try{signed=signTransaction(ord.transaction,key);}catch(e){return {ok:false,why:e.message};}
   b.pending={at:Date.now(),side:o.side,mint:o.mint,usd:o.usd??null,reason:o.reason??null,signature:signed.signature,requestId:ord.requestId,
     lastValid:Number(ord.lastValidBlockHeight)||null,router:ord.router??null};

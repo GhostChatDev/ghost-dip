@@ -236,7 +236,7 @@ export async function desk(port,snapshot,control,opts={}){
       const u=U.state();
       const api=U.api??fetch; // tests pass their own network stand-in; the worker uses the real network
       const step=req.url==='/usdc/start'?await usdcStart(u,{owner:U.owner,mint:body.mint,usd:Number(body.usd)},U.jupiterKey,api):
-        req.url==='/usdc/submit'?await usdcSubmit(u,body,api):
+        req.url==='/usdc/submit'?await usdcSubmit(u,body,api,()=>U.save()):
         req.url==='/usdc/confirm'?await usdcConfirm(u,api):req.url==='/usdc/drop'?dropOrder(u):null;
       if(!step)return deny(404);
       U.save();

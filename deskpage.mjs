@@ -507,32 +507,50 @@ function drawUsdc(u){
   const c=$('usdccard');if(!u){c.hidden=true;return;}
   c.hidden=false;
   $('usdclimits').textContent=u.limits.perTrade+' USDC a buy · '+u.limits.perDay+' USDC a day · '+u.limits.slippageBps/100+'% slippage · one order at a time'+(u.locked?'':' · spent today '+u.spent+' USDC');
-  $('usdcpill').textContent=u.open?(u.open.signature?'sent · waiting for the chain':'prepared · not sent'):'no open order';
+  const out=!!u.open&&!!(u.open.sent||u.open.signature);
+  $('usdcpill').textContent=!u.open?'no open order':u.open.signature?'sent · waiting for the chain':out?'maybe sent · asking the chain':'prepared · not sent';
   $('usdcpill').className='pill '+(u.open?'bad':'ok');
-  $('usdcgo').disabled=!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||!!u.open.signature;
+  $('usdcgo').disabled=!!$('usdcgo').busy||!!u.open||!u.owner||!u.jupiter;$('usdcdrop').hidden=!u.open||(out&&!u.open.canDrop);
   if(!u.owner)$('usdcmsg').textContent='Set OWNER_WALLET on the server first: that wallet is the only one that can buy.';
   else if(!u.jupiter)$('usdcmsg').textContent='Set JUPITER_API_KEY on the server first: it is needed to ask Jupiter for a swap.';
   // The private link alone does not get the orders and receipts (real money): the server leaves them out and says so.
   if(u.locked){$('usdcpill').textContent='owner wallet only';$('usdcpill').className='pill';$('usdcgo').disabled=true;$('usdcdrop').hidden=true;$('usdclog').replaceChildren(el('p','sub','Sign in with the owner wallet to see real USDC orders and receipts.'));return;}
+  if(out)lookUp();
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
 $('usdcgo').onclick=async()=>{
+  const go=$('usdcgo');if(go.busy)return; // one tap, one order
   // Checked first, so nothing is opened on the server without a wallet to sign it: the order would only have to be dropped.
   if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent='Sign in with a wallet first: the swap is signed in your own wallet. Nothing was prepared.';return;}
   $('usdcmsg').textContent='Asking Jupiter for a swap…';
+  let step='open';go.busy=true;go.disabled=true;
   try{
     const r=await post('/usdc/start',{mint:$('usdcmint').value.trim(),usd:Number($('usdcusd').value)},key),j=await r.json();
-    if(!j.ok){$('usdcmsg').textContent=j.why||'refused';return;}
+    if(!j.ok){step='';$('usdcmsg').textContent=j.why||'refused';return;}
     const o=j.order;$('usdcmsg').textContent='Jupiter: '+o.usdc+' USDC → '+o.tokens.toPrecision(6)+' tokens · slippage up to '+o.slippageBps/100+'% · now confirm in your wallet.';
     const W=window.solanaWeb3,tx=W.VersionedTransaction.deserialize(Uint8Array.from(atob(o.transaction),c=>c.charCodeAt(0)));
     const signed=await wallet.signTransaction(tx);
+    step='sent';
     const s=await post('/usdc/submit',{requestId:o.requestId,signed:b64(signed.serialize())},key),sj=await s.json();
     $('usdcmsg').textContent=sj.ok?'Sent to the chain. Waiting for the receipt…':(sj.why||'not sent');
-    if(sj.ok){for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,3000));const c=await post('/usdc/confirm',{},key),cj=await c.json();if(cj.state==='done'){$('usdcmsg').textContent='Confirmed on chain: '+cj.receipt.usdc+' USDC → '+cj.receipt.qty.toPrecision(6)+' tokens.';load();return;}if(cj.state==='failed'){$('usdcmsg').textContent=cj.why;load();return;}}}
-    load();
-  }catch{$('usdcmsg').textContent='cancelled or failed: nothing was sent by this page. Check your wallet activity.';}
+  }catch{
+    $('usdcmsg').textContent=step==='sent'?'No answer from the server. The swap may have gone out: the desk asks the chain and shows the result here. Check your wallet activity.':
+      'Cancelled or failed: nothing was sent by this page. Check your wallet activity.';
+  }finally{go.busy=false;go.disabled=false;if(step)load();}
 };
-$('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
+// A sent order is looked up on the chain each time the card is drawn, until the chain answers: also after a reload or a lost answer.
+let looking=false;
+async function lookUp(){
+  if(looking||$('usdcgo').busy)return;
+  looking=true;const mine=key;
+  try{
+    const cj=await (await post('/usdc/confirm',{},mine)).json();
+    if(key!==mine||(cj.state!=='done'&&cj.state!=='failed'))return;
+    $('usdcmsg').textContent=cj.state==='done'?'Confirmed on chain: '+cj.receipt.usdc+' USDC → '+cj.receipt.qty.toPrecision(6)+' tokens.':cj.why;
+    load();
+  }catch{}finally{looking=false;}
+}
+$('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?(j.why||'Order dropped.'):j.why;load();};
 // Total portfolio graph: GET /portfolio, paper equity for anyone logged in; the bot wallet's line for the owner in bot mode.
 // A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
 let wgRange='1d',wgLast=null;
