@@ -3,11 +3,11 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Done
-- (none)
+- Feed fix: honest state when connected but nothing arrives, and a slower reconnect (index.html)
+- Test the change and commit: 3 of 3 pass; checks pass on 08c6488 (pull request #44)
 
 ## Left
-- Feed fix: honest state when connected but nothing arrives, and a slower reconnect (index.html) (in progress)
-- Test the change and commit
+- (none)
 
 ## Decisions
 - Paper mode stays the default; real USDC only after your explicit ok

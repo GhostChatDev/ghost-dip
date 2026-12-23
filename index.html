@@ -307,8 +307,9 @@ function connect() {
   App.ws = ws;
   ws.onopen = () => {
     App.retry = 0; setFeed('Live pump.fun feed', true);
-    // Connected is not the same as receiving: say so when nothing arrives for 20 s.
-    clearTimeout(App.silent); App.silent = setTimeout(() => { if (App.ws === ws && !App.seen) setFeed('Connected, no launches yet', true); render(); }, 20000);
+    // Connected is not the same as receiving: say so when nothing arrives for 20 s on this connection.
+    ws.got = 0;
+    clearTimeout(App.silent); App.silent = setTimeout(() => { if (App.ws === ws && !ws.got) setFeed('Connected, no launches yet', true); render(); }, 20000);
     sub({method: 'subscribeNewToken'});
     App.paper.positions.forEach(p => subTrades(p.mint));
   };
@@ -322,6 +323,7 @@ function connect() {
       // Waits 30 s first: the feed blocks clients that reconnect too often.
       App.timer = setTimeout(connect, Math.min(60000, 30000 * Math.pow(2, App.retry++)));
     } else setFeed('Feed off');
+    render();
   };
 }
 function disconnect() {
@@ -338,6 +340,7 @@ function onMessage(raw) {
   if (d.txType === 'create') {
     if (!validMc(mc)) return;
     App.seen++;
+    if (App.ws) { App.ws.got++; if (App.ws.got === 1) setFeed('Live pump.fun feed', true); }
     const t = {mint: d.mint, name: String(d.name || d.symbol || 'Unknown').slice(0, 40), symbol: String(d.symbol || '?').slice(0, 12), mc, hist: [[Date.now(), mc]]};
     App.tokens.set(d.mint, t);
     App.order = App.order.filter(m => m !== d.mint); App.order.unshift(d.mint);
@@ -425,7 +428,7 @@ function render() {
   $('histEmpty').style.display = s.trades.length ? 'none' : 'block';
 
   const fl = $('feed'); fl.textContent = '';
-  if (!App.order.length) { const li = el('li', App.wantFeed ? 'Connected. Waiting for the next launch...' : 'Connect the live feed to see launches.', 'muted'); li.id = 'feedEmpty'; fl.appendChild(li); }
+  if (!App.order.length) { const li = el('li', App.wantFeed ? (App.ws ? 'Connected. Waiting for the next launch...' : 'Connecting to the feed...') : 'Connect the live feed to see launches.', 'muted'); li.id = 'feedEmpty'; fl.appendChild(li); }
   for (const mint of App.order) {
     const t = App.tokens.get(mint); if (!t) continue;
     const li = el('li'); li.setAttribute('data-mint', mint); if (mint === App.selected) li.className = 'sel';
