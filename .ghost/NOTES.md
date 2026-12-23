@@ -3,14 +3,15 @@
 Written by Ghost Code from the task's records after each save.
 
 ## Goal
-Unsafe or unknown paper entries are blocked before AI review; a creator sale triggers a paper exit; replay, existing web checks and live trading behavior are preserved.
+the live terminal page uses the Vercel desk's colours, type and card style at desktop, tablet and phone with no failing browser check; I say plainly why live trades were not arriving and what I could not test
 
 ## Done
-- Verify replay, feed coverage, and desk display findings
+- (none)
 
 ## Left
-- Fix confirmed issues and add regression proofs (in progress)
-- Run checks and report each finding
+- Read the Vercel desk's colours, type and card style (in progress)
+- Restyle the live terminal page (index.html) to match the desk
+- Check it in the browser at three sizes, save and run GitHub checks
 
 ## Decisions
 - Finish and check B1 before starting the next build step.
@@ -21,6 +22,7 @@ Unsafe or unknown paper entries are blocked before AI review; a creator sale tri
 - deskpage.mjs
 - engine.mjs
 - feed.mjs
+- index.html
 - net.mjs
 - runner.mjs
 - safety.mjs
