@@ -79,9 +79,11 @@ test('tidy layout at phone, tablet and desktop size, and a logo without words',a
   t.after(()=>server.close());
   const browser=await chromium.launch();
   t.after(()=>browser.close());
-  for(const [name,width,height] of [['small phone',360,740],['phone',390,844],['tablet',820,1100],['desktop',1280,800]])for(const hash of ['','#'+key]){
+  // "wide letters": a phone with a wider font or larger text, so the result does not depend on the fonts of one computer.
+  for(const [name,width,height,wide] of [['small phone',360,740],['small phone, wide letters',360,740,true],['phone',390,844],['tablet, wide letters',820,1100,true],['tablet',820,1100],['desktop',1280,800],['desktop, wide letters',1280,800,true]])for(const hash of ['','#'+key]){
     const page=await browser.newPage({viewport:{width,height}}),who=name+(hash?' (owner)':' (visitor)');
     await page.goto(url+hash,{waitUntil:'networkidle'});
+    if(wide)await page.addStyleTag({content:'*{letter-spacing:.06em!important}'});
     await page.waitForFunction(h=>document.getElementById('state').textContent.startsWith(h?'running':'private'),hash);
     for(const open of [false,true]){
       if(open)await page.locator('#details').click();

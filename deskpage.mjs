@@ -92,7 +92,7 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 @media(max-width:900px){body.details main,.right{grid-template-columns:minmax(0,1fr)}.id{flex-wrap:wrap}.id>div{flex:1 1 100%;min-width:0}.run{flex:none}main section{min-width:0;overflow-wrap:anywhere}.pill{max-width:100%;white-space:normal}}
 @media(max-width:900px){body{padding:0 12px 24px}#wgchange{white-space:nowrap;flex:none}body.details #svc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 /* Phone: logo, name and the run button on one line; the balance below, full width. */
-@media(max-width:640px){:root{--gap:10px;--pad:14px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between}.top .pill{font-size:10px;letter-spacing:0;padding:3px 7px;white-space:nowrap}.top button{padding:0 11px;font-size:12.5px;white-space:nowrap}
+@media(max-width:640px){:root{--gap:10px;--pad:14px}.top .cap{display:none}.top .acts{width:100%;justify-content:space-between}.top .pill{flex:none;font-size:10px;letter-spacing:0;padding:3px 7px;white-space:nowrap}.top button{padding:0 11px;font-size:12.5px;min-width:0}
 header{grid-template-columns:minmax(0,1fr);gap:14px;padding:var(--pad)}.id{flex-wrap:nowrap;gap:12px}.id>div{flex:1 1 auto}.id .run{order:3;width:52px;height:52px}.logo{width:52px;height:52px}h1{font-size:23px}.state{margin-top:4px;gap:6px}
 .bal{text-align:left;padding-top:14px;border-top:1px solid var(--line)}.bal b{font-size:36px}.bal svg{width:100%;margin:8px 0}
 body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>button{width:100%}}
