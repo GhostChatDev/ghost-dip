@@ -180,9 +180,10 @@ export async function exitOnTrade(b,q,running,r=RULES,paperExit=null){
   if(!reason)return null;
   await paper(b,q,'sell',reason,r);b.stuck=null;return reason;
 }
+// opts.newDay: the book's own start of a day (the USDC bot also clears its spend and its stop); without it, rollover().
 // opts.fresh: buys need a price at most 5 s old (live feed). opts.feedDown: no new buys; exits still run.
 export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=true,opts={}){
-  rollover(b);
+  (opts.newDay??rollover)(b);
   if(!running()||b.pending)return 'Stopped or pending';
   const r=opts.rules??RULES; // live never passes rules: it always uses the defaults
   const order=(q,side,reason,quotes=null)=>liveOrder?liveOrder(q,side,reason):paper(b,q,side,reason,r,quotes);
