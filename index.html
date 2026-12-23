@@ -365,7 +365,8 @@ function schedule() { if (!App.dirty) App.dirty = setTimeout(() => { App.dirty =
 function setPnl(node, v) { node.textContent = fmt(v) + ' SOL'; node.className = v >= 0 ? 'green' : 'red'; }
 function drawChart(t, p) {
   const svg = $('chart'); svg.textContent = '';
-  const W = 600, H = 210;
+  const W = Math.round(svg.clientWidth) || 600, H = 210; // the real width, so text is never squashed on a phone
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   let pts = t ? t.hist.slice() : [];
   if (App.win > 0) { const cut = Date.now() - App.win * 1000; pts = pts.filter(q => q[0] >= cut); }
   if (pts.length < 2) {
