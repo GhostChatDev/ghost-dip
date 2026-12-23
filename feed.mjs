@@ -4,8 +4,7 @@ import {inZone} from './zone.mjs';
 
 export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
 export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
-export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9,paidMs:600000,
-  watchStartMs:10000}; // trades of a coin must be followed within 10 s of first seeing it, or "creator has not sold" is unknown
+export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9,paidMs:600000};
 
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
 export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Math.min(n,10)*(0.5+rand())));
@@ -13,7 +12,8 @@ export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Mat
 // PumpPortal subscribeNewToken message (free stream). Anything else is ignored.
 export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
-  return {mint:m.mint,curve:address(m.bondingCurve)?m.bondingCurve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null};
+  return {mint:m.mint,curve:address(m.bondingCurve)?m.bondingCurve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null,
+    reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
 
 // One trade from a Solana transaction (getTransaction JSON). The fee payer is the trader.
@@ -59,7 +59,20 @@ export function createFeed({max=FEED}={}){
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
-  let heldMint=null,tradesDown=false;
+  let heldMint=null;
+  // Proof that no trade is missing: every trade says how many tokens are left after it, so the trades we saw must link,
+  // one to the next, back to the number at launch. Arrival order does not matter; a hole leaves a trade unlinked.
+  const near=(a,b)=>Math.abs(a-b)<0.01;
+  const link1=(s,t)=>{
+    if(!s.head)return;
+    if(!(t.reserve>0)){s.head=null;return;}
+    if(t.side==='buy'&&t.wallet===s.creator&&near(t.reserve,s.launch))return; // the launch buy, already in the number
+    s.loose.push({pre:t.side==='buy'?t.reserve+t.tokens:t.reserve-t.tokens,post:t.reserve});
+    for(let i=0;i<s.loose.length;)
+      if(near(s.loose[i].pre,s.head)){s.head=s.loose[i].post;s.linked++;s.loose.splice(i,1);i=0;}else i++;
+    if(s.loose.length>50)s.head=null; // a hole that never fills
+  };
+  const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
   // When full, forget the least useful coin: never the held one, never the one being added; coins with no recent
   // trade go first (oldest first), then the coin whose last trade is oldest.
@@ -83,7 +96,7 @@ export function createFeed({max=FEED}={}){
   return {
     addToken(t){
       const s=slot(t.mint);s.curve=t.curve??s.curve;
-      if(tradesDown)s.watch='gap'; // launched while the trade link was down
+      if(t.reserve>0&&!s.launch&&!s.trades.length){s.launch=s.head=t.reserve;s.loose=[];s.linked=0;}
       if(address(t.creator)&&s.creator!==t.creator){
         s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
       }
@@ -107,6 +120,7 @@ export function createFeed({max=FEED}={}){
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
       if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
+      link1(s,t);
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time});
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
@@ -129,13 +143,10 @@ export function createFeed({max=FEED}={}){
         by.set(x.wallet,(by.get(x.wallet)||0)+x.sol);total+=x.sol;
         if(now-x.time<=30000)recentBuyers.add(x.wallet);
       }
-      // A sale we saw is a fact. "Has not sold" is only known when the coin was watched from launch with no break.
-      return {creatorSold:!address(s.creator)?null:s.creatorSold===true?true:s.watch==='ok'?false:null,buyers30:recentBuyers.size,
+      // A sale we saw is a fact. "Has not sold" is only known when no trade since launch is missing.
+      return {creatorSold:!address(s.creator)?null:s.creatorSold===true?true:complete(s)?false:null,buyers30:recentBuyers.size,
         topShare:total>0?Math.max(...by.values())/total:null};
     },
-    // net.mjs calls these when a coin's trade subscription is confirmed, and when it is dropped or the link goes down.
-    watched(m){const s=mints.get(m);if(s&&!s.watch)s.watch=Date.now()-s.created<=max.watchStartMs?'ok':'gap';},
-    unwatched(m){const s=mints.get(m);if(s)s.watch='gap';},
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     subs(held=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:
@@ -196,7 +207,7 @@ export function createFeed({max=FEED}={}){
           paid:p&&p.status!=='unknown'&&now-p.at<max.paidMs?p.status:'unknown'};
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },
-    setLink(name,up,why=''){link[name]={up,why};if(name==='rpc')tradesDown=!up;},
+    setLink(name,up,why=''){link[name]={up,why};},
     refuse(why){refusals.set(why,(refusals.get(why)||0)+1);},
     refusals(){return Object.fromEntries(refusals);},
     touch(){lastMsgAt=Date.now();},

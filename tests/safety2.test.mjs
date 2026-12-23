@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {safety} from '../safety.mjs';
-import {createFeed} from '../feed.mjs';
-import {startFeed} from '../net.mjs';
+import {createFeed,parseNewToken} from '../feed.mjs';
+import {parseTradeEvent,TRADE_DISC} from '../pumplogs.mjs';
 import {report} from '../desk.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {book,RULES} from '../strategy.mjs';
@@ -20,16 +20,17 @@ async function run({known=true,sellInReview=false,rules,aiLog=null}={}){
   const clock=installClock(start),events=[],b=book(55),feed=createFeed();
   const record=(type,data,t=Date.now())=>events.push({type,data,t});
   tapFeed(feed,record);
-  let calls=0,verdict;
+  let calls=0,verdict,reserve=1e9;
   const trade=(i,price,wallet,side='buy')=>{
     clock.set(start+i*100);
-    assert.equal(feed.ingest({mint,sig:'trade'+i,wallet,side,sol:1,tokens:1/price,price,time:Date.now()}),true);
+    reserve+=side==='buy'?-1/price:1/price;
+    assert.equal(feed.ingest({mint,sig:'trade'+i,wallet,side,sol:1,tokens:1/price,price,time:Date.now(),reserve}),true);
   };
   const sell=()=>trade(18,1.06e-7,creator,'sell');
   const tick=()=>scanPaper({rec:{record},b,feed,feedUp:true,paperSafety:true,onSafety:v=>{verdict=v;},
     ...(rules?{rules}:{}),aiLog,approve:async()=>{calls++;aiLog?.push({mint,cost:0.01});if(sellInReview)sell();return true;}});
   try{
-    feed.setSolUsd(100);feed.addToken({mint,creator:known?creator:null});feed.watched(mint);
+    feed.setSolUsd(100);feed.addToken({mint,creator:known?creator:null,reserve});
     for(let i=0;i<17;i++)trade(i,(1+i*0.004)*1e-7,'C'.repeat(43)+'ABCDEFGHJKLMNPQRS'[i]);
     await tick();trade(17,1.07e-7,'E'.repeat(44));
     const result=await tick();
@@ -69,17 +70,22 @@ test('replay still counts the AI cost of a review whose coin was then refused',a
 });
 
 test('a sale the app could have missed leaves the creator unknown, never safe',()=>{
-  const clock=installClock(start),feed=createFeed(),sold=()=>feed.safetyOf(mint).creatorSold;
+  const clock=installClock(start);
+  // A coin launched with 1000 tokens left; each buy takes 10. Returns what the feed knows about the creator.
+  const seen=(reserves)=>{
+    const feed=createFeed();feed.addToken({mint,creator,reserve:1000});
+    reserves.forEach((reserve,i)=>feed.ingest({mint,sig:'t'+i,wallet:'C'.repeat(44),side:'buy',sol:1,tokens:10,price:0.1,time:start,reserve}));
+    return feed.safetyOf(mint).creatorSold;
+  };
   try{
-    feed.addToken({mint,creator});assert.equal(sold(),null,'not followed yet');
-    feed.watched(mint);assert.equal(sold(),false,'followed from launch');
-    feed.unwatched(mint);feed.watched(mint);assert.equal(sold(),null,'there was a break');
-    const late='D'.repeat(44);feed.addToken({mint:late,creator});
-    clock.set(start+60000);feed.watched(late);
-    assert.equal(feed.safetyOf(late).creatorSold,null,'followed too late');
-    feed.setLink('rpc',false);const dark='F'.repeat(44);feed.addToken({mint:dark,creator});
-    feed.setLink('rpc',true);feed.watched(dark);
-    assert.equal(feed.safetyOf(dark).creatorSold,null,'launched while the link was down');
+    assert.equal(seen([]),null,'no trade seen yet');
+    assert.equal(seen([990,980]),false,'every trade since launch');
+    assert.equal(seen([980,990]),false,'they may arrive out of order');
+    assert.equal(seen([995,985]),null,'something happened before the first trade we saw, such as a creator sale');
+    assert.equal(seen([990,975]),null,'a hole in the middle');
+    assert.equal(seen([990,undefined]),null,'a trade with no count');
+    const feed=createFeed();feed.addToken({mint,creator});
+    assert.equal(feed.safetyOf(mint).creatorSold,null,'launch count unknown');
   }finally{clock.restore();}
 });
 
@@ -104,21 +110,13 @@ test('the desk shows the latest safety verdict, for paper only',()=>{
   assert.match(deskPage,/body\.details #papersafety:not\(\[hidden\]\)\{display:block\}/);
 });
 
-test('the live link marks a coin followed, and marks the break when it drops',()=>{
-  const sockets=[],calls=[];
-  class WS{constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(x){this.sent.push(JSON.parse(x));}close(){}}
-  const feed=createFeed(),{watched,unwatched}=feed;
-  feed.watched=m=>{calls.push('watch');watched(m);};feed.unwatched=m=>{calls.push('unwatch');unwatched(m);};
-  const link=startFeed(feed,{WS,wait:()=>{}});
-  try{
-    feed.addToken({mint,creator});
-    const rpc=sockets[1];rpc.onopen();
-    rpc.onmessage({data:JSON.stringify({id:rpc.sent[0].id,result:7})});
-    assert.equal(feed.safetyOf(mint).creatorSold,false);
-    rpc.onclose();
-    assert.equal(feed.safetyOf(mint).creatorSold,null);
-    assert.deepEqual(calls,['watch','unwatch']);
-  }finally{link.stop();}
+test('the launch message and the chain event both carry the token count',()=>{
+  const m=parseNewToken({txType:'create',mint,traderPublicKey:creator,vTokensInBondingCurve:1023529411.764706});
+  assert.equal(m.reserve,1023529411.764706);
+  const b=Buffer.alloc(113);Buffer.from(TRADE_DISC,'hex').copy(b);
+  b.writeBigUInt64LE(1000000000n,40);b.writeBigUInt64LE(5000000n,48);b[56]=1;
+  b.writeBigInt64LE(1700000000n,89);b.writeBigUInt64LE(1018529411764706n,105);
+  assert.equal(parseTradeEvent(b.toString('base64')).reserve,1018529411.764706);
 });
 
 test('paper exits on the creator sale; replay matches that exit',async()=>{
