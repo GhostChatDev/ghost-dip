@@ -61,7 +61,7 @@ export function createFeed({max=FEED}={}){
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
-  let heldMint=null;
+  let heldMint=null,alsoHeld=[]; // the paper book's coin, and the coins of the other paper books
   // Proof that no trade is missing: every trade says how many tokens are left after it, so the trades we saw must link,
   // one to the next, back to the number at launch. Arrival order does not matter; a hole leaves a trade unlinked.
   const near=(a,b)=>Math.abs(a-b)<0.01;
@@ -86,7 +86,7 @@ export function createFeed({max=FEED}={}){
     while(mints.size>max.maxMints){
       let victim=null,low=Infinity;const now=Date.now();
       for(const s of mints.values()){
-        if(s.mint===m||s.mint===heldMint)continue;
+        if(s.mint===m||s.mint===heldMint||alsoHeld.includes(s.mint))continue;
         const k=keepScore(s,now);if(k<low){low=k;victim=s.mint;}
       }
       if(victim===null)break;
@@ -134,7 +134,7 @@ export function createFeed({max=FEED}={}){
     },
     claim(sig){if(noticed.has(sig))return false;noticed.add(sig);rem(noticed,max.maxSigs);return true;},
     has(sig){return noticed.has(sig)||sigs.has(sig);},
-    setHeld(m){heldMint=m??null;},
+    setHeld(m,also=[]){heldMint=m??null;alsoHeld=also;},
     curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},

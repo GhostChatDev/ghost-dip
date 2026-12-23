@@ -1,7 +1,7 @@
 // ONE decision path for the live paper run (runner.mjs) and for replay (replay.mjs).
 // Both call decide() and exitFromTrade() below, so a replay can never use different rules from the live run.
 // Nothing here reads the network or the real clock directly: the time comes from Date.now(), which replay moves with installClock().
-import {book,step,exitOnTrade,jupQuote,RULES} from './strategy.mjs';
+import {book,step,exitOnTrade,jupQuote,copyBuy,RULES} from './strategy.mjs';
 import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 import {safety} from './safety.mjs';
@@ -98,13 +98,20 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
 // (after the review approves). The rules-only shadow book then decides on the same rows with no AI gate, and reuses the paper
 // book's quote when that was a good one (a buy and a sell price); otherwise it asks for its own, so one failed quote never
 // fails both books. An error in the shadow book never stops the paper scan.
-export async function scanBoth({shadow=null,quotesFor:qf=null,...scan}){
+// tests = the test books (testbooks.mjs), [{book,rules,lossUsd}]. First each one that holds a coin checks its own exits. Then, when the
+// paper book bought, each free one makes the same buy. They never pick a coin, so they add no AI call and no quote.
+// heldRows = backup prices (DEX Screener) of the coins the other books hold. The paper book never sees them.
+export async function scanBoth({shadow=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
+  const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=scan.b.pos;
+  for(const {book:t,rules} of tests)if(t.pos)
+    try{await decide({b:t,feed:scan.feed,dex:also,feedUp:scan.feedUp,running,canBuy:false,rules,paperSafety:scan.paperSafety});}catch{}
   const got=new Map(),skipped=new Set();
   const quotes=qf?(q,usd)=>{const r=qf(q,usd);got.set(q.mint+':'+usd,r);return r;}:null;
   const result=await scanPaper({...scan,quotes,skipped});
+  if(scan.b.pos&&scan.b.pos!==before)for(const {book:t,lossUsd} of tests)try{copyBuy(t,scan.b.pos,lossUsd);}catch{}
   if(shadow){
     try{
-      const d=keepDex(scan.dex??[],shadow.pos?.mint??null);
+      const d=keepDex(shadow.pos?also:scan.dex??[],shadow.pos?.mint??null);
       const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
       await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
         confirm:scan.paperSafety?scan.confirm:null,skip:skipped,skipWhy:'creator unknown',

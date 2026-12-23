@@ -132,7 +132,9 @@ export async function backfill(feed,mint,missing,{fetchFn=fetch,http=URLS.rpcHtt
 }
 
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
-export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
+// held = the coin of the trading book: it takes the first of the watch slots. also = coins of the other paper books: they are watched on
+// top of those slots, so they never push out a coin the bot looks at, and each book keeps a live price to sell at.
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1;
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
@@ -146,9 +148,9 @@ export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}
   const reqs=new Map();           // request id -> mint (waiting for a subscription id)
   const bySub=new Map();          // subscription id -> mint
   function sync(){
-    feed.setHeld?.(held());
+    feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
-    const want=new Set(feed.subs(held()));
+    const want=new Set([...feed.subs(held()),...also()]);
     for(const [m,s] of subs){
       if(want.has(m))continue;
       if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}

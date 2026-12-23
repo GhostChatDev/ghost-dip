@@ -148,6 +148,14 @@ export function lossBlocks(b,now=Date.now()){
   }
   return out;
 }
+// A test book (testbooks.mjs) makes the buy the paper book just made: the same coin at the same price, with its own cash. It keeps its
+// own limits: one coin at a time, not the last coin sold, not within 60 minutes of its own loss, cash from $10, its own daily loss.
+export function copyBuy(b,pos,lossUsd){
+  rollover(b);
+  if(b.pos||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<200))return false;
+  // With no quote the price paid already has the 1% slippage in it, and paper() adds it again.
+  paper(b,{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',RULES,pos.quotes??null);return true;
+}
 // A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
 export const MAX_PRICE_AGE_MS=5000;
 export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.priceAt<=now+1000&&now-q.priceAt<=MAX_PRICE_AGE_MS;
