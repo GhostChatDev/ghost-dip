@@ -77,6 +77,60 @@ export async function drain(ctx,queue,heldMint=null,now=()=>Date.now()){
   queue.push(...keep.sort((a,b)=>b.at-a.at).slice(0,200));
 }
 
+// A count of tokens cannot show a sale and a buy that cancel out, so compare the transactions themselves: every successful
+// transaction that touched the coin's curve account, back to the launch, must be one the feed saw. Any doubt (no list,
+// launch not in it, more than 1000, one unknown transaction) is "not confirmed", so there is no paper buy.
+// A trade the chain already lists can still be on its way to the app (the socket delivers a moment later, and two trades can
+// arrive out of order). So the answer is read again for a few seconds before a coin is refused. A trade that is still missing
+// when the wait ends is a real gap and is refused exactly as before: waiting never turns a missed sale into a "safe".
+export const CONFIRM_GRACE_MS=2500,CONFIRM_WAIT_MS=500;
+export async function confirmTrades(feed,mint,{fetchFn=fetch,http=URLS.rpcHttp,graceMs=CONFIRM_GRACE_MS,waitMs=CONFIRM_WAIT_MS,sleep=ms=>new Promise(r=>setTimeout(r,ms)),backfillMax=BACKFILL_MAX}={}){
+  const curve=feed.curveOf(mint),born=feed.launchOf(mint);
+  if(!curve||!born)return false;
+  let list;
+  try{
+    const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getSignaturesForAddress',params:[curve,{limit:1000,commitment:'confirmed'}]})});
+    if(!res.ok)return false;
+    list=(await res.json()).result;
+  }catch{return false;}
+  if(!Array.isArray(list)||!list.some(x=>x?.signature===born))return false;
+  // Read the feed after each wait: trades may have arrived meanwhile.
+  const ok=()=>feed.headOf(mint)!==null&&list.every(x=>x.err||x.signature===born||feed.sawTx(mint,x.signature));
+  for(let waited=0;;waited+=waitMs){
+    if(ok())return true;
+    if(waited+waitMs>graceMs)break;
+    await sleep(waitMs);
+  }
+  // Trades that never arrived: read them from the chain, oldest first (a dropped connection, or a coin subscribed to a
+  // moment after it launched). Still missing afterwards, or more than the limit, is a real gap: no paper buy.
+  const missing=list.filter(x=>!x.err&&x.signature!==born&&!feed.sawTx(mint,x.signature)).map(x=>x.signature).reverse();
+  if(!missing.length||missing.length>backfillMax)return false;
+  await backfill(feed,mint,missing,{fetchFn,http});
+  return ok();
+}
+
+// The most transactions read from the chain for one coin in one check. More missing than this is refused at once.
+export const BACKFILL_MAX=8;
+// A transaction the chain lists but the app never received. Each is read from the chain and fed in, oldest first, so the
+// token count links again. Only a Pump trade event of this coin is accepted; anything else (no answer, a refusal, another
+// kind of transaction) stops the fill, and the coin then stays unconfirmed.
+export async function backfill(feed,mint,missing,{fetchFn=fetch,http=URLS.rpcHttp}={}){
+  let done=0;
+  for(const sig of missing){
+    try{
+      const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+      if(!res.ok)return done;
+      const logs=(await res.json()).result?.meta?.logMessages;
+      const trades=Array.isArray(logs)?parseLogs(logs,sig).trades.filter(t=>t.mint===mint):[];
+      if(!trades.length)return done;
+      for(const t of trades)if(feed.ingest(t))done++;
+    }catch{return done;}
+  }
+  return done;
+}
+
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 export function startFeed(feed,{onTrade,held=()=>null,urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1;

@@ -138,9 +138,9 @@ export function exitReason(b,q,live=false,r=RULES){
     :q.price<=p.price*((100-stop)/100)?'stop':Date.now()-p.time>=r.timeMs?'time':null;
 }
 // Called on every trade of the held coin (paper only). Returns the exit reason it sold for, else null.
-export async function exitOnTrade(b,q,running,r=RULES){
+export async function exitOnTrade(b,q,running,r=RULES,paperExit=null){
   if(!b.pos||b.pending||!running()||q?.mint!==b.pos.mint||!valid(q))return null;
-  const reason=exitReason(b,q,false,r);
+  const reason=paperExit?.(q.mint)??exitReason(b,q,false,r);
   if(!reason)return null;
   await paper(b,q,'sell',reason,r);b.stuck=null;return reason;
 }
@@ -156,7 +156,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
       b.stuck={mint:p.mint,since:b.stuck?.mint===p.mint?b.stuck.since:Date.now()};
       return `STUCK POSITION: no price for ${p.mint}. Check it by hand; it may have migrated or been delisted.`;
     }
-    const reason=exitReason(b,q,!!liveOrder&&!opts.usd,r); // opts.usd: the USDC bot book (costs are in USD, not SOL)
+    const reason=opts.paperExit?.(q.mint)??exitReason(b,q,!!liveOrder&&!opts.usd,r); // opts.usd: costs in USD, not SOL
     if(reason){await order(q,'sell',reason);if(!b.pos)b.stuck=null;return 'Sell: '+reason;}
     b.stuck=null;return 'Holding';
   }
@@ -170,8 +170,14 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
-  const q=candidates.find(c=>!opts.fresh||freshPrice(c));
-  if(!q)return candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
+  let refusal=null;
+  const q=candidates.find(c=>{
+    if(opts.fresh&&!freshPrice(c))return false;
+    const check=opts.paperSafety?.(c.mint);
+    if(check&&!check.ok){refusal??=check.why;return false;}
+    return true;
+  });
+  if(!q)return refusal?'Paper safety: '+refusal+' — no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
   const next=await refresh(q.mint);
   if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
@@ -187,5 +193,11 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     const ratio=quotes.buy.price/next.price;
     if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
+  // The last look at the chain comes after the quotes, so a sale made while we waited for them still blocks the fill.
+  if(opts.confirm&&!await opts.confirm(next.mint))return 'Paper safety: creator unknown — no buy';
+  if(!running())return 'Stopped or pending';
+  const checked=opts.paperSafety?.(next.mint);
+  if(checked&&!checked.ok)return 'Paper safety: '+checked.why+' — no buy';
+  if(opts.paperSafety&&!freshPrice(next))return 'Price too old or age unknown: no buy';
   await order(next,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }

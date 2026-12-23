@@ -57,7 +57,8 @@ body.real #svc,body.real main .right>section:not(#portfolio){display:none}
    "Show paper desk details" puts the paper panels back. Simple motion: only the balance number moves when the wallet goes
    up or down (see drawBot); nothing else on the page animates, the graph lines are redrawn from the data. */
 #feedflow,#feedscan,.svc[data-k=feed]{display:none}
-#svc,#usdccard,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+#svc,#usdccard,#papersafety,#psig,#pscore,#ppos,#pstats,#plog{display:none}
+body.details #papersafety:not([hidden]){display:block}
 body.details #usdccard,body.details #psig,body.details #pscore,body.details #ppos,body.details #pstats,body.details #plog{display:block}
 body.details #svc{display:grid}
 main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns:230px minmax(0,1fr)}
@@ -78,6 +79,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <main><div class="col" id="svc"></div>
 <div class="right">
  <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio · value over time</span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" style="width:100%;height:120px"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
+ <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
  <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
@@ -135,6 +137,10 @@ function draw(s){
   $('run').disabled=s.viewer==='public'; // hosted site: visitors watch, only the owner's admin key can start or stop
   $('coin').textContent='EXEC · '+short(s.traded);
   const real=s.mode==='live';
+ const verdict=s.safety;
+ $('papersafety').hidden=real||s.paperSafetyActive===false;
+ const safetyText=verdict?(verdict.ok?'Passed the paper checks':'Refused: '+verdict.why)+' · '+verdict.mint.slice(0,8)+'…':'No paper safety verdict yet.';
+ if($('papersafetytext').textContent!==safetyText)$('papersafetytext').textContent=safetyText;
   $('mode').textContent=real?'REAL MODE · REAL SOL':'PAPER MODE · SIMULATION';
   $('mode').className='pill'+(real?' bad':'');
   // The header and footer must say the same as the badge: in real mode they must not promise paper only.

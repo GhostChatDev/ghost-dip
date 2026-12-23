@@ -12,7 +12,10 @@ export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Mat
 // PumpPortal subscribeNewToken message (free stream). Anything else is ignored.
 export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
-  return {mint:m.mint,curve:address(m.bondingCurve)?m.bondingCurve:null,creator:address(m.traderPublicKey)?m.traderPublicKey:null};
+  const curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
+  return {mint:m.mint,curve:address(curve)?curve:null,...(typeof m.signature==='string'?{sig:m.signature}:{}), // sig = the launch transaction
+    creator:address(m.traderPublicKey)?m.traderPublicKey:null,
+    reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
 
 // One trade from a Solana transaction (getTransaction JSON). The fee payer is the trader.
@@ -59,6 +62,19 @@ export function createFeed({max=FEED}={}){
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
   let heldMint=null;
+  // Proof that no trade is missing: every trade says how many tokens are left after it, so the trades we saw must link,
+  // one to the next, back to the number at launch. Arrival order does not matter; a hole leaves a trade unlinked.
+  const near=(a,b)=>Math.abs(a-b)<0.01;
+  const link1=(s,t)=>{
+    if(!s.head)return;
+    if(!(t.reserve>0)){s.head=null;return;}
+    if(t.side==='buy'&&t.wallet===s.creator&&near(t.reserve,s.launch))return; // the launch buy, already in the number
+    s.loose.push({pre:t.side==='buy'?t.reserve+t.tokens:t.reserve-t.tokens,post:t.reserve});
+    for(let i=0;i<s.loose.length;)
+      if(near(s.loose[i].pre,s.head)){s.head=s.loose[i].post;s.linked++;s.loose.splice(i,1);i=0;}else i++;
+    if(s.loose.length>50)s.head=null; // a hole that never fills
+  };
+  const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
   // When full, forget the least useful coin: never the held one, never the one being added; coins with no recent
   // trade go first (oldest first), then the coin whose last trade is oldest.
@@ -80,7 +96,17 @@ export function createFeed({max=FEED}={}){
   };
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
-    addToken(t){const s=slot(t.mint);s.curve=t.curve??s.curve;s.creator=t.creator??s.creator;if(t.prio)s.prio=Date.now();else this.touch();},
+    addToken(t){
+      const s=slot(t.mint);s.curve=t.curve??s.curve;s.born=t.sig??s.born;
+      if(address(t.creator)&&s.creator!==t.creator){
+        s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
+      }
+      if(t.reserve>0&&!s.launch){
+        s.launch=s.head=t.reserve;s.loose=[];s.linked=0;
+        for(const x of s.trades)link1(s,x); // trades that arrived before the launch message
+      }
+      if(t.prio)s.prio=Date.now();else this.touch();
+    },
     // DEX Screener rows ($6k-15k) become priority coins. Not a feed message: it never makes a silent feed look alive.
     // At most maxSubs coins per call; the ones nearest to the buy range with the most buying come first.
     addDex(rows){
@@ -98,7 +124,10 @@ export function createFeed({max=FEED}={}){
       if(sigs.has(t.sig))return false;
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
-      s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time});
+      if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
+      link1(s,t);
+      (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
+      s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
       lastTradeAt=now;lastMsgAt=now;return true;
@@ -109,6 +138,25 @@ export function createFeed({max=FEED}={}){
     curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
     trades(m){return [...(mints.get(m)?.trades||[])];},
+    // Tokens left after the newest linked trade, or null when the chain has a hole. The chain itself must confirm it.
+    headOf(m){const s=mints.get(m);return s&&complete(s)?s.head:null;},
+    launchOf(m){return mints.get(m)?.born??null;},
+    sawTx(m,sig){return !!mints.get(m)?.txs?.has(sig);},
+    // Keep an observed creator sale even after its trade leaves the bounded tape.
+    safetyOf(m,now=Date.now()){
+      const s=mints.get(m);
+      if(!s)return null;
+      const by=new Map(),recentBuyers=new Set();
+      let total=0;
+      for(const x of s.trades){
+        if(x.side!=='buy'||x.time>now||now-x.time>max.windowMs)continue;
+        by.set(x.wallet,(by.get(x.wallet)||0)+x.sol);total+=x.sol;
+        if(now-x.time<=30000)recentBuyers.add(x.wallet);
+      }
+      // A sale we saw is a fact. "Has not sold" is only known when no trade since launch is missing.
+      return {creatorSold:!address(s.creator)?null:s.creatorSold===true?true:complete(s)?false:null,buyers30:recentBuyers.size,
+        topShare:total>0?Math.max(...by.values())/total:null};
+    },
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     subs(held=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:

@@ -2,26 +2,36 @@
 
 Written by Ghost Code from the task's records after each save.
 
+## Goal
+the live terminal page uses the Vercel desk's colours, type and card style at desktop, tablet and phone with no failing browser check; I say plainly why live trades were not arriving and what I could not test
+
 ## Done
-- Find why the logo is broken on the published page
+- Read the Vercel desk's colours, type and card style
+- Restyle the live terminal page (index.html) to match the desk
+- Paper bot: when the chain refuses the top coin, try the next coin
+- Live terminal: per-coin trades from Solana's public socket, no key
+- Finish the notes and run the GitHub checks
 
 ## Left
-- Logo fix: the publish file was refused, finding another way (in progress)
-- Confirm the logo shows on the public site
+- (none)
 
 ## Decisions
-- Paper mode stays the default; real USDC only after your explicit ok
-- Render hosting costs money on your own account, so deploying is a step you approve
-- The deliverable this round is the plan itself, saved in the repo; building it comes in following rounds
-- The desk (runner.mjs --desk) is the one product; the four experiment pages stay separate
+- Finish and check B1 before starting the next build step.
+- Keep the existing web stack and live trading unchanged.
 
 ## Files touched
-- .github/workflows/pages.yml
-- BUILD-PLAN.md
-- desk.mjs
+- .github/workflows/ghost-screenshots.yml
 - deskpage.mjs
+- engine.mjs
+- feed.mjs
+- ghost-scratch/why.mjs
+- ghost-speak-web.html
 - index.html
+- net.mjs
+- runner.mjs
+- safety.mjs
 - strategy.mjs
-- tests/graphfirst.test.mjs
-- tests/graphrace.test.mjs
-- tests/onestop.test.mjs
+- tests/backfill.test.mjs
+- tests/confirm-grace.test.mjs
+- tests/safety2.test.mjs
+- tests/safety3.test.mjs

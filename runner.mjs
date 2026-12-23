@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {book,positive,gate,clearAi,liveGate,scan,step,day} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
-import {startFeed,refreshSolUsd,refreshPaid} from './net.mjs';
+import {startFeed,refreshSolUsd,refreshPaid,confirmTrades} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,followed,smartApprove} from './zone.mjs';
@@ -76,7 +76,7 @@ recorder?.maintain();const maintainTimer=recorder?setInterval(()=>recorder.maint
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
-let balance=null,lastDecision=null,lastSaid=null,timer=null;
+let balance=null,lastDecision=null,lastSaid=null,timer=null,lastSafety=null;
 const say=value=>{
   if(typeof value==='string')message=value;
   console.log(botOn?'[BOT USDC]':live?'[REAL SOL]':'[PAPER USD]',value);
@@ -99,9 +99,12 @@ let feed=null,feedLink=null,solTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
-  if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running))save();}catch{}} // the shadow book exits on its own
-  if(b.pos?.mint!==mint)return; // exits on every trade of the coin we hold
-  try{const why=await exitFromTrade(b,feed,mint,()=>running);if(why){save();say('Sell on trade: '+why);}}catch{say('Exit check failed on a trade; the 15 s loop will retry.');}
+  if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running,undefined,true))save();}catch{}}
+  if(b.pos?.mint!==mint)return;
+  try{const why=await exitFromTrade(b,feed,mint,()=>running,undefined,true);if(why){
+    if(why==='creator sold')lastSafety={mint,ok:false,why,at:Date.now()};
+    save();say('Sell on trade: '+why);
+  }}catch{say('Exit check failed on a trade; the scan loop will retry.');}
 }
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
@@ -189,8 +192,9 @@ async function tick(){
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
+      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
-        quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
+        paperSafety:true,onSafety,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -240,7 +244,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,state.ai.spent),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],traders.list,recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off),at,message,running,busy,ai:state.ai.spent,balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,state.ai.spent),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot))
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety
   }),(cmd,extra)=>{
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){

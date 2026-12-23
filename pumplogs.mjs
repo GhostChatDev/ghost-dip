@@ -33,7 +33,8 @@ export function parseTradeEvent(b64,now=Date.now()){
   const sol=Number(solRaw)/1e9,tokens=Number(tokRaw)/1e6;
   if(!(sol>0)||!(tokens>0)||!Number.isFinite(sol/tokens)||!(ts>0))return {refused:'bad data'};
   // The event's own block time is the trade time. A time in the future is clamped to now (clocks differ by a second or two).
-  return {mint:b58encode(b.subarray(8,40)),wallet:b58encode(b.subarray(57,89)),side:b[56]?'buy':'sell',sol,tokens,price:sol/tokens,time:Math.min(ts,now)};
+  return {mint:b58encode(b.subarray(8,40)),wallet:b58encode(b.subarray(57,89)),side:b[56]?'buy':'sell',sol,tokens,price:sol/tokens,time:Math.min(ts,now),
+    reserve:Number(b.readBigUInt64LE(105))/1e6}; // virtual token reserves left after this trade
 }
 
 // All trades in one transaction's logs. Only "Program data" lines printed BY the Pump program itself count: the log stack
