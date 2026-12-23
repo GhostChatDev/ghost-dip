@@ -37,6 +37,9 @@ Spacing 4, 8, 12, 16, 24. Card radius 14px, pills and buttons 999px or 10px. 1px
 ## Motion
 Only the balance number moves: when a new balance read is higher it slides up in green, when lower it slides down in red. Nothing else animates; the graph lines are redrawn from data.
 
+## Total portfolio graph (added 2026-12-22, owner asked to build the plan)
+A wide card in the default wallet view (`#walletgraph`) draws the equity history from `GET /portfolio`: paper value for everyone, the bot wallet's line for the owner while the bot is on. Range buttons 1h / 1d / 1w / 1m / all refetch; the line redraws every 30 s. Empty state says a point is saved every minute while running; a failed fetch keeps the last good line and says it will try again. Line is green when the range change is up, red when down. One stop only: 8% under entry (the old 12% backstop never decides an exit; `stopPct` stays in RULES only so old replay files load). The FEED card shows the age of the last stream message from the worker's own stamp.
+
 ## Rules
 - Only the coin the bot trades (open position, else the last trade) is shown by default.
 - Every number is real data from the worker. Nothing is made up. A missing value shows "-".

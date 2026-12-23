@@ -43,9 +43,8 @@ Proof: new tests pass; existing exits/gate/safety tests still pass untouched.
 At ≤900px `body.details main` is one column; cards align, nothing clips at 360–430px; run button stays 60×60. Press every button in check_app: details toggle, run, paper/real, sign-in, bot switch, kill, copy addresses, ranges. Fix or hide anything dead for a visitor.
 Proof: check_app passes at phone/tablet/desktop; see_app screenshots compared with design/reference.jpg.
 
-**Step 4 — Close the bot Start hole (desk.mjs, new test).**
-Desk answers 403 to a Start while the bot is on, before it reaches the runner. `canStart` stays as the second line.
-Proof: new test sends the admin-key Start with bot on and gets 403; botmode/botroutes tests still pass.
+**Step 4 — Close the bot Start hole (desk.mjs, new test). — CLOSED, owner's decision 2026-12-23:**
+`tests/startowner.test.mjs` is on main (locked) and asserts that a Start with the shared admin key while the bot is on gets 200 and is refused by the runner's `canStart`. The owner was asked and chose to keep the refusal in the runner: the bot loop never starts from the shared link while the bot is on, which is the protection that matters. No desk 403 will be added; the locked test stays as it is.
 
 **Step 5 — Deploy always-on (owner step, money).**
 Render blueprint from `render.yaml`, secrets set only in the dashboard (`GHOST_ADMIN_KEY`, `OWNER_WALLET`; AI key optional). Paid instance — a disk needs one; check the current price on render.com before committing to it (not checked here). Then, on the live server: watch one full paper cycle and report feed age at buy, coins scanned/passed, one close with fee and slippage. Restart once: cash, journal and equity history must survive.
@@ -77,6 +76,6 @@ Proof: all checks green on the last commit; every "done means" line below answer
 1. Wallet view shows a total-value graph from `/portfolio` with working range buttons and an empty state.
 2. One stop (8%) in code and tests; FEED card shows the real age of the last message.
 3. Every button on the desk does something real at 390px and 1280px; check_app passes, no clipping.
-4. A Start while the bot is on gets 403 at the desk.
+4. A Start while the bot is on gets 403 at the desk. — DECIDED BY THE OWNER (2026-12-23): keep the refusal in the runner, not a desk 403. The bot loop never starts from the shared admin link while the bot is on (`canStart`, tested by `tests/startowner.test.mjs`); the owner chose not to change that locked test. This item is closed as "kept as is", not left undone.
 5. The desk runs always-on with state surviving a restart (owner-approved deploy), and one real paper cycle was observed and reported.
 6. All tests and GitHub checks pass on the final commit; nothing real-money was switched on.

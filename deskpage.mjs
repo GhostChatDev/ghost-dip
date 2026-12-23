@@ -77,6 +77,7 @@ main{grid-template-columns:minmax(0,1fr)}body.details main{grid-template-columns
 <p id="health" aria-live="polite">Connecting to worker…</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
+ <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio · value over time</span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" style="width:100%;height:120px"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals · 0-100</span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
  <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules · score</span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide" style="margin-top:8px">-</div></section>
@@ -188,13 +189,14 @@ function draw(s){
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
   drawUsdc(s.usdc);drawBot(s);
+  if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
   const inRange=s.picks.inRange,roles=s.roles||[],lastRole=roles[0];
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
-   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal,'ok',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
+   ['feed','FEED','streams live market data','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','SCANNER','ranks coins by the entry rules','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
    ['ai','ANALYST','AI analyst decides on each entry','web research first · numbers decide','last: '+(lastRole?(lastRole.role??'review')+' '+(lastRole.said??(lastRole.pass?'pass':'no')):'none'),lastRole?(lastRole.pass?'ok':'bad'):'','IDLE'],
    ['risk','RISK','AI risk check on the order','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%','today '+usd(s.today)+' · limit −$2','ok','ARMED'],
@@ -397,7 +399,38 @@ $('usdcgo').onclick=async()=>{
   }catch{$('usdcmsg').textContent='cancelled or failed: nothing was sent by this page. Check your wallet activity.';}
 };
 $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();$('usdcmsg').textContent=j.ok?'Order dropped.':j.why;load();};
+// Total portfolio graph: GET /portfolio, paper equity for everyone; the bot wallet's line for the owner in bot mode.
+// A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
+let wgRange='1d',wgLast=null;
+const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;loadGraph();};return b;});
+$('wgranges').replaceChildren(...wgBtns);
+function drawGraph(p){
+  wgLast=p;
+  const src=(last&&last.bot&&last.bot.on&&p.bot)?p.bot:p,pts=src.points||[];
+  $('wgempty').hidden=pts.length>0;
+  if(pts.length){
+    const vals=pts.map(q=>q.total),lo=Math.min(...vals),hi=Math.max(...vals),span=(hi-lo)||1;
+    $('wgline').setAttribute('points',pts.map((q,i)=>[(pts.length>1?300*i/(pts.length-1):150).toFixed(1),(74-(q.total-lo)/span*68).toFixed(1)].join(',')).join(' '));
+    $('wgline').setAttribute('stroke',(src.change??0)>=0?'#2DE0A5':'#FF3B6B');
+  }else $('wgline').setAttribute('points','');
+  $('wgchange').textContent=pct(src.changePct)+' · '+usd(src.now);
+  $('wgchange').className='pill '+((src.change??0)>=0?'ok':'bad');
+  $('wgstats').textContent='start '+usd(src.start)+' · high '+usd(src.high)+' · low '+usd(src.low)+' · max drawdown '+(Number.isFinite(src.maxDrawdownPct)?src.maxDrawdownPct.toFixed(1)+'%':'-');
+}
+let wgSeq=0; // only the newest request may draw: an older one can answer last
+async function loadGraph(){
+  const seq=++wgSeq;
+  for(const b of wgBtns)b.setAttribute('aria-pressed',String(b.dataset.range===wgRange));
+  try{
+    const r=await fetch('/portfolio?range='+wgRange,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(4000)});
+    if(!r.ok)throw Error();
+    const p=await r.json();
+    if(seq!==wgSeq)return;
+    drawGraph(p);$('wgmsg').textContent='';
+  }catch{if(seq===wgSeq)$('wgmsg').textContent="Couldn't load the value history. We'll try again.";}
+}
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
 $('real').onclick=()=>load('mode');
-load();setInterval(()=>load(),5000);
+let wgTick=0;
+load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
 </script></html>`;
