@@ -8,10 +8,11 @@ the live terminal page uses the Vercel desk's colours, type and card style at de
 ## Done
 - Read the Vercel desk's colours, type and card style
 - Restyle the live terminal page (index.html) to match the desk
+- Say on the page why per-coin trades do not arrive
+- Check it in the browser at three sizes, save and run GitHub checks
 
 ## Left
-- Say on the page why per-coin trades do not arrive (in progress)
-- Check it in the browser at three sizes, save and run GitHub checks
+- (none)
 
 ## Decisions
 - Finish and check B1 before starting the next build step.
@@ -22,9 +23,11 @@ the live terminal page uses the Vercel desk's colours, type and card style at de
 - deskpage.mjs
 - engine.mjs
 - feed.mjs
+- ghost-scratch/why.mjs
 - index.html
 - net.mjs
 - runner.mjs
 - safety.mjs
 - strategy.mjs
 - tests/safety2.test.mjs
+- tests/safety3.test.mjs

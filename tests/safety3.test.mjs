@@ -42,11 +42,12 @@ test('a trade found missing while waiting for quotes blocks the fill',async()=>{
   assert.equal(calls,1);assert.equal(b.pos,null);
 });
 
-test('when the chain refuses the first coin, replay ends the scan too, as live did',async()=>{
+test('when the chain refuses the first coin, the next coin is bought, live and in replay',async()=>{
   const {b,events}=await live({confirm:async mint=>mint!==A});
-  assert.equal(b.pos,null);
-  assert.deepEqual((await replayRun(events)).sets.default.book.log,[]);
+  assert.equal(b.pos.mint,B);
+  assert.deepEqual((await replayRun(events)).sets.default.book.log,b.log);
 });
+
 
 test('replay skips the coin live skipped and buys the next one, as live did',async()=>{
   const {b,events}=await live({unsafeA:true});
@@ -92,5 +93,20 @@ test('the rules-only book also waits for the chain check',async()=>{
     for(let i=0;i<17;i++)trade(i,(1+i*0.004)*1e-7);
     await tick();trade(17,1.07e-7);await tick();
     assert.equal(b.pos,null);assert.equal(shadow.pos,null);
+  }finally{clock.restore();}
+});
+
+test('the rules-only book skips the coin the chain refused and buys the next one, like the paper book',async()=>{
+  const clock=installClock(start),b=book(55),shadow=book(55),feed=createFeed(),reserve={[A]:1e9,[B]:1e9};
+  const trade=(mint,i,price)=>{
+    clock.set(start+i*100);reserve[mint]-=1/price;
+    feed.ingest({mint,sig:mint[0]+i,wallet:wallet(i),side:'buy',sol:1,tokens:1/price,price,time:Date.now(),reserve:reserve[mint]});
+  };
+  const tick=()=>scanBoth({b,shadow,feed,feedUp:true,paperSafety:true,confirm:async mint=>mint!==A});
+  try{
+    feed.setSolUsd(100);for(const mint of [A,B])feed.addToken({mint,creator,reserve:1e9});
+    for(let i=0;i<17;i++){trade(A,i,(1+i*0.004)*1e-7);if(i)trade(B,i,(1+i*0.004)*1e-7);}
+    await tick();trade(A,17,1.07e-7);trade(B,17,1.07e-7);await tick();
+    assert.equal(b.pos?.mint,B);assert.equal(shadow.pos?.mint,B);
   }finally{clock.restore();}
 });
