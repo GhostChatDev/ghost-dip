@@ -403,10 +403,11 @@ function drawChart(t, p) {
   if (App.win > 0) { const cut = Date.now() - App.win * 1000; pts = pts.filter(q => q[0] >= cut); }
   if (pts.length < 2) {
     const tx = document.createElementNS(NS, 'text');
-    tx.setAttribute('x', W / 2); tx.setAttribute('y', H / 2); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('fill', '#7f8da3');
+    tx.setAttribute('x', W / 2); tx.setAttribute('y', H / 2); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('fill', '#8EA0D0');
     tx.textContent = 'Waiting for live trades...'; svg.appendChild(tx); return;
   }
-  const levels = p ? [[p.entry, '#f5c76a'], [p.entry * (1 + p.tp / 100), '#35e08a'], [p.entry * (1 - p.sl / 100), '#ff6b7a']] : [];
+  // Desk colours (DESIGN.md): entry amber, take profit green, stop red, price line light blue.
+  const levels = p ? [[p.entry, '#FFC857'], [p.entry * (1 + p.tp / 100), '#2DE0A5'], [p.entry * (1 - p.sl / 100), '#FF3B6B']] : [];
   const all = pts.map(q => q[1]).concat(levels.map(l => l[0]));
   let lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
   if (hi === lo) hi = lo * 1.01 + 1e-9;
@@ -419,7 +420,7 @@ function drawChart(t, p) {
   }
   const pl = document.createElementNS(NS, 'polyline');
   pl.setAttribute('points', pts.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' '));
-  pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#22e0d0'); pl.setAttribute('stroke-width', '2'); svg.appendChild(pl);
+  pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#9BB8FF'); pl.setAttribute('stroke-width', '2'); svg.appendChild(pl);
 }
 function render() {
   const s = App.paper;
