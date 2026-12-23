@@ -1,4 +1,4 @@
-import {pipeline,aiRoom,aiLimitOf,aiToday,aiState} from './roles.mjs';
+import {pipeline,aiRoom,aiLimitOf,aiToday,aiState,aiTotal} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
@@ -70,7 +70,7 @@ export async function review(ai,q,key,save,api=fetch){
 // unknown charge is kept. The old rules-only path (test 5a) stays for the terminal.
 export function gate(ai,key,save,paid,api=fetch,strict=false){
   return async q=>{
-    if(strict)return paid()&&aiState(ai,key).ok?(await pipeline(ai,q,key,save,api).catch(()=>{ai.off=true;save();return {pass:false};})).pass:false;
+    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api).catch(()=>{ai.off=true;save();return {pass:false};})).pass;}
     if(!paid()||ai.off)return true;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
@@ -79,8 +79,12 @@ export function gate(ai,key,save,paid,api=fetch,strict=false){
 // Clears an unknown charge. The worst-case $0.01 is added to spend; AI stays off until `ai on`.
 export function clearAi(ai){
   if(!ai.pending)return false;
-  ai.spent=Number((ai.spent+0.01).toFixed(6));ai.pending=null;ai.off=true;return true;
+  ai.spent=Number((ai.spent+0.01).toFixed(6));ai.total=Number((aiTotal(ai)+0.01).toFixed(6));ai.pending=null;ai.off=true;return true;
 }
+// The gate is strict whenever the server asked for the AI (hosted and GHOST_AI=on), key or no key: no AI, no buy.
+export const strictAi=(env,paid)=>env.GHOST_HOSTED==='on'&&(paid||env.GHOST_AI==='on');
+// The all-time AI cost for the desk and the profit figures (it never resets).
+export const aiCost=aiTotal;
 // Live needs 200 paper closes with a net profit after trade fees and paid AI cost.
 export function liveGate(b,aiSpent=0){
   let cost=0,open=false,net=0,closes=0;

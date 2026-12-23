@@ -87,6 +87,7 @@ export async function pipeline(ai,q,key,save,api=fetch){
     // The reason in words, for the card: which step stopped the entry and what it said.
     const reason=pass?'':(said&&!said.startsWith('could not')&&said!=='no'?REFUSE[r.id]||'said no':NOT_ASKED[r.id]||'could not be asked');
     steps.push({role:r.id,pass,said:said||(pass?r.word:'no'),reason});
+    const l=ai.log.at(-1);if(!pass&&l?.role===r.id)l.reason=reason; // the saved decision keeps its reason for the card
     if(!pass)return {pass:false,steps};
   }
   return {pass:true,steps};
