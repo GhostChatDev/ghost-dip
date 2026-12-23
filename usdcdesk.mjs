@@ -40,6 +40,7 @@ export async function start(u,{owner,mint,usd},key,api=fetch){
   // Jupiter took its time: another order may have been opened, sent or counted since. Everything is checked again.
   fresh(s);const why=refuse({owner,mint,usd,spentToday:s.spent,open:s.open?1:0});if(why)return {ok:false,why};
   s.open={owner,mint,usd:r.order.usdc,requestId:r.order.requestId,at:Date.now()};
+  r.order.at=s.open.at; // which order this is: the page finds its result by it
   return r;
 }
 export function dropOrder(u){

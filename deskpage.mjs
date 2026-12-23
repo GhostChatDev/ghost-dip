@@ -517,8 +517,14 @@ function drawUsdc(u){
   // The private link alone does not get the orders and receipts (real money): the server leaves them out and says so.
   if(u.locked){$('usdcpill').textContent='owner wallet only';$('usdcpill').className='pill';$('usdcgo').disabled=true;$('usdcdrop').hidden=true;$('usdclog').replaceChildren(el('p','sub','Sign in with the owner wallet to see real USDC orders and receipts.'));return;}
   if(out&&(u.open.asks||u.open.signature))lookUp();
-  // The order this page showed is closed, here or in another tab: tell how it ended.
-  if(shown&&u.last&&u.last.at===shown&&(!u.open||u.open.at!==shown)){shown=0;const cj=u.last;$('usdcmsg').textContent=cj.state==='done'?'Confirmed on chain: '+cj.receipt.usdc+' USDC → '+cj.receipt.qty.toPrecision(6)+' tokens.':cj.why;}
+  // The order this page showed is closed: here, in another tab or because it was too old. Tell how it ended and free the button of a wallet
+  // that is still silent. While the answer to a send is on its way this waits, so that the result is the last thing said.
+  const go=$('usdcgo');
+  if(shown&&(!u.open||u.open.at!==shown)&&!(go.busy&&go.busy.sent)){
+    const cj=u.last&&u.last.at===shown?u.last:{why:'This order is closed. If it bought, its receipt is in the list below.'};
+    shown=0;if(go.busy){go.busy=null;go.disabled=!!u.open||!u.owner||!u.jupiter;}
+    $('usdcmsg').textContent=cj.state==='done'?'Confirmed on chain: '+cj.receipt.usdc+' USDC → '+cj.receipt.qty.toPrecision(6)+' tokens.':cj.why;
+  }
   if(u.open)shown=u.open.at;
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
@@ -536,7 +542,7 @@ $('usdcgo').onclick=async()=>{
     const W=window.solanaWeb3,tx=W.VersionedTransaction.deserialize(Uint8Array.from(atob(o.transaction),c=>c.charCodeAt(0)));
     const signed=await wallet.signTransaction(tx);
     if(go.busy!==me){step='';return;}
-    step='sent';
+    step='sent';me.sent=true;shown=o.at;
     const s=await post('/usdc/submit',{requestId:o.requestId,signed:b64(signed.serialize())},key);
     if(s.status===403||s.status===413)step='open'; // refused before anything was sent, for example because the sign-in ended
     const sj=await s.json();

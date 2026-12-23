@@ -100,5 +100,28 @@ test('the USDC card',T,async t=>{
     let asked=0;const c=await world(t,{u:fresh({open:{owner:ME,mint:COIN,usd:1,requestId:'r',at:Date.now()-600000,tried:true}})}),page=await c.page({before:p=>p.route('**/usdc/confirm',r=>{asked++;return r.continue();})});
     await page.waitForFunction(()=>/check your wallet/.test(document.getElementById('usdcpill').textContent),null,{timeout:8000});await page.waitForTimeout(5500);assert.equal(asked,0);
     await page.locator('#usdcdrop').click();await says(page,/still counts toward today/);await gone(page);assert.equal(c.u.spent,1);
+  }),
+  t.test('B10. a silent wallet, and the order closes without a tap here (too old, or dropped in another tab): the button works again',async t=>{
+    const c=await world(t),page=await c.page({wallet:'silent'});
+    for(const why of ['The order was not signed within 5 minutes and is closed: nothing was sent.','Order dropped.']){
+      await page.locator('#usdcgo').click();await page.waitForFunction(()=>!document.getElementById('usdcdrop').hidden,null,{timeout:8000});
+      c.u.last={at:c.u.open.at,state:'dropped',why};c.u.open=null;
+      await says(page,why===c.u.last.why&&/not signed/.test(why)?/not signed within 5 minutes/:/Order dropped/);await gone(page);
+    }
+    await page.evaluate(()=>window.answer());await page.waitForTimeout(300);assert.equal(c.sent,0);assert.equal(c.starts,2);
+  }),
+  t.test('B11. a page that slept while its order and a later one ended does not say it is still waiting',async t=>{
+    const c=await world(t),page=await c.page();await page.locator('#usdcgo').click();await says(page,/Waiting for the receipt/);
+    await page.waitForFunction(()=>/^sent/.test(document.getElementById('usdcpill').textContent),null,{timeout:8000});
+    c.u.last={at:c.u.open.at+60000,state:'failed',why:'about another order'};c.u.open=null;
+    await gone(page);await says(page,/This order is closed/);assert.doesNotMatch(await page.locator('#usdcmsg').textContent(),/Waiting|another order/);
+  }),
+  t.test('B12. the result comes before the answer to the send: the result is what stays on the card',async t=>{
+    for(const answer of ['late','lost']){
+    const c=await world(t),page=await c.page({before:p=>p.route('**/usdc/submit',async r=>{const a=await r.fetch();await new Promise(d=>setTimeout(d,answer==='late'?6500:1500));await (answer==='late'?r.fulfill({response:a}):r.abort());})});
+    await page.locator('#usdcgo').click();for(let i=0;i<80&&!c.sent;i++)await new Promise(r=>setTimeout(r,50));
+    c.u.last={at:c.u.open.at,state:'failed',why:'The swap never reached the chain: nothing was bought.'};c.u.open=null;
+    await page.waitForTimeout(answer==='late'?7000:2000);await says(page,/never reached the chain/);await gone(page);
+    }
   })]);
 });
