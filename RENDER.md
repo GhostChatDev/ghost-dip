@@ -14,4 +14,4 @@ The AI in plain words:
 Good to know:
 - The blueprint uses a paid instance, because the disk at `/data` needs one. The disk keeps the paper book and the value history after restarts.
 - It is paper only unless you set the real-money settings yourself. See `RISKS.md`.
-- The simple public page is `desk-link.html`, with one button to the desk.
+- The github.io home page is the simple page with one button to the Desk (`desk-link.html`); the launch terminal is at `/terminal.html` there.
