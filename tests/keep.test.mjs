@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {book,day} from '../strategy.mjs';
 import {deskPage} from '../deskpage.mjs';
+import {report} from '../desk.mjs';
 import {readEvents} from '../record.mjs';
 
 const LINK='test-admin-key-0123456789abcdef',sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -51,8 +52,8 @@ function visit(store={},{broken=false}={}){
   const no=()=>{throw Error('storage is off');},localStorage=broken?{getItem:no,setItem:no,removeItem:no}:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
   const fetch=async u=>{calls.push(String(u));throw Error('no server in this test');};
   const script=/<script>\n([\s\S]*)<\/script>/.exec(deskPage)[1],window={addEventListener:(e,f)=>{heard[e]=f;}};
-  new Function('document','window','localStorage','fetch','location','navigator','setInterval','setTimeout',script)(document,window,localStorage,fetch,{hash:'',origin:'http://x',href:'http://x/'},{userAgent:''},()=>0,()=>0);
-  return {$,body,heard,calls,store,document};
+  const fns=new Function('document','window','localStorage','fetch','location','navigator','setInterval','setTimeout',script+';return {draw,forget};')(document,window,localStorage,fetch,{hash:'',origin:'http://x',href:'http://x/'},{userAgent:''},()=>0,()=>0);
+  return {$,body,heard,calls,store,document,...fns};
 }
 test('K4. what was opened on the page is open again on the next visit',()=>{
   const a=visit();assert.equal(a.body.classList.contains('details'),false);assert.equal(a.$('scans').hidden,true);
@@ -73,4 +74,13 @@ test('K6. coming back to the page asks the server at once; leaving it asks nothi
 test('K7. the risk boxes for real money are never remembered',()=>{
   const p=visit();p.$('ack').checked=true;p.$('botack').checked=true;p.$('details').onclick();assert.doesNotMatch(JSON.stringify(p.store),/ack/i);
   assert.equal(visit(p.store).$('botack').checked,false);
+});
+const OWNER={...report(book(100),[]),viewer:'owner',running:true,message:'Scanning',at:Date.now(),ai:0,bot:null};
+test('K8. Sign out leaves nothing of the owner in the page or in the browser: not the set-up lines, not what was opened',()=>{
+  const p=visit();p.$('details').onclick();assert.match(p.store['ghostdip.view']??'',/details/);
+  p.draw({...OWNER,setup:[{id:'trades',now:'done',name:'Paper trades first',say:'212 closed. The paper test is passed.'}]});assert.match(p.$('setuppill').textContent,/ready/);
+  p.forget();p.draw({viewer:'public',wc:null});
+  assert.equal(p.store['ghostdip.view'],undefined);assert.equal(p.body.classList.contains('details'),false);assert.equal(p.$('scans').hidden,true);
+  assert.doesNotMatch(p.$('setuppill').textContent,/ready|to do/);assert.doesNotMatch(JSON.stringify(p.$('setuprows').dataset),/212/);
+  p.draw({...OWNER,setup:[{id:'trades',now:'done',name:'Paper trades first',say:'213 closed.'}]});assert.ok(p.$('setuprows').children.length,'and it is drawn again at the next sign-in');
 });

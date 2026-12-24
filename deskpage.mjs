@@ -234,7 +234,8 @@ function drawPrivate(s){
   closeChart();
   for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','learndata','learnnote','setuprows'])$(id).textContent='';
   $('started').textContent='balance hidden';
-  for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
+  for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill','setuppill'])$(id).textContent='-';
+  setupSeen='';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
   coinPill('sigcoin');coinPill('scorecoin');copyNote.textContent='';
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
@@ -424,8 +425,9 @@ try{const v=JSON.parse(localStorage.getItem(VIEW));if(v&&typeof v==='object')vie
 const keepView=(k,v)=>{view[k]=v;try{localStorage.setItem(VIEW,JSON.stringify(view));}catch{}};
 const showScans=show=>{const box=$('scans');box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 $('toggle').onclick=()=>{const show=$('scans').hidden;showScans(show);keepView('scans',show);};
-const showDetails=on=>{document.body.classList.toggle('details',on);$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
-$('details').onclick=()=>{const on=!document.body.classList.contains('details');showDetails(on);keepView('details',on);};
+let detailsOn=false,setupSeen='';
+const showDetails=on=>{detailsOn=on;document.body.classList.toggle('details',on);$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
+$('details').onclick=()=>{const on=!detailsOn;showDetails(on);keepView('details',on);};
 if(view.scans===true)showScans(true);
 if(view.details===true)showDetails(true);
 // The Set-up card (setup.mjs): what is ready and what to tap for the rest. It never gets a key, only words about it.
@@ -433,8 +435,8 @@ function drawSetup(rows){
   $('setupcard').hidden=!rows;if(!rows)return;
   const left=rows.filter(r=>r.now==='todo').length,box=$('setuprows'),now=JSON.stringify(rows);
   $('setuppill').textContent=left?left+' to do':'ready';$('setuppill').className='pill'+(left?'':' ok');
-  if(box.dataset.seen===now&&box.firstChild)return; // unchanged: a link keeps its focus and a tap is not lost
-  box.dataset.seen=now;
+  if(setupSeen===now&&box.firstChild)return; // unchanged: a link keeps its focus and a tap is not lost
+  setupSeen=now;
   box.replaceChildren(...rows.map(r=>{
     const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'?'ok':r.now==='todo'?'bad':'ai'),r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
     t.append(el('div','sub',r.say));if(r.todo)t.append(el('div',null,r.todo));
@@ -521,7 +523,7 @@ $('botkill').onclick=async()=>{
 // key is never kept. A browser that stores nothing works too: then a reload signs out.
 const KEEP='ghostdip.signin';
 const kept=()=>{try{const k=JSON.parse(localStorage.getItem(KEEP));return k&&/^[0-9a-f]{64}$/.test(k.t)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k.a)?k:null;}catch{return null;}};
-const forget=()=>{try{localStorage.removeItem(KEEP);}catch{}};
+const forget=()=>{try{localStorage.removeItem(KEEP);localStorage.removeItem(VIEW);}catch{}view={};showScans(false);showDetails(false);};
 // Wipes first: what the wallet login showed must not stay on the page.
 function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;signed='';$('signout').hidden=true;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
 // The private link opened in a tab that already shows the desk: the browser does not reload the page, so read the new key here.

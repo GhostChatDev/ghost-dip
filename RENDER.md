@@ -20,6 +20,7 @@ The AI in plain words:
 Leaving the page, and restarts:
 - The bot runs on the server. It goes on trading on paper when you close the page or lock your phone.
 - Everything is on the disk at `/data`: the paper trades, the coins it holds, the followed wallets, the AI spending, and also **Stop**. What you stopped stays stopped after a restart, until you press Start.
+- Real money is different: after a restart nothing real is bought or sold until you press Start yourself, also when a real coin is still held.
 - Only an AI key typed on the desk is not saved. Put it in Render as `OPENROUTER_API_KEY`.
 
 The Jupiter key (`JUPITER_API_KEY`):
@@ -29,7 +30,7 @@ The Jupiter key (`JUPITER_API_KEY`):
 
 The paper bot works without this key. With it, Jupiter counts your own calls and not those of everybody on the same server address. Real money needs it.
 
-Practice data: each coin that comes near the buy rules is followed for 15 minutes and saved as one line in `/data/lessons` (at most 100 MB, the oldest days go first), bought or not. It never trades.
+Practice data: each coin that comes near the buy rules is followed for 15 minutes and saved as one line in `/data/lessons`, with a second line when it fits all the buy rules (at most 100 MB, the oldest days go first), bought or not. It never trades.
 
 Good to know:
 - The blueprint uses a paid instance, because the disk at `/data` needs one. The disk keeps the paper book and the value history after restarts.

@@ -13,7 +13,7 @@ import {plainStatus,countWhy,whyLine,rulesLine} from './plain.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth,ownerAddress,ownerProblem} from './auth.mjs';
-import {jupiter,setupView} from './setup.mjs';
+import {jupiter,setupView,keyCheckDue} from './setup.mjs';
 import {createGather,gatherLine} from './gather.mjs';
 import {ownerSol} from './ownersol.mjs';
 import {fresh as usdcFresh,openView} from './usdcdesk.mjs';
@@ -22,7 +22,7 @@ import {tapFeed,scanBoth,bootMarker,exitFromTrade,sellPass,inBackground,addNew,q
 import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
-import {nextBot,botGate,botView,canStart} from './botmode.mjs';
+import {nextBot,botGate,botMin,botView,canStart} from './botmode.mjs';
 import {learnView} from './learn.mjs';
 import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
@@ -310,7 +310,8 @@ if(dashboard){
   }
   // A real bot position or order was saved: the bot stays on so the owner can manage the exit. It needs the server to be armed.
   if(state.bot.pos||state.bot.pending){
-    if(!botArmed)throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
+    // A Jupiter key with a slip in it (jup.key is empty then) must not keep the page down: the owner has to see the coin and what is wrong.
+    if(!(botArmed||env.TRADING_MODE==='live'&&botKey&&ownerWallet&&jup.state()==='broken'))throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
     botOn=true;console.log('[BOT USDC] A real bot position or order was open when the server stopped. Bot mode is on, not running: press Start to manage it.');
   }
   if(live||botOn)say('A real coin or order is still held from before the restart, and nothing watches it now. Press Start so that it can be sold by its rules.');
@@ -330,7 +331,8 @@ if(dashboard){
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
     plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
-    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),jup:jup.state(),
+    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
+      real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),lowered:botMin(env),
       botWallet:botKey?'ok':String(env.BOT_WALLET_SECRET??'').trim()?'broken':'unset',tradingLive:env.TRADING_MODE==='live',gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
@@ -376,7 +378,8 @@ if(dashboard){
         open:openView(state.usdc.open),last:state.usdc.last??null,
         log:state.usdc.log.slice(-20).reverse()};}}});
   server=local.server;
-  void jup.check();jupTimer=setInterval(()=>{if(jup.state()==='unknown')void jup.check();},300000);
+  let mins=0;const askJup=()=>{if(keyCheckDue({state:jup.state(),mins,live:env.TRADING_MODE==='live',running}))void jup.check();};
+  askJup();jupTimer=setInterval(()=>{mins+=5;askJup();},300000);
   if(hosted){
     if(!auth.hasOwner)console.log('[PAPER USD] No wallet can sign in: '+ownerProblem(ownerWallet));
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to see the desk and to '+(auth.hasOwner?'stop. Only the owner wallet can start.':'start or stop.'):'GHOST_ADMIN_KEY missing or under 24 characters: the private link is off'+(ownerWallet?', only the owner wallet can open the desk.':' and OWNER_WALLET is not set, so nobody can open the desk.')));

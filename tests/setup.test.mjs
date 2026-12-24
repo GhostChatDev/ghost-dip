@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {jupiter,setupView} from '../setup.mjs';
+import {jupiter,setupView,keyCheckDue} from '../setup.mjs';
 import {quotesFor} from '../engine.mjs';
 import {desk,report} from '../desk.mjs';
 import {book} from '../strategy.mjs';
@@ -79,4 +79,37 @@ test('S6. the card never holds a key, and only the owner\'s page gets it',async 
 });
 test('S7. the worker uses the cleaned key everywhere, for paper offers too',()=>{
   const r=src('runner.mjs');assert.doesNotMatch(r.replace(/jupiter\(\{raw:env\.JUPITER_API_KEY\}\)/,''),/env\.JUPITER_API_KEY/);assert.match(r,/const quotesFor=feed=>jupiterQuotes\(feed,jup\.fetch\);/);
+});
+test('S8. while real money is on, the card says so first; it never says "off" or "locked" then',()=>{
+  const g={ok:false,closes:3,net:-1.2};
+  for(const real of ['usdc','sol'])for(const gate of [all.gate,g,null])for(const running of [true,false])for(const held of [true,false]){
+    const o={real,held,running,gate},r=row('real',o),t=JSON.stringify(setupView({...all,...o}));assert.match(r.say,/^ON/,JSON.stringify(o));assert.match(r.say,real==='usdc'?/USDC/:/SOL/);assert.doesNotMatch(r.say,/[Ll]ocked|off until/);
+    assert.equal(r.now,!running&&held?'todo':'done');if(!running&&held){assert.match(r.say,/nothing watches/);assert.match(r.todo,/press Start/i);}
+    assert.match(row('saved',o).say,/real money waits until you press Start/i,t);if(running)assert.match(row('server',o).say,/restart.*Start/i);
+  }
+  assert.match(row('saved').say,/[Pp]aper/);assert.doesNotMatch(row('real').say,/^ON/);
+});
+test('S9. a lowered limit is called lowered: the card says "passed" only for the full test',()=>{
+  const low=(closes,net,ok)=>({gate:{ok,closes,net,reason:'x'},lowered:20});
+  const few=low(3,-1.2,false);assert.match(row('trades',few).say,/3 of 200 /,'the test itself is always the full one');assert.match(row('real',few).say,/[Ll]ocked.*after 20 .*you set/);
+  for(const x of [low(20,-7.5,true),{...low(0,0,true),lowered:0},low(230,-5,true)]){assert.notEqual(row('trades',x).now,'done');assert.doesNotMatch(JSON.stringify(row('trades',x)),/passed|lowered|you set/,'the shared link reads this line');
+    for(const w of ['unset','ok']){const r=row('real',{...x,botWallet:w});assert.match(r.say,/limit you set/);assert.match(r.say,/not passed/);}}
+  assert.equal(row('trades',low(200,4,true)).now,'done');assert.match(row('trades',{gate:null}).say,/0 of 200/);
+});
+test('S10. an AI key that is refused or has no credit is something to do, and the pill counts it; a busy AI and the day limit are not',()=>{
+  const ai=o=>row('ai',o);
+  for(const s of [401,403]){assert.equal(ai({aiWhy:'refused',aiStatus:s}).now,'todo');assert.match(ai({aiWhy:'refused',aiStatus:s}).todo,/OPENROUTER_API_KEY/);}
+  assert.equal(ai({aiWhy:'no credit',aiStatus:402}).now,'todo');assert.match(ai({aiWhy:'no credit',aiStatus:402}).todo,/credit.*openrouter\.ai/i);assert.doesNotMatch(ai({aiWhy:'no credit',aiStatus:402}).todo,/API_KEY/);
+  for(const s of [429,500,null])assert.equal(ai({aiWhy:'busy',aiStatus:s}).now,'wait');assert.equal(ai({aiWhy:'',aiStatus:401}).now,'done');
+  assert.match(ai({aiFrom:null}).say,/paper bot buys nothing/);assert.match(ai({aiFrom:null,real:'usdc'}).say,/real-money bot does not ask the AI/i);assert.equal(ai({aiFrom:null,aiUsed:false}).now,'done');assert.doesNotMatch(ai({aiFrom:null,aiUsed:false}).say,/buys nothing/);
+});
+test('J7. a moment in which Jupiter says no to everybody does not brand a good key; a really refused key can come back',async()=>{
+  const s=jup({withKey:403,keyless:403}),j=jupiter({raw:KEY,api:s.api});assert.equal((await j.fetch('https://api.jup.ag/x')).status,403);assert.notEqual(j.state(),'refused');
+  let good=false;const k=jupiter({raw:KEY,api:async(u,o)=>{const key=new Headers(o?.headers).get('x-api-key'),ok=!key||good;return {ok,status:ok?200:401};}});
+  await k.fetch('https://api.jup.ag/x');assert.equal(k.state(),'refused');good=true;await k.check();assert.equal(k.state(),'ok');good=false;await k.check();assert.equal(k.state(),'refused');
+});
+test('J8. when the key is asked again: soon while it is not known or refused, each hour while it works, and never on a server armed for real money that waits for Start',()=>{
+  const at=(state,mins,o={})=>keyCheckDue({state,mins,live:false,running:false,...o});
+  for(const s of ['unknown','refused']){assert.equal(at(s,5),true);assert.equal(at(s,0),true);}assert.equal(at('ok',5),false);assert.equal(at('ok',60),true);for(const s of ['unset','broken'])assert.equal(at(s,60),false);
+  assert.equal(at('unknown',5,{live:true}),false);assert.equal(at('unknown',0,{live:true,running:true}),false,'not in the first moment of a start');assert.equal(at('unknown',5,{live:true,running:true}),true);
 });
