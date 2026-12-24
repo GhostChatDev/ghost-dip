@@ -77,6 +77,7 @@ export function createFeed({max=FEED}={}){
     s.loose.push({pre:t.side==='buy'?t.reserve+t.tokens:t.reserve-t.tokens,post:t.reserve});
     for(let i=0;i<s.loose.length;)
       if(near(s.loose[i].pre,s.head)){s.head=s.loose[i].post;s.linked++;s.loose.splice(i,1);i=0;}else i++;
+    s.holeAt=s.loose.length?s.holeAt||Date.now():0; // since when a trade is missing
     if(s.loose.length>50)s.head=null; // a hole that never fills
   };
   const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
@@ -174,9 +175,10 @@ export function createFeed({max=FEED}={}){
       const all=[...mints.values()].filter(s=>s.mint!==held);
       // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
       const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));
-      // First the coins that can pass the safety check: creator known, not sold, no trade missed. A lost slot breaks that for good, and
+      // First the coins that can pass the safety check: creator known, not sold, no trade missed (one that is on its way
+      // for less than 5 s is not missed: trades often arrive swapped). A lost slot breaks that for good, and
       // a coin that is only known from DEX Screener never has it.
-      const whole=s=>address(s.creator)&&s.creatorSold!==true&&complete(s);
+      const whole=s=>address(s.creator)&&s.creatorSold!==true&&!!s.head&&s.linked>0&&(!s.loose.length||now-s.holeAt<5000);
       const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>(whole(b)-whole(a))||(zone.has(b.mint)-zone.has(a.mint))||b.lastTrade-a.lastTrade);
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
       const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||

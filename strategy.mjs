@@ -119,6 +119,8 @@ export function restGate(aiGate,ai,resting){
     done:held=>{if(passed&&held!==passed)resting.set(passed,Date.now()+180000);passed=null;}
   };
 }
+// Real mode has no "next coin" of its own in step(): resting coins are left out of the scan, the held one never (it must be sold).
+export const awake=(rows,resting,held)=>rows.filter(r=>r.mint===held||!(resting.get(r.mint)>Date.now()));
 // How long a coin rests after the AI's no: a scam warning 10 minutes, weak numbers 3 (they can get better).
 export const restMs=role=>(role==='research'?10:3)*60000;
 // The gate is strict whenever the server asked for the AI (hosted and GHOST_AI=on), key or no key: no AI, no buy.

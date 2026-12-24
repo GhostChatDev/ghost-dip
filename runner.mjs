@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {RULES,restGate,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
+import {RULES,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,confirmTrades} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
@@ -192,7 +192,7 @@ async function tick(){
     newKey=false;
   }
 
-  let canBuy=true;
+  let canBuy=true,asked=null;
   try {
     if(live){
       if(b.pending){
@@ -223,14 +223,14 @@ async function tick(){
     // means NO buy, and the card says why (aiWhy).
     askedKey=aiKey();
     const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid));
-    const asked=restGate(aiGate,state.ai,resting);
+    asked=restGate(aiGate,state.ai,resting);
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
     const smart=smartApprove(asked.approve,!live,follow.length>0,smartState),approve=live?smart:q=>smart(rule.mark(q));
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
     let result;
-    if(live)result=await step(b,rows,approve,refresh,()=>running,order,canBuy,entryOpts(true,feed?.status()));
+    if(live)result=await step(b,awake(rows,resting,b.pos?.mint),approve,refresh,()=>running,order,canBuy,entryOpts(true,feed?.status()));
     else{
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
@@ -240,7 +240,6 @@ async function tick(){
         paperSafety:true,onSafety,
         resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
-    asked.done(b.pos?.mint??b.pending?.mint??null);
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
     if(!live)countWhy(whyNot,result,day(),whyNoAi());
@@ -254,7 +253,7 @@ async function tick(){
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
-  } finally {busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
+  } finally {asked?.done(b.pos?.mint??b.pending?.mint??null);busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);

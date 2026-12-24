@@ -131,5 +131,21 @@ test('M6. a restart with a real coin held and the AI money used up: the AI is on
 // ---- the page
 test('N11. words on the page: the footer names the real USDC card, an empty time range says so, the paper bot does not speak in the real bot\'s card, a lost key is no longer "accepted"',()=>{
   assert.doesNotMatch(deskPage,/No wallet, no real orders/);assert.equal(deskPage.split('The USDC buy card is real money, signed in your own wallet.').length-1,2);
-  assert.match(deskPage,/No points in this time\. Tap all to see the whole line\./);assert.match(deskPage,/if\(on\)\$\('botmsg'\)\.textContent=s\.message/);assert.match(deskPage,/from!=='desk'&&\$\('who'\)\.textContent\.startsWith\('AI key accepted'\)/);
+  assert.match(deskPage,/No points in this time\./);assert.match(deskPage,/if\(on\)\$\('botmsg'\)\.textContent=s\.message/);assert.match(deskPage,/from!=='desk'&&\$\('who'\)\.textContent\.startsWith\('AI key accepted'\)/);
 });
+test('N12. two trades that arrive in the wrong order do not cost a coin its watch slot; a hole that stays does',t=>{
+  const real=Date.now;let shift=0;Date.now=()=>real()+shift;t.after(()=>{Date.now=real;});
+  const f=createFeed(),mine=coin(200);f.setSolUsd(100);f.addToken({mint:mine,curve,creator:dev,reserve:1e9,sig:'born'});let left=trade(f,mine,{n:3,age:9000});
+  for(let i=1;i<=12;i++){f.addToken({mint:coin(i),curve,creator:dev,reserve:1e9,sig:'h'+i});trade(f,coin(i),{age:2000});} // twelve more good coins with newer trades
+  const at=(id,l,time)=>f.ingest({sig:id,mint:mine,wallet:coin(20),side:'buy',sol:.5,tokens:5e6,price:1e-7,time,reserve:l});
+  for(let i=0;i<4;i++)at('late'+i,left-=5e6,Date.now()-900+i);assert.ok(f.subs().includes(mine),'the newest trades of all');
+  at('second',left-1e7,Date.now());assert.equal(f.safetyOf(mine).creatorSold,null,'one trade is missing right now');assert.ok(f.subs().includes(mine),'it keeps its slot while the other one is on its way');
+  at('first',left-5e6,Date.now());assert.equal(f.safetyOf(mine).creatorSold,false,'and the chain is whole again');
+  at('far',left-3e7,Date.now());shift=6000;assert.ok(!f.subs().includes(mine),'a hole of more than 5 seconds: the slot goes to a coin that can be bought');
+});
+test('M7. real mode: a coin that rests after the AI does not hold up the others, the held coin always stays in, and a yes whose scan then fails rests too',async()=>{
+  const rows=['A','B','C'].map(mint=>({mint})),resting=new Map([['A',Date.now()+1e5],['B',Date.now()-1]]);
+  assert.deepEqual(S.awake(rows,resting,null).map(r=>r.mint),['B','C']);assert.deepEqual(S.awake(rows,resting,'A').map(r=>r.mint),['A','B','C']);
+  const src=readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');assert.match(src,/await step\(b,awake\(rows,resting,b\.pos\?\.mint\),/);assert.match(src,/finally \{asked\?\.done\(/);
+});
+test('N13. a new desk without any history is not told to look for a line that does not exist',()=>{assert.match(deskPage,/No points in this time\. If the desk ran before, tap all to see the whole line\./);});

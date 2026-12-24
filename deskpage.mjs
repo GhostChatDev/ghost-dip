@@ -700,7 +700,7 @@ function drawGraph(p){
   wgLast=p;
   const src=(last&&last.bot&&last.bot.on&&p.bot)?p.bot:p,pts=src.points||[];
   $('wgempty').hidden=pts.length>0;
-  if(!pts.length&&p.range&&p.range!=='all')$('wgempty').textContent='No points in this time. Tap all to see the whole line.';else if(!pts.length)$('wgempty').textContent=NO_POINTS;
+  if(!pts.length&&p.range&&p.range!=='all')$('wgempty').textContent='No points in this time. If the desk ran before, tap all to see the whole line.';else if(!pts.length)$('wgempty').textContent=NO_POINTS;
   if(pts.length){
     const vals=pts.map(q=>q.total),lo=Math.min(...vals),hi=Math.max(...vals),span=(hi-lo)||1;
     $('wgline').setAttribute('points',pts.map(q=>[atX(q,pts).toFixed(1),(74-(q.total-lo)/span*68).toFixed(1)].join(',')).join(' '));
