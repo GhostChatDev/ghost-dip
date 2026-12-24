@@ -68,11 +68,11 @@ export async function review(ai,q,key,save,api=fetch){
 // that is what test 5a in tests/safety.test.mjs, on the main branch, requires. AI never switched on is the rules-only start (plan.md).
 // With `strict` (the hosted desk, AI on): off, failed or over the limit means NO buy. A failure turns the AI off for a short
 // while (aiFailed, aiRetry): the hosted desk has no terminal for `ai clear`, so it must come back by itself. The old rules-only path (test 5a) stays for the terminal.
-export function gate(ai,key,save,paid,api=fetch,strict=false){
+export function gate(ai,key,save,paid,api=fetch,strict=false,opts={}){
   return async q=>{
-    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api).catch(e=>{aiFailed(ai,e);save();return {pass:false};})).pass;}
+    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api,opts).catch(e=>{aiFailed(ai,e);save();return {pass:false};})).pass;}
     if(!paid()||ai.off)return true;
-    try{return (await pipeline(ai,q,key,save,api)).pass;}
+    try{return (await pipeline(ai,q,key,save,api,opts)).pass;}
     catch{ai.off=true;save();return false;}
   };
 }
@@ -106,17 +106,23 @@ export function aiRetry(ai,{now=Date.now(),boot=false}={}){
 export const refusedKey=(ai,userKey,asked,serverKey)=>ai.wait?.status===401&&!!userKey&&userKey===asked&&!!serverKey;
 // The AI gate of one scan, with a memory. A coin the AI was asked about rests, so one coin cannot use up the day's AI money: after a
 // "no" for restMs, after five times "yes" that did not end in a buy (the price moved, no quote) for 3 minutes. A failed call or a
-// reached limit is no answer about the coin and is not remembered. done(held) comes after the scan, with the coin now held.
-export function restGate(aiGate,ai,resting){
+// reached limit is no answer about the coin and is not remembered. yes (paper only): coin -> until when its five times "yes" holds. The
+// answers take many seconds and the price moves meanwhile, so the next scans may still buy on it; every price and safety check runs again. done(held) comes after the scan, with the coin now held.
+export const YES_MS=120000;
+export function restGate(aiGate,ai,resting,yes=null){
   let passed=null;
   return {
     approve:async q=>{
       if(resting.get(q.mint)>Date.now())return false;
+      if(yes?.get(q.mint)>Date.now())return true;
       const n=ai.log.length,ok=await aiGate(q),x=ai.log.at(-1);
-      if(ai.log.length>n&&x.mint===q.mint){if(ok)passed=q.mint;else if(x.pass===false)resting.set(q.mint,Date.now()+restMs(x.role));}
+      if(ai.log.length>n&&x.mint===q.mint){if(ok){if(yes)yes.set(q.mint,Date.now()+YES_MS);else passed=q.mint;}else if(x.pass===false)resting.set(q.mint,Date.now()+restMs(x.cut?'':x.role));}
       return ok;
     },
-    done:held=>{if(passed&&held!==passed)resting.set(passed,Date.now()+180000);passed=null;}
+    done:held=>{
+      if(yes)for(const [mint,until] of yes)if(mint===held)yes.delete(mint);else if(until<=Date.now()){yes.delete(mint);resting.set(mint,Date.now()+180000);}
+      if(passed&&held!==passed)resting.set(passed,Date.now()+180000);passed=null;
+    }
   };
 }
 // Real mode has no "next coin" of its own in step(): resting coins are left out of the scan, the held one never (it must be sold).
@@ -286,6 +292,14 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   if(!running())return 'Stopped or pending';
   const checked=opts.paperSafety?.(next.mint);
   if(checked&&!checked.ok)return 'Paper safety: '+checked.why+' — no buy';
-  if(opts.paperSafety&&!freshPrice(next))return 'Price too old or age unknown: no buy';
-  await order(next,'buy','rising momentum',quotes);return 'Buy: rising momentum';
+  if(opts.paperSafety&&!opts.fresh&&!freshPrice(next))return 'Price too old or age unknown: no buy';
+  // Paper: the quotes and the look at the chain took seconds, so the price is read once more. It must be fresh, and not have fallen or jumped.
+  let last=next;
+  if(opts.paperSafety&&opts.fresh){
+    last=await refresh(next.mint);
+    if(!running())return 'Stopped or pending';
+    if(!eligible(last,r)||last.mint!==next.mint||last.price<next.price*0.98||last.price>next.price*1.02)return 'Quote changed';
+    if(!freshPrice(last))return 'Price too old or age unknown: no buy';
+  }
+  await order(last,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }

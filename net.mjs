@@ -3,7 +3,7 @@
 //  - Solana public RPC websocket logsSubscribe (one subscription per watched coin) + getTransaction
 // subscribeTokenTrade / subscribeAccountTrade on PumpPortal are metered and need a key and a funded wallet: NOT used.
 import {backoff,parseNewToken,parseTrade} from './feed.mjs';
-import {parseLogs} from './pumplogs.mjs';
+import {parseLogs,PUMP_ID} from './pumplogs.mjs';
 // Trades are read from the logsNotification itself (pumplogs.mjs): the feed never calls getTransaction, so the 429 refusals are gone.
 
 export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainnet-beta.solana.com',rpcHttp:'https://api.mainnet-beta.solana.com'};
@@ -90,13 +90,17 @@ export const CONFIRM_GRACE_MS=2500,CONFIRM_WAIT_MS=500;
 export async function confirmTrades(feed,mint,{fetchFn=fetch,http=URLS.rpcHttp,graceMs=CONFIRM_GRACE_MS,waitMs=CONFIRM_WAIT_MS,sleep=ms=>new Promise(r=>setTimeout(r,ms)),backfillMax=BACKFILL_MAX}={}){
   const curve=feed.curveOf(mint),born=feed.launchOf(mint);
   if(!curve||!born)return false;
-  let list;
-  try{
-    const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getSignaturesForAddress',params:[curve,{limit:1000,commitment:'confirmed'}]})});
-    if(!res.ok)return false;
-    list=(await res.json()).result;
-  }catch{return false;}
+  // A refusal or no answer says nothing about the coin: ask again within the same few seconds. Still no answer is a no.
+  let list=null,used=0;const from=Date.now();
+  for(;;){
+    try{
+      const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(4000),
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getSignaturesForAddress',params:[curve,{limit:1000,commitment:'confirmed'}]})});
+      if(res.ok){list=(await res.json()).result;break;}
+    }catch{}
+    used+=waitMs;if(Math.max(used,Date.now()-from)>Math.min(graceMs,1500))return false; // by tries and by the clock: a server that hangs is not asked four times
+    await sleep(waitMs);
+  }
   if(!Array.isArray(list)||!list.some(x=>x?.signature===born))return false;
   // Read the feed after each wait: trades may have arrived meanwhile.
   const ok=()=>feed.headOf(mint)!==null&&list.every(x=>x.err||x.signature===born||feed.sawTx(mint,x.signature));
@@ -125,13 +129,37 @@ export async function backfill(feed,mint,missing,{fetchFn=fetch,http=URLS.rpcHtt
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
         body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
       if(!res.ok)return done;
-      const logs=(await res.json()).result?.meta?.logMessages;
+      const meta=(await res.json()).result?.meta,logs=meta?.logMessages;
       const trades=Array.isArray(logs)?parseLogs(logs,sig).trades.filter(t=>t.mint===mint):[];
+      // Read in full, and Pump was not even called: a plain transfer to the coin's account, not a trade. The token count must still link.
+      if(!trades.length&&meta.err==null&&noTrade(logs)){feed.markTx(mint,sig);continue;}
       if(!trades.length)return done;
       for(const t of trades)if(feed.ingest(t))done++;
     }catch{return done;}
   }
   return done;
+}
+
+const noTrade=logs=>Array.isArray(logs)&&logs.length>0&&logs.every(l=>typeof l==='string'&&!/truncated/i.test(l)&&!l.includes(PUMP_ID));
+// One round of repairs: the busiest coin with a missing trade is completed from the chain before the bot asks about it. Without this a
+// single trade missed at the start made a coin "creator unknown" for good. One coin a round, the same coin at most every 5 s and 4 times in
+// all, and a pause of 10 s after a refusal or no answer (that is not counted as a try). At most 20 transactions in 10 s: the free server allows
+// 40, and the check before a buy needs the rest. last = the memory between the rounds. Returns the coin it worked on, or null.
+export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
+  const now=Date.now();
+  const reads=last.reads=(last.reads??[]).filter(x=>now-x<10000);
+  if(last.get('')>now||reads.length>20-BACKFILL_MAX)return null;
+  const mint=feed.gaps(now).find(m=>{const l=last.get(m);return !l||(l.n<4&&now-l.at>=5000);});
+  if(!mint)return null;
+  const n=(last.get(mint)?.n??0)+1;last.delete(mint);last.set(mint,{n,at:now});
+  while(last.size>500)last.delete([...last.keys()].find(k=>k!==''));
+  let refused=false;
+  await confirmTrades(feed,mint,{graceMs:0,...opts,fetchFn:async(u,o)=>{
+    if(o.body.includes('"getTransaction"'))reads.push(Date.now());
+    try{const r=await fetchFn(u,o);if(!r.ok)refused=true;return r;}catch(e){refused=true;throw e;}
+  }});
+  if(refused){last.set('',Date.now()+10000);last.set(mint,{n:n-1,at:now});}
+  return mint;
 }
 
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
@@ -153,7 +181,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
   function sync(){
     feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
-    const want=new Set([...feed.subs(held()),...also()]);
+    const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held())]); // held coins first: a server may refuse the last ones
     for(const [m,s] of subs){
       if(want.has(m))continue;
       if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}
@@ -166,13 +194,13 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
     }
   }
   rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
-    onOpen:()=>sync(),
+    onOpen:()=>{feed.limitSubs?.(null);sync();},
     onMessage:raw=>{
       const m=JSON.parse(raw);
       if(m.id!=null&&reqs.has(m.id)){
         const mint=reqs.get(m.id);reqs.delete(m.id);
         if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);}}
-        else subs.delete(mint);
+        else{subs.delete(mint);if(m.error)feed.limitSubs?.(bySub.size-also().length);}
         return;
       }
       if(m.method!=='logsNotification')return;

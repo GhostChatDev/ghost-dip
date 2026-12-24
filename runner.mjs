@@ -3,12 +3,12 @@ import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {RULES,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
-import {createFeed,mergeRows,entryOpts} from './feed.mjs';
-import {startFeed,refreshSolUsd,refreshPaid,confirmTrades} from './net.mjs';
+import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
+import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,smartApprove,smartStart,smartEdit,smartList,smartRule,MAX_TRADERS} from './zone.mjs';
-import {plainStatus,countWhy,whyLine} from './plain.mjs';
+import {plainStatus,countWhy,whyLine,rulesLine} from './plain.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth,ownerAddress,ownerProblem} from './auth.mjs';
@@ -117,7 +117,7 @@ let runSince=null;const whyNot={}; // since when it runs; what stopped the buys 
 const recordRun=on=>{runSince=on?Date.now():null;return recorder?.record('run',{running:on});}; // replay must know when the bot was stopped
 function stop(){const was=running;running=false;confirming=false;lastDecision=null;lastSaid=null;if(was)recordRun(false);}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
-let feed=null,feedLink=null,solTimer=null,paidTimer=null;
+let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
@@ -125,19 +125,22 @@ async function onTrade(mint){
   if(await exitTests(tests,feed,mint,()=>running))save();
   if(b.pos?.mint!==mint)return;
   try{const why=await exitFromTrade(b,feed,mint,()=>running,undefined,true);if(why){
+    yes.delete(mint); // bought and sold: the AI's yes is used up
     if(why==='creator sold')lastSafety={mint,ok:false,why,at:Date.now()};
     save();say('Sell on trade: '+why);
   }}catch{say('Exit check failed on a trade; the scan loop will retry.');}
 }
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
-  feed=createFeed();
+  feed=createFeed();feed.capSubs(()=>botOn?12:WATCH); // real money keeps the 12 watches it was built with
   if(recorder)tapFeed(feed,(type,data)=>recorder.record(type,data));
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
-  void refreshSolUsd(feed);solTimer=setInterval(()=>void refreshSolUsd(feed),60000);
+  let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
+  let repairing=false;const last=new Map();
+  repairTimer=setInterval(()=>{if(repairing||!running||live||botOn)return;repairing=true;void repairGaps(feed,{last}).then(m=>m&&feed.quote(m)?.priceAt>Date.now()-12000&&onTrade(m)).catch(()=>{}).finally(()=>{repairing=false;});},1000);
   // DEX paid status: one coin every 3 s (20 a minute, under DEX Screener's 60 a minute). Read-only: it never affects a buy.
   paidTimer=setInterval(()=>void refreshPaid(feed,feed.coins().map(c=>c.mint)),3000);
 }
@@ -179,6 +182,7 @@ async function botTick(){
   }finally{busy=false;}
 }
 let askedKey=null,newKey=false; // the AI key the last scan used; a key added while a scan was running
+const yes=new Map(); // paper: coin -> until when the AI's yes holds
 const resting=new Map(); // coin -> until when the AI is not asked about it again
 async function tick(){
   if(!running||busy)return;
@@ -193,7 +197,7 @@ async function tick(){
     newKey=false;
   }
 
-  let canBuy=true,asked=null;
+  let canBuy=true,asked=null;const aiRows=state.ai.log.length;
   try {
     if(live){
       if(b.pending){
@@ -223,8 +227,8 @@ async function tick(){
     // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
     // means NO buy, and the card says why (aiWhy).
     askedKey=aiKey();
-    const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid));
-    asked=restGate(aiGate,state.ai,resting);
+    const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0}});
+    asked=restGate(aiGate,state.ai,resting,live?null:yes);
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
     const smart=smartApprove(asked.approve,!live,follow.length>0,smartState),approve=live?smart:q=>smart(rule.mark(q));
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
@@ -239,10 +243,12 @@ async function tick(){
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
+    if(!live&&result==='Review blocked entry'&&state.ai.log.length>aiRows&&state.ai.log.at(-1).cut)result='The AI gave no full answer: no buy';
+    if(!live&&feed?.status().up&&!feed.status().solUsd&&/^Watching/.test(result))result='No SOL price yet: no buys. It asks again every 5 seconds';
     if(!live)countWhy(whyNot,result,day(),whyNoAi());
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
@@ -263,7 +269,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -297,7 +303,7 @@ if(dashboard){
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:RULES}),whyNot:whyLine(whyNot,day()),
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:RULES}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,RULES)),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}

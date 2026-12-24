@@ -3,6 +3,7 @@ const sentence=t=>{const s=t.trim();return s&&s[0].toUpperCase()+s.slice(1)+(/[.
 const NO_BUY=[ // what the scan answered -> the short reason (counted per day) and the sentence on the Desk
   [/^Paper safety: (.+?) — no buy/,m=>m[1],m=>'A coin passed the buy rules but not the safety check: '+m[1]+'. No buy.'],
   [/^Review blocked entry/,()=>'the AI said no',()=>'A coin passed the buy rules, but the AI said no.'],
+  [/^The AI gave no full answer/,()=>'the AI\'s answer was cut off',()=>'A coin passed the buy rules, but the AI\'s answer was cut off. No buy.'],
   [/^Quote changed/,()=>'price moved before the buy',()=>'A coin fitted, but its price moved before the buy. No buy.'],
   [/^No buy and sell quote/,()=>'no price offer came back',()=>'A coin fitted, but no price offer came back for it. No buy.'],
   [/^Quote does not match/,()=>'the price offer was too far off',()=>'A coin fitted, but the price offer was too far off. No buy.'],
@@ -16,7 +17,7 @@ export function plainStatus({running=false,message='',aiWhy='',asking=false,rule
   const m=String(message??'');let t;
   if(!running)return 'Stopped. '+(!m||/^(Paused|Ready|Stopped|Scanning|Watching|Holding)/.test(m)||matched(m)?'Press the round button to start.':sentence(m));
   if(asking)return 'Running. Asking the AI about a coin.';
-  const ai=aiWhy?' No buys now: '+sentence(aiWhy):'',n=/^Watching (\d+) pairs/.exec(m),no=matched(m);
+  const ai=aiWhy?' No buys now: '+sentence(aiWhy)+(/no key on the server/.test(aiWhy)?' A key typed on the Desk is lost at every restart: save it in Render as OPENROUTER_API_KEY.':''):'',n=/^Watching (\d+) pairs/.exec(m),no=matched(m);
   if(n)t='Checking '+n[1]+(n[1]==='1'?' coin.':' coins.')+(ai?'':' None fit the buy rules yet.');
   else if(no)t=ai&&/^Review/.test(m)?'A coin passed the buy rules, but the AI could not be asked.':no.say;
   else if(m==='Holding')t='Holding a coin.'+(rules?' It sells by itself at +'+rules.takeProfitPct+'%, at −'+rules.stopLossPct+'% or after '+Math.round(rules.timeMs/60000)+' minutes.':'');
@@ -27,6 +28,15 @@ export function plainStatus({running=false,message='',aiWhy='',asking=false,rule
   else if(/^Sell(?: on trade)?: /.test(m))t='It just sold: '+m.replace(/^Sell(?: on trade)?: /,'')+'.';
   else t=sentence(m);
   return 'Running. '+t+(m.includes(aiWhy)&&aiWhy?'':ai);
+}
+// Which buy rule stops the coins on this scan: how many are left after each rule, in the order the rules are read.
+export function rulesLine(rows,r){
+  const n=x=>Number.isFinite(x)?x:0,k=x=>'$'+x/1000+'k';let left=rows.filter(q=>n(q.price)>0);
+  if(!left.length)return 'Buy rules now: No coins with a price yet';
+  const out=[left.length+(left.length===1?' coin':' coins')];
+  for(const [say,ok] of [['in the '+k(r.capMin)+' to '+k(r.capMax)+' size',q=>q.cap>=r.capMin&&q.cap<=r.capMax],['with 15 buys',q=>q.buys>=15],['with 2 buys for each sell',q=>q.buys>=2*q.sells],
+    ['up 60% or less',q=>q.change>0&&q.change<=60],['with $500 traded',q=>q.volume>=500]]){left=left.filter(ok);out.push(left.length+' '+say);if(!left.length)break;}
+  return 'Buy rules now: '+out.join(' → ')+(left.length?' (the price must also be higher than on the last scan)':'');
 }
 // How often each reason stopped a buy today. `w` is one small object: {day, n:{reason: times}}.
 export function countWhy(w,message,day,aiWhy=''){
