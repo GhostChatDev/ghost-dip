@@ -639,7 +639,12 @@ $('signout').onclick=async()=>{
 // The same button beside the private message at the top. The answer and the wallet links are in the Account card, so go there first.
 $('signtop').onclick=async()=>{$('account').scrollIntoView({block:'center'});await $('signin').onclick();if(wallet)window.scrollTo(0,0);else $('account').scrollIntoView({block:'center'});};
 $('signinwc').onclick=async()=>{
-  if(!window.GhostWC&&document.readyState!=='complete'){$('who').textContent='One moment: this page is still loading its wallet part.';await new Promise(f=>addEventListener('load',f,{once:true}));}
+  const late=()=>!window.GhostWC&&document.readyState!=='complete',was=wallet;
+  if(late()){
+    $('who').textContent='One moment: this page is still loading its wallet part.';for(let i=0;i<80&&late();i++)await new Promise(f=>setTimeout(f,250));
+    if(asking||wallet!==was)return; // signed in with another wallet meanwhile
+    if(late()){$('who').textContent='The wallet part of this page has not arrived. Reload this page and try again.';return;}
+  }
   const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
   if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
   try{

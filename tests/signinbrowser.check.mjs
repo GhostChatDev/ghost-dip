@@ -140,6 +140,17 @@ test('S26. a tap before the big wallet files have arrived: the page says that it
     go();await said(page,/^signed in/);await page.context().close();
   }finally{go();wc.server.close();}
 });
+test('S27. a tap that waits for the wallet files: nothing is asked again after a sign-in with another wallet, and it says what to do when they never arrive',async()=>{
+  const wc=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc:{...usdc,wc:'example-id'},portfolio:()=>({points:[]})}),lets=[];
+  const early=async()=>{const page=await (await browser.newContext(DESKTOP)).newPage();let go;const held=new Promise(f=>{go=f;});lets.push(go);await page.exposeFunction('testSign',m=>me.sign(Uint8Array.from(m)));
+    await page.addInitScript(a=>{const key={toString:()=>a};window.phantom={solana:{publicKey:null,async connect(){this.publicKey=key;return {publicKey:key};},async signMessage(m){return {signature:Uint8Array.from(await window.testSign([...m])),publicKey:key};}}};window.wcAsked=0;},me.address);
+    await page.route('**/vendor/*.js',async r=>{await held;await r.fulfill({contentType:'text/javascript',body:r.request().url().includes('walletconnect')?'window.GhostWC={WalletConnectWalletAdapter:class{async connect(){window.wcAsked++;throw Error("no");}async disconnect(){}}};':'window.solanaWeb3={};'}).catch(()=>{});});return {page,go};};
+  try{
+    let {page,go}=await early();await page.goto(wc.url,{waitUntil:'commit'});await page.locator('#signinwc').click({timeout:8000});await said(page,/still loading/);await page.locator('#signin').click();await said(page,/^signed in/);
+    go();await page.waitForLoadState('load');await page.waitForTimeout(700);assert.equal(await page.evaluate(()=>window.wcAsked),0);assert.match(await page.locator('#who').textContent(),/^signed in/);await page.context().close();
+    ({page,go}=await early());await page.clock.install();await page.goto(wc.url,{waitUntil:'commit'});await page.clock.runFor(1000);await page.locator('#signinwc').click({timeout:8000});await said(page,/still loading/);await page.clock.runFor(22000);await said(page,/has not arrived.*Reload this page/);await page.context().close();
+  }finally{for(const go of lets)go();wc.server.close();}
+});
 test('S13. WalletConnect: after a wallet that is not the owner, the next tap asks for a wallet anew',async()=>{
   const wc=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc:{...usdc,wc:'example-id'},portfolio:()=>({points:[]})}),people=[other,me];
   try{
