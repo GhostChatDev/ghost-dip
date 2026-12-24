@@ -219,3 +219,15 @@ test('J1. the journal and "What we learned" fit on a phone and a computer: nothi
     await page.context().close();
   }
 });
+test('W1. the status line ends with one dot, also where the time is written "8:06 a.m.", and the scanner names the buy rule in use',async()=>{
+  let extra={};const own=await desk(0,()=>({...snap(),at:t0,...extra}),()=>{},{hosted:true,adminKey:KEY,portfolio:history,usdc});
+  try{for(const [locale,time] of [['en-CA',/Last check \d+:\d\d\s[ap]\.m\.$/],['en-US',/Last check \d+:\d\d\s[AP]M\.$/]]){
+    const ctx=await browser.newContext({...PHONE,locale}),page=await ctx.newPage();await page.goto(own.url+'#'+KEY,{waitUntil:'networkidle'});
+    await page.waitForFunction(()=>/Last check/.test(document.getElementById('health').textContent));await page.locator('#details').click();
+    assert.match(await page.locator('#health').innerText(),time,locale);
+    const card=async()=>page.locator('#svc').innerText();
+    extra={};await page.evaluate(()=>load());assert.match(await card(),/15\+ buys · 1\.5:1 buy\/sell/);assert.doesNotMatch(await card(),/· 2:1/);
+    extra={rules:{...report(book(1),[]).rules,buyRatio:2}};await page.evaluate(()=>load());assert.match(await card(),/15\+ buys · 2:1 buy\/sell/,'real money keeps its own rule');extra={};
+    await ctx.close();
+  }}finally{own.server.close();}
+});

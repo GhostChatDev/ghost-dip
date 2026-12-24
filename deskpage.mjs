@@ -333,7 +333,7 @@ function draw(s){
   $('signinwc').hidden=!last.wc;drawUsdc(s.usdc);drawBot(s);
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   // The box says it in plain words (plain.mjs); the technical lines stand in the Bot status card.
-  $('health').textContent=(s.plain||(s.running?'Running':'Stopped')+' · '+s.message)+(s.at?' Last check '+new Date(s.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.':'');
+  $('health').textContent=(s.plain||(s.running?'Running':'Stopped')+' · '+s.message)+(s.at?' Last check '+new Date(s.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\\.$/,'')+'.':'');
   $('whynot').textContent=s.whyNot||'';$('tech').textContent=s.feedText+' '+(s.recordText||'');drawSmart(s);$('chartcard').hidden=false;
   if(back)loadGraph(); // just logged in: the value line was not asked for until now
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
@@ -342,7 +342,7 @@ function draw(s){
   const passed=n=>roles.filter(r=>r.pass).length;
   const svc=[
    ['feed','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
-   ['scan','$8k–15k · 15+ buys · 2:1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
+   ['scan','$8k–15k · 15+ buys · '+s.rules.buyRatio+':1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
    ['ai','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
    ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
    ['exec','paper fills with fees + slippage','orders '+(s.fills??s.journal.length)+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
