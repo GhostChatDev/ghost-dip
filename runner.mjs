@@ -144,14 +144,14 @@ function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
   feed=createFeed();feed.capSubs(()=>botOn?12:WATCH); // real money keeps the 12 watches it was built with
   if(recorder){
-    gather=createGather({feed,save:x=>lessons.record('lesson',x),count:state.gather??={},on:()=>!live&&!botOn,watched:()=>new Set([...feed.subs(state.paper.pos?.mint??null),...heldMints(state.paper),...others()])});
+    gather=createGather({feed,save:x=>lessons.record('lesson',x)===true,count:state.gather??={},on:()=>!live&&!botOn,watched:()=>feedLink?.watching()});
     tapFeed(feed,(type,data)=>{recorder.record(type,data);if(type==='trade')gather.trade(data);});
     gatherTimer=setInterval(()=>gather.sweep(),5000);
   }
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
-  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
-  feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
+  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
+  feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
   let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
   let repairing=false;const last=new Map();
   repairTimer=setInterval(()=>{if(repairing||!running||live||botOn)return;repairing=true;void repairGaps(feed,{last}).then(m=>m&&feed.quote(m)?.priceAt>Date.now()-12000&&onTrade(m)).catch(()=>{}).finally(()=>{repairing=false;});},1000);

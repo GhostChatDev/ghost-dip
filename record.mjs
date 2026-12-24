@@ -58,7 +58,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         await null;tidying=null;this.maintain(0,false);
       })();
     },
-    // `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
+    // Says true when the line was written. `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
     record(type,data,at=undefined){
       try{
         if(!made){fs.mkdirSync(dir,{recursive:true,mode:0o700});made=true;}
@@ -74,7 +74,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         }
         // A scan that began before midnight must not start a second file for a day that is packed already.
         const day=dayOf(t)!==today&&(tidying||fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl')))?today:dayOf(t);
-        fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
+        fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';return true;
       }catch{bad();}
     },
     // Compress finished days, then delete the oldest days while over the cap. Never touches today's file.

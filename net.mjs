@@ -165,8 +165,11 @@ export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 // held = the coin of the trading book: it takes the first of the watch slots. also = coins of the other paper books: they are watched on
 // top of those slots, so they never push out a coin the bot looks at, and each book keeps a live price to sell at.
-export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,wait,rand}={}){
-  const subs=new Map();let rpc=null,next=1;
+// extra() = coins worth watching on top (practice data, gather.mjs). They come last, at most EXTRA of them, and they never cost the bot a place of its
+// own: when the server refuses a watch, they go first.
+const EXTRA=10;
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],urls=URLS,WS,wait,rand}={}){
+  const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set();
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
   const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,onState:(up,why)=>feed.setLink('portal',up,why),
@@ -182,6 +185,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
     feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
     const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held())]); // held coins first: a server may refuse the last ones
+    more=new Set(room?extra().filter(m=>!want.has(m)).slice(0,room):[]);for(const m of more)want.add(m);
     for(const [m,s] of subs){
       if(want.has(m))continue;
       if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}
@@ -194,13 +198,16 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
     }
   }
   rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
-    onOpen:()=>{feed.limitSubs?.(null);sync();},
+    onOpen:()=>{feed.limitSubs?.(null);room=EXTRA;sync();},
     onMessage:raw=>{
       const m=JSON.parse(raw);
       if(m.id!=null&&reqs.has(m.id)){
         const mint=reqs.get(m.id);reqs.delete(m.id);
         if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);}}
-        else{subs.delete(mint);if(m.error)feed.limitSubs?.(bySub.size-also().length);}
+        else{
+          subs.delete(mint);
+          if(m.error){if(more.size){room=0;sync();}else feed.limitSubs?.(bySub.size-also().length);}
+        }
         return;
       }
       if(m.method!=='logsNotification')return;
@@ -216,7 +223,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
         else feed.refuse?.('duplicate or out of range');
       }
     }});
-  return {sync,stop(){portal.close();rpc.close();}};
+  return {sync,watching:()=>new Set(bySub.values()),stop(){portal.close();rpc.close();}}; // watching = the coins the server said yes to
 }
 
 // SOL price in USD from DEX Screener (free). The feed cannot turn SOL prices into dollars without it.
