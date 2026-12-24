@@ -116,13 +116,17 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>*{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
 /* Computer and iPad: the cards fill the screen. The role cards are rows on top; every other card stands in one of 2, 3 or 4 lanes, right under the
    card above it. How many lanes is said here, the script (place) gives each card its lane. Without that script the page stays as it was. */
-@media(min-width:700px){body.lanes{max-width:1960px}body.lanes main,body.lanes.details main{grid-template-columns:minmax(0,1fr)}body.lanes.details #svc{grid-template-columns:repeat(2,minmax(0,1fr))}
-body.lanes .right{--lanes:2;grid-template-columns:repeat(var(--lanes),minmax(0,1fr));grid-auto-rows:2px;row-gap:0;align-items:start}body.lanes .right>.card{grid-column-end:span 1}body.lanes .right>:is(#walletgraph,#bookscard,#portfolio){grid-column-end:span 2}
+@media screen and (min-width:700px){body.lanes{--lanes:2;--rest:calc(48px + (var(--lanes) - 1)*var(--gap));max-width:none}
+@supports(width:round(down,1px,1px)){body.lanes{box-sizing:border-box;width:calc(round(down,min(100%,2700px) - var(--rest),var(--lanes)*1px) + var(--rest))}} /* each lane a whole number of px wide: a card that goes to another lane keeps its exact width */
+body.lanes main,body.lanes.details main{grid-template-columns:minmax(0,1fr)}body.lanes.details #svc{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.lanes .right{grid-template-columns:repeat(var(--lanes),minmax(0,1fr));grid-auto-rows:2px;row-gap:0;align-items:start}body.lanes .right>.card{grid-column-end:span 1}body.lanes .right>:is(#walletgraph,#bookscard,#portfolio){grid-column-end:span 2}
 body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax(0,1fr);gap:12px}body.lanes .chart{min-height:0}body.lanes #usdccard .form{grid-template-columns:120px minmax(0,1fr)}body.lanes #usdccard .form>:first-child{grid-column:1/-1}}
-@media(min-width:700px) and (max-width:899px){body.lanes #smartcard .form,body.lanes #chartcard .form,body.lanes #aikeybox{grid-template-columns:minmax(0,1fr)}body.lanes .form button{width:100%}}
-@media(min-width:1000px){body.lanes.details #svc{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1280px){body.lanes .right{--lanes:3}}
-@media(min-width:1800px){body.lanes .right{--lanes:4}body.lanes.details #svc{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media screen and (min-width:700px) and (max-width:899px){body.lanes #smartcard .form,body.lanes #chartcard .form,body.lanes #aikeybox{grid-template-columns:minmax(0,1fr)}body.lanes .form button{width:100%}}
+@media screen and (min-width:1000px){body.lanes.details #svc{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media screen and (min-width:1280px){body.lanes{--lanes:3}}
+@media screen and (min-width:1800px){body.lanes{--lanes:4}body.lanes.details #svc{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media screen and (min-width:2300px){body.lanes{--lanes:5}}
+@media print{.right>.card{grid-column:1/-1!important;grid-row:auto!important;padding-bottom:var(--pad)!important}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
@@ -193,8 +197,8 @@ body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax
 <p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
 <p class="sub"><b>Privacy.</b> This browser keeps your sign-in and your public wallet address, so you stay signed in, and which parts of the page you opened, until you press Sign out or do not open the desk for 30 days. Sign out works for all your devices at once. On a phone or computer that is not yours, always sign out. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the live chart is GMGN's own page, loaded only when you tap Show chart, so GMGN sees which coin you look at; the chain reads go to a Solana node.</p>
 <p class="sub"><b>Terms of use.</b> Use it at your own risk, only if it is legal where you are, and only with money you can afford to lose. No refund, no guarantee, no support promise. The owner may stop the service at any time.</p></details></section>
-<script src="/vendor/solana-web3.min.js"></script>
-<script src="/vendor/walletconnect-solana.min.js"></script>
+<script defer src="/vendor/solana-web3.min.js"></script>
+<script defer src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
 const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey,signed=''; // key = what is sent: the private link's key, or the wallet's token after sign-in
@@ -800,12 +804,13 @@ $('usdcgo').onclick=()=>{if(signed&&!wallet){$('usdcmsg').textContent='Tap Sign 
 load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
 // Computer and iPad: each card gets a lane and stands right under the card above it. The lanes are given out when the page opens, when cards come or
 // go, and when the screen changes, so a card never jumps to another lane under your finger; if one grows, only the cards under it move.
-let laneKey='',laneOf=[];
+let laneKey='',laneOf=[],laneN=0,touched=0,evened=0;
 const longer=new Map(),two=c=>['walletgraph','bookscard','portfolio'].includes(c.id)?2:1; // longer: what a card got under its text; two: cards as wide as two lanes
 function place(){
   const box=$('walletgraph').parentElement,n=+getComputedStyle(box).getPropertyValue('--lanes')||1,gap=parseFloat(getComputedStyle(box).columnGap)||0,all=[...box.children];
   const pad=(c,px)=>{if((longer.get(c)||0)!==px){longer.set(c,px);c.style.paddingBottom=px?'calc(var(--pad) + '+px+'px)':'';}};
   if(n<2){if(laneKey)for(const c of all){c.style.gridColumnStart=c.style.gridRow='';pad(c,0);}laneKey='';return;}
+  if(n!==laneN){for(const c of all)c.style.gridColumnStart=c.style.gridRow='';laneN=n;laneKey='';} // a lane that is gone would squeeze its cards, and they would be measured far too tall
   const cards=all.filter(c=>c.offsetHeight),key=[n,...cards.map(c=>c.id)].join(' '),end=Array(n).fill(0),top=(at,w)=>Math.max(...end.slice(at,at+w));
   const tall=new Map(cards.map(c=>[c,Math.ceil((c.getBoundingClientRect().height-(longer.get(c)||0)+gap)/2)]));
   if(key!==laneKey){ // the wide cards first, the rest in order into the shortest lane, and the last four from tall to short so the lanes end alike
@@ -817,8 +822,14 @@ function place(){
   // The last card of each lane gets room under its text, so all lanes end at one height. That is no change of the text, so it does not start this again.
   const low=Math.max(...end);for(const c of all){const at=laneOf.find(l=>l[0]===c)?.[1],ends=last.includes(c)&&last.slice(at,at+two(c)).every(l=>l===c);pad(c,ends?(low-top(at,two(c)))*2:0);}
 }
-if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);for(const c of $('walletgraph').parentElement.children)eye.observe(c);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){laneKey='';place();}});}
+// Somebody types in a card or looks at the live chart: no card may go to another lane now.
+const inUse=()=>!!$('gmbox').firstChild||!!document.activeElement&&!!document.activeElement.closest('.right');
+// Trades come in for hours and some cards grow. When a lane got a long empty end and nobody has touched the page for 30 seconds, the lanes are
+// given out again, at most every five minutes.
+function even(){if(!laneKey||document.hidden||inUse()||Date.now()-touched<30000||Date.now()-evened<300000||Math.max(0,...longer.values())<300)return;evened=Date.now();laneKey='';place();}
+if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);addEventListener('resize',place);for(const c of $('walletgraph').parentElement.children)eye.observe(c);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!inUse()){laneKey='';place();}});
+  for(const e of ['pointermove','pointerdown','wheel','keydown','scroll'])addEventListener(e,()=>{touched=Date.now();},{passive:true,capture:true});setInterval(even,5000);}
 // A phone lets a page in the background sleep. The bot is on the server and goes on; the page asks for the newest numbers as soon as it is seen again.
 if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadGraph();}});
 </script></html>`;

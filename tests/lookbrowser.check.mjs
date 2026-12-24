@@ -265,9 +265,11 @@ const lanes=async()=>{
   const own=[...document.querySelectorAll('#svc .svc')].filter(e=>e.getClientRects().length),row=own.map(e=>e.getBoundingClientRect()),title=e=>e.querySelector('h2').getBoundingClientRect().top-e.getBoundingClientRect().top;
   if(row.length){const y=row.at(-1).top,last=row.filter(r=>Math.abs(r.top-y)<2);if(Math.abs(last.at(-1).right-B.right)>2)out.push('the last row of the role cards is not full');if(Math.max(...row.map(r=>r.bottom))>B.top+1)out.push('the role cards stand beside the rest');
     for(const c of own)if(Math.abs(title(c)-title(own[0]))>3)out.push('the title of '+c.dataset.k+' is not on the line of the others');}
-  return {out,lanes:starts.length,short:Math.round(Math.max(...ends)-Math.min(...ends)),use:(B.width+1)/innerWidth,over:document.documentElement.scrollWidth-innerWidth,cut:[...box.querySelectorAll('.card *,.svc *')].filter(e=>e.getClientRects().length&&!e.closest('.scroll,svg')&&e.getBoundingClientRect().right>e.closest('.card').getBoundingClientRect().right+1).map(e=>e.id||e.className||e.tagName)};
+  // blank = the most empty room under the text of a card: the last card of a lane is made longer, so all lanes end alike.
+  const blank=Math.max(0,...cards.map(c=>{const e=document.getElementById(c.id),k=[...e.children].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect().bottom);return Math.round(c.b-Math.max(c.t,...k)-24);}));
+  return {out,blank,where:Object.fromEntries(cards.map(c=>[c.id,Math.round(c.l)])),lanes:starts.length,short:Math.round(Math.max(...ends)-Math.min(...ends)),use:(B.width+1)/innerWidth,over:document.documentElement.scrollWidth-innerWidth,cut:[...box.querySelectorAll('.card *,.svc *')].filter(e=>e.getClientRects().length&&!e.closest('.scroll,svg')&&e.getBoundingClientRect().right>e.closest('.card').getBoundingClientRect().right+1).map(e=>e.id||e.className||e.tagName)};
 };
-const SCREENS=[['iPad mini',744,1133,2],['iPad',820,1180,2],['iPad Pro',1024,1366,2],['iPad on its side',1180,820,2],['small laptop',1280,800,3],['MacBook Air',1440,790,3],['MacBook Pro',1728,1000,3],['big screen',1920,1000,4]];
+const SCREENS=[['iPad mini',744,1133,2],['iPad',820,1180,2],['iPad Pro',1024,1366,2],['iPad on its side',1180,820,2],['small laptop',1280,800,3],['MacBook Air',1440,790,3],['MacBook Pro',1728,1000,3],['big screen',1920,1000,4],['27 inch screen',2560,1300,5]];
 test('L1. on a computer and an iPad the desk fills the screen, with the details open and closed: no empty side, no hole between cards',async()=>{
   for(const [name,width,height,want] of SCREENS)for(const details of [true,false]){
     const page=await openDesk({viewport:{width,height}},{details}),r=await page.evaluate(lanes),at=name+(details?' with details ':' ')+JSON.stringify(r);
@@ -290,7 +292,41 @@ test('L2. a phone keeps one column in the old order; turning the iPad or making 
 });
 test('L3. a card that grows pushes only the cards under it, and no card changes its lane while the page is being used',async()=>{
   const page=await openDesk({viewport:{width:1440,height:800}}),where=()=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>[e.id,Math.round(e.getBoundingClientRect().left)])));
-  const before=await where();await page.evaluate(()=>{const d=document.createElement('div');d.id='grown';d.style.height='500px';document.getElementById('smartcard').append(d);});await page.waitForTimeout(100);
+  await page.evaluate(lanes);const before=await where();await page.evaluate(()=>{const d=document.createElement('div');d.id='grown';d.style.height='500px';document.getElementById('smartcard').append(d);});await page.waitForTimeout(100);
   let r=await page.evaluate(lanes);assert.deepEqual(r.out,[],JSON.stringify(r));assert.deepEqual(await where(),before);
   await page.evaluate(()=>document.getElementById('grown').remove());await page.waitForTimeout(100);r=await page.evaluate(lanes);assert.deepEqual(r.out,[]);assert.ok(r.short<=3);await page.evaluate(()=>load());await page.waitForTimeout(100);assert.deepEqual(await where(),before);await page.context().close();
+});
+test('L5. turning the iPad, zooming in or a smaller window gives the same page as opening it at that size: no long empty card, no cards over each other',async()=>{
+  for(const [from,to] of [[1366,1024],[1440,1152],[1920,1700],[2560,1440],[1024,1366]])for(const details of [true,false]){
+    const fresh=await openDesk({viewport:{width:to,height:900}},{details}),want=await fresh.evaluate(lanes);await fresh.context().close();
+    const page=await openDesk({viewport:{width:from,height:900}},{details});await page.evaluate(lanes);
+    await page.evaluate(()=>{window.worst=0;const look=()=>{const r=[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());let n=0;r.forEach((a,i)=>r.slice(i+1).forEach(b=>{if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)n++;}));window.worst=Math.max(window.worst,n);requestAnimationFrame(look);};requestAnimationFrame(look);});
+    await page.setViewportSize({width:to,height:900});await page.waitForTimeout(150);const r=await page.evaluate(lanes),at=from+' to '+to+(details?' details ':' ')+JSON.stringify([r,want]);
+    assert.deepEqual(r.out,[],at);assert.deepEqual(r.where,want.where,at);assert.ok(Math.abs(r.blank-want.blank)<=4,at);assert.equal(await page.evaluate(()=>window.worst),0,'cards over each other: '+at);await page.context().close();}
+});
+test('L6. coming back from another tab to paste a coin: the open chart and its field stay where they are; with nobody busy the lanes are given out again',async()=>{
+  const back=p=>p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  for(const width of [820,1440,1920]){const page=await openDesk({viewport:{width,height:800}});await page.evaluate(()=>{const f=document.createElement('iframe');f.style.height='700px';document.getElementById('gmbox').append(f);document.getElementById('gmbox').hidden=false;document.getElementById('gmmint').focus();});
+    const was=(await page.evaluate(lanes)).where;await back(page);assert.deepEqual((await page.evaluate(lanes)).where,was,String(width));
+    await page.evaluate(()=>{document.getElementById('gmbox').textContent='';});await back(page);assert.deepEqual((await page.evaluate(lanes)).where,was,width+' typing');await page.context().close();}
+});
+test('L7. a desk that stays open while trades come in does not get long empty cards; nothing moves while somebody uses the page',async()=>{
+  const page=await openDesk({viewport:{width:1440,height:800}});await page.evaluate(lanes);const was=await page.evaluate(()=>{const c=laneOf.filter(l=>l[1]===0&&!longer.get(l[0])).at(-1)[0],d=document.createElement('div');d.style.height='1500px';d.id='grown';c.append(d);return c.id;});
+  const r=await page.evaluate(lanes);assert.ok(r.blank>300,was+JSON.stringify(r));
+  await page.mouse.move(300,300);await page.evaluate(()=>even());assert.deepEqual((await page.evaluate(lanes)).where,r.where,'the mouse moved a moment ago');
+  await page.evaluate(()=>{touched=0;document.getElementById('gmmint').focus();even();});assert.deepEqual((await page.evaluate(lanes)).where,r.where,'typing');
+  await page.evaluate(()=>{document.activeElement.blur();touched=0;even();});const s=await page.evaluate(lanes);assert.deepEqual(s.out,[]);assert.ok(s.blank<r.blank-200,JSON.stringify([r.blank,s.blank]));
+  await page.evaluate(()=>{document.getElementById('grown').remove();touched=0;});await page.evaluate(lanes);await page.evaluate(()=>even());assert.deepEqual((await page.evaluate(lanes)).where,s.where,'not again within five minutes');await page.context().close();
+});
+test('L8. printed or saved as a PDF from a wide screen the cards stand under each other, each as wide as the paper',async()=>{
+  for(const width of [820,1366,1440]){const page=await openDesk({viewport:{width,height:900}});await page.evaluate(lanes);await page.emulateMedia({media:'print'});await page.setViewportSize({width:760,height:1000});
+    const r=await page.evaluate(()=>{const B=document.querySelector('.right').getBoundingClientRect(),c=[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top);return {narrow:c.filter(x=>x.width<B.width-1).length,over:c.filter((x,i)=>i&&x.top<c[i-1].bottom-1).length,n:c.length};});
+    assert.ok(r.n>8);assert.deepEqual([r.narrow,r.over],[0,0],width+JSON.stringify(r));await page.context().close();}
+});
+test('L9. the page gives out its lanes without one notice of the browser about sizes that go round in circles, and before the big wallet scripts are there',async()=>{
+  for(const width of [820,1280,1300,1333,1440,1511,1920,2560]){const page=await (await browser.newContext({viewport:{width,height:800}})).newPage();await page.addInitScript(()=>{window.oops=[];window.addEventListener('error',e=>window.oops.push(e.message));});
+    await page.goto(url+'#'+KEY,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));await page.locator('#details').click();await page.waitForTimeout(100);await page.setViewportSize({width:width-20,height:800});await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(()=>window.oops),[],String(width));await page.context().close();}
+  const page=await (await browser.newContext({viewport:{width:1440,height:800}})).newPage();let free;const gate=new Promise(f=>{free=f;});await page.route('**/vendor/*',async r=>{await gate;await r.continue();});await page.goto(url+'#'+KEY,{waitUntil:'commit'});
+  await page.waitForFunction(()=>document.body?.classList.contains('lanes'),null,{timeout:4000});free();await page.context().close();
 });
