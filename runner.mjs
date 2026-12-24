@@ -24,7 +24,8 @@ import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
 import {nextBot,botGate,botMin,botView,canStart} from './botmode.mjs';
-import {learnView} from './learn.mjs';
+import {learnView,closedTrades} from './learn.mjs';
+import {goalsView} from './goals.mjs';
 import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
@@ -70,7 +71,7 @@ const quotesFor=feed=>jupiterQuotes(feed,jup.fetch); // the paper bot's price of
 const ownerWallet=ownerAddress(env.OWNER_WALLET); // the one place that reads the setting: sign-in, the USDC card and the bot use this
 // The owner stays signed in for 30 days after the last visit, also after a restart. signin.json holds no usable login (see auth.mjs).
 const signFile=join(dir,'signin.json');
-const auth=createAuth({owner:ownerWallet,sessionMs:30*864e5,renew:true,keep:{load:()=>JSON.parse(fs.readFileSync(signFile,'utf8')),
+const auth=createAuth({owner:ownerWallet,password:env.DESK_PASSWORD,sessionMs:30*864e5,renew:true,keep:{load:()=>JSON.parse(fs.readFileSync(signFile,'utf8')),
   save:o=>{fs.writeFileSync(signFile+'.new',JSON.stringify(o),{mode:0o600,flush:true});fs.renameSync(signFile+'.new',signFile);},drop:()=>fs.rmSync(signFile,{force:true})}});
 const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!jup.key&&!!ownerWallet;
 let botOn=false,botFundsLast=null;
@@ -332,16 +333,22 @@ if(dashboard){
     else if(!env.OPENROUTER_API_KEY||state.ai.pending||aiRoom(state.ai)<0.01)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or daily limit reached. Rules only.');
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
+  const paperGate=()=>liveGate(state.paper,aiTotal(state.ai));
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),
+    goals:goalsView({running,aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(state.paper.log).map(t=>t.out),open:botGate(paperGate(),env).ok,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
+    practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
     plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(radar?.text()?' · '+radar.text():'')),
-    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
+    show:state.show===true,liveWallet:live?env.WALLET_ADDRESS:null,
+    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),pw:!auth.needsPassword?'unset':auth.shortPassword?'short':'ok',aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
       real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
       botWallet:botKey?'ok':String(env.BOT_WALLET_SECRET??'').trim()?'broken':'unset',tradingLive:env.TRADING_MODE==='live',gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
+    // What strangers may see (watch.mjs). Off until the owner's wallet turns it on.
+    if(cmd==='show'){state.show=extra.on===true;save();return {ok:true,say:state.show?'On: anyone who opens this page now sees your trades and your public wallet address.':'Off: only you see the desk.'};}
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}
     // Stop is remembered: a restart of the server does not start what the owner stopped (GHOST_AUTOSTART below).
     if(cmd==='stop'){stop();state.stopped=true;save();say('Paused. No liquidation.');}
@@ -375,7 +382,7 @@ if(dashboard){
         otherWallet:!!state.live.owner&&state.live.owner!==env.WALLET_ADDRESS});
       live=m.live;say(m.say);
     }
-  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,aiKeyFrom:()=>userKey?'desk':env.OPENROUTER_API_KEY?'server':null,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,show:()=>state.show===true,publicWallet:auth.hasOwner?ownerWallet:null,aiKeyFrom:()=>userKey?'desk':env.OPENROUTER_API_KEY?'server':null,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
     portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:ownerWallet,jupiterKey:jup.key,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,

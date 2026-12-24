@@ -1,0 +1,30 @@
+// What a visitor may watch when the owner has switched "Show my trades to visitors" on. SERVER ONLY.
+// A list of what is shown, never of what is hidden: a field added to the desk later stays private by itself. No key is ever near this file.
+// On paper: the paper trades. With real money on: the real trades of the bot instead, only those that are on the blockchain already, each with
+// its receipt. Beside them the owner's public wallet address, and the address of the wallet the bot trades with.
+import {b58dec} from './auth.mjs';
+
+const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]??null]));
+const list=x=>Array.isArray(x)?x:[],holds=n=>n?' and holds '+n+(n===1?' coin':' coins'):'';
+const address=a=>typeof a==='string'&&a.length<=44&&b58dec(a)?.length===32?a:null;
+const receipt=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s)?s:null;
+
+export function watchView(s,{wallet=null}={}){
+  if(!s)return null;
+  const base={viewer:'watch',wallet:address(wallet),...pick(s,['running','runFor','at'])},does='The bot is '+(s.running?'running':'stopped');
+  const usdc=s.bot?.on===true;
+  if(usdc||s.mode==='live'){
+    const b=(usdc?s.bot:s.portfolio)??{},held=usdc?list(b.pos?[b.pos]:[]):list(s.positions);
+    const coins=held.map(p=>({...pick(p,['mint','time','cost']),move:usdc?null:p.move??null,open:null}));
+    return {...base,real:usdc?'USDC':'SOL',trader:address(usdc?b.address:s.liveWallet),...pick(b,['closed','wins','losses','net']),curve:list(b.curve),coins,
+      trades:list(usdc?b.log:b.receipts).map(t=>({...pick(t,['time','side','mint']),amount:(usdc?t.usdc:t.sol)??null,pnl:t.pnl??null,signature:receipt(t.signature)})),
+      say:'REAL money: these are real trades, each with its receipt on the blockchain. '+does+holds(coins.length)+'.'};
+  }
+  if(s.mode!=='paper')return null;
+  const coins=list(s.positions).map(p=>pick(p,['mint','time','cost','price','move','open']));
+  return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
+    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),
+    say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};
+}
+// The value line of the paper account, without its trades and without the real-money bot.
+export const watchGraph=p=>({viewer:'watch',...pick(p,['range','start','now','change','changePct','high','low','maxDrawdownPct']),points:list(p.points).map(x=>({t:x.t,total:x.total}))});

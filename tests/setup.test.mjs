@@ -110,7 +110,7 @@ test('S14. the private link reads the same Set-up lines with and without an open
 test('S9. a lowered limit is called lowered: the card says "passed" only for the full test',()=>{
   const low=(closes,net,ok)=>({gate:{ok,closes,net,reason:'x'},lowered:20});
   const few=low(3,-1.2,false);assert.match(row('trades',few).say,/3 of 200 /,'the test itself is always the full one');assert.match(row('real',few).say,/[Ll]ocked.*after 20 .*you set/);
-  for(const x of [low(20,-7.5,true),{...low(0,0,true),lowered:0},low(230,-5,true)]){assert.notEqual(row('trades',x).now,'done');assert.doesNotMatch(JSON.stringify(row('trades',x)),/passed|lowered|you set/,'the shared link reads this line');
+  for(const x of [low(20,-7.5,true),{...low(0,0,true),lowered:0},low(230,-5,true)]){assert.notEqual(row('trades',x).now,'done');assert.doesNotMatch(JSON.stringify(row('trades',x)),/passed|lowered|you set/,'the shared link reads this line');assert.doesNotMatch(row('trades',x).say,/before real money can open/,'with an own limit that is not true');
     for(const w of ['unset','ok']){const r=row('real',{...x,botWallet:w});assert.match(r.say,/limit you set/);assert.match(r.say,/not passed/);}}
   assert.equal(row('trades',low(200,4,true)).now,'done');assert.match(row('trades',{gate:null}).say,/0 of 200/);
 });

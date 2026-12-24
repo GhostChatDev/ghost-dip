@@ -5,14 +5,14 @@ export const viewBook=(live,state)=>live?state.live:state.paper;
 // The curve is the running profit in SOL, one point per closed trade. Receipts carry the transaction signature for a chain link.
 export function portfolio(b){
   const log=(b?.log??[]).filter(f=>f&&f.mode==='live');
-  let cost=0,net=0,closed=0,wins=0,fees=0;const curve=[0];
+  let cost=0,net=0,closed=0,wins=0,fees=0;const curve=[0],made=new Map(); // made = what each sale earned or lost
   for(const f of log){
     fees+=Number.isFinite(f.fee)?f.fee:0;
     if(f.side==='buy'){cost=Number.isFinite(f.sol)?f.sol:0;continue;}
-    const n=(Number.isFinite(f.sol)?f.sol:0)-cost;net+=n;closed++;if(n>0)wins++;curve.push(Number(net.toFixed(9)));cost=0;
+    const n=(Number.isFinite(f.sol)?f.sol:0)-cost;net+=n;closed++;if(n>0)wins++;curve.push(Number(net.toFixed(9)));made.set(f,Number(n.toFixed(9)));cost=0;
   }
   return {closed,wins,net:Number(net.toFixed(9)),fees:Number(fees.toFixed(9)),curve:curve.slice(-100),
-    receipts:log.slice(-20).reverse().map(f=>({time:f.settled??f.time,side:f.side,mint:f.mint,qty:f.qty,sol:f.sol,fee:f.fee,signature:f.signature??null,reason:f.reason??null})),
+    receipts:log.slice(-20).reverse().map(f=>({time:f.settled??f.time,side:f.side,mint:f.mint,qty:f.qty,sol:f.sol,fee:f.fee,signature:f.signature??null,reason:f.reason??null,pnl:made.get(f)??null})),
     halted:!!b?.halted,daily:Number.isFinite(b?.daily)?b.daily:0,
     limits:{perTradeSol:0.005,maxPositions:1,dailyLossSol:0.006}};
 }
