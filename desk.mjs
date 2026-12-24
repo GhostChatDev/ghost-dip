@@ -172,7 +172,7 @@ export async function desk(port,snapshot,control,opts={}){
     const wc=opts.usdc?.wc??null,visitor={viewer:'public',wc,bot:null,botWallet:null,botBooks:null};
     if(!isAdmin)return visitor;
     const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
-    if(session)return {...snap,viewer:'owner',usdc,wc};
+    if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null};
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
@@ -180,7 +180,7 @@ export async function desk(port,snapshot,control,opts={}){
       // With the bot on, the message, the scan rows and the last answer are about its real position.
       ...(snap.bot?.on?{message:botOn,scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
-      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc};
+      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null}; // why no wallet can sign in, if so
   };
   // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
   const readJson=req=>new Promise(done=>{

@@ -21,6 +21,16 @@ export function b58enc(buf){
 // OWNER_WALLET as typed into a settings page: spaces, line ends, quote marks and invisible characters around it are copy slips.
 // Only the two ends are cleaned. Anything else that is wrong stays as it is, and is refused as an address.
 export const ownerAddress=v=>String(v??'').replace(/^[\s"'`\u2018\u2019\u201c\u201d\u200b-\u200d\u2060]+|[\s"'`\u2018\u2019\u201c\u201d\u200b-\u200d\u2060]+$/g,'');
+// What is wrong with the cleaned address, for the owner's eyes: null when it is usable. The value itself is never in the text.
+export function ownerProblem(a){
+  if(b58dec(a)?.length===32)return null;
+  if(!a)return 'OWNER_WALLET is empty or not saved on this server.';
+  if(/^0x/i.test(a))return 'OWNER_WALLET holds an Ethereum address (it starts with 0x). It needs your Solana address.';
+  if(a.includes('='))return 'OWNER_WALLET has other text in it. Put in only the address, without a name or = before it.';
+  if(/\s/.test(a)||a.length>60)return 'OWNER_WALLET holds '+a.length+' characters, too many for an address. If this is a private key or a recovery phrase, delete it from the server now and move your money to a new wallet.';
+  if(/\.|\u2026/.test(a))return 'OWNER_WALLET holds a shortened address (with dots). Use the copy button in your wallet app to get all of it.';
+  return 'OWNER_WALLET holds '+a.length+' characters that are no complete Solana address. It needs 32 to 44 letters and numbers: copy it again in your wallet app.';
+}
 const SPKI=Buffer.from('302a300506032b6570032100','hex'); // ed25519 public key wrapper
 export const message=nonce=>'Ghost Dip sign-in\nnonce: '+nonce;
 
