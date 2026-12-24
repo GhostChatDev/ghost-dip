@@ -170,3 +170,17 @@ test('C2. the page follows the light or dark setting of the phone, like Ghost Ch
   for(const colorScheme of ['light','dark']){const page=await openDesk({...PHONE,colorScheme});seen[colorScheme]=await page.evaluate(()=>getComputedStyle(document.body).backgroundColor);await page.context().close();}
   assert.equal(seen.light,'rgb(252, 249, 242)');assert.notEqual(seen.dark,seen.light);
 });
+test('K1. on a phone one tap on the coin puts its whole address on the clipboard; if copying is blocked the address is shown to hold and copy',async()=>{
+  const page=await openDesk({...PHONE,permissions:['clipboard-read','clipboard-write']});
+  for(const button of [page.locator('#sigcoin'),page.locator('#scorecoin')]){
+    await page.evaluate(()=>navigator.clipboard.writeText('nothing'));
+    assert.ok((await button.boundingBox()).height>=44,'big enough for a thumb');await button.tap();
+    await page.waitForFunction(async c=>await navigator.clipboard.readText()===c,coin);
+  }
+  assert.match(await page.locator('#sigcoin').textContent(),/^Copied/);
+  await page.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('blocked');};document.execCommand=()=>false;});
+  await page.locator('#sigcoin').tap();const note=page.locator('#psig p[role=status]');await note.waitFor();assert.ok((await note.textContent()).includes(coin));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'nothing runs off the side');
+  if(process.env.SHOT)await page.locator('#psig').screenshot({path:process.env.SHOT});
+  await page.context().close();
+});

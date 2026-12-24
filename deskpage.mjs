@@ -124,7 +124,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
  <section class="card wide" id="walletgraph"><div class="flow"><span class="cap">Total portfolio<small>Value over time</small></span><span class="pill" id="wgchange">-</span></div><div class="tabs" id="wgranges"></div><svg id="wgchart" viewBox="0 0 300 80" role="img" aria-label="Total portfolio value over time" preserveAspectRatio="none"><polyline id="wgline" fill="none" stroke="#4C8DFF" stroke-width="2" stroke-linejoin="round"/></svg><p class="sub" id="wgempty" hidden>No history yet. A point is saved every minute while the desk runs, and at every buy and sell.</p><div class="sub" id="wgstats">-</div><div class="sub" id="wgmsg" aria-live="polite"></div></section>
  <section class="card" id="status"><div class="flow"><span class="cap">Bot status</span></div><div class="facts"><div class="sub" id="modeline">paper only · AI analyst researches and decides · AI risk check before every order · every decision logged</div><div class="sub" id="agent">Ghost Dip · model from the server · key stays on the server</div><div class="sub" id="proof">Proof: - (no closed paper trades yet)</div><div class="sub" id="audit">Audit: - (no journal yet)</div><div class="sub" id="books">-</div></div></section>
  <section class="card" id="account"><div class="flow" style="margin:0"><span class="cap">Account</span><span class="sub" id="who">not signed in</span></div>
-<div class="acts"><button type="button" class="pill" id="signin">Sign in with wallet</button><button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button></div>
+<div class="acts"><button type="button" class="pill" id="signin">Sign in with wallet</button><button type="button" class="pill" id="signinwc" hidden>Sign in with WalletConnect</button><button type="button" id="signout" hidden>Sign out</button></div>
 <p class="sub" id="mywallet" hidden></p>
 <div class="acts" id="walletapps" hidden><a class="btn" id="inphantom" rel="noopener noreferrer">Open in Phantom</a><a class="btn" id="insolflare" rel="noopener noreferrer">Open in Solflare</a></div>
 <div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
@@ -135,8 +135,8 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
  <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
- <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><span class="pill" id="sigcoin">-</span></div><div id="signals"></div></section>
- <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules<small>Score</small></span><span class="pill" id="scorecoin">-</span></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
+ <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><button type="button" class="pill" id="sigcoin" disabled>-</button></div><div id="signals"></div></section>
+ <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules<small>Score</small></span><button type="button" class="pill" id="scorecoin" disabled>-</button></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
  <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk<small>Position</small></span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio<small>Receipts on chain</small></span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" preserveAspectRatio="none"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy<small>You sign in your own wallet</small></span><span class="pill" id="usdcpill">-</span></div>
@@ -162,17 +162,34 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <p class="sub"><b>Experimental project.</b> Ghost Dip is an experiment that shows Ghost Code can build this kind of project. It is not a finished product, it comes with no promise, and it may stop or change at any time.</p>
 <p class="sub"><b>Risk.</b> Trading crypto can lose all the money you put in. Paper results and past results do not predict real ones. Bugs, fees, slippage, outages and scams (rug pulls, honeypot coins) lose money. Keys kept on a server can be stolen.</p>
 <p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
-<p class="sub"><b>Privacy.</b> The page keeps only your sign-in token in this browser tab, and it is gone when you close it. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the chain reads go to a Solana node.</p>
+<p class="sub"><b>Privacy.</b> This browser keeps your sign-in and your public wallet address, so you stay signed in, until you press Sign out or do not open the desk for 30 days. Sign out works for all your devices at once. On a phone or computer that is not yours, always sign out. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the chain reads go to a Solana node.</p>
 <p class="sub"><b>Terms of use.</b> Use it at your own risk, only if it is legal where you are, and only with money you can afford to lose. No refund, no guarantee, no support promise. The owner may stop the service at any time.</p></section>
 <script src="/vendor/solana-web3.min.js"></script>
 <script src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
-const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey; // key = what is sent: the private link's key, or the wallet's token after sign-in
+const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey,signed=''; // key = what is sent: the private link's key, or the wallet's token after sign-in
 const usd=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'-';
 const short=m=>m?m.slice(0,4)+'…'+m.slice(-4):'-';
 const usd5=n=>'$'+(Number.isFinite(n)?n:0).toFixed(5);
+// Copy buttons. copied = the address copied last and until when its buttons say so, because the page is drawn again every few seconds.
+let copied={t:'',until:0};
+const wasCopied=t=>copied.t===t&&Date.now()<copied.until;
+const copy=async t=>{
+  try{await navigator.clipboard.writeText(t);return true;}catch{}
+  // Some wallet apps block the line above in their own browser: the older way.
+  try{const a=el('textarea','in');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok;}catch{return false;}
+};
+// One tap: copy the whole address and say so on the button. If the browser blocks it, show the address to hold and copy by hand.
+const tapCopy=async(b,t,done)=>{
+  if(await copy(t)){copied={t,until:Date.now()+3000};b.textContent=done;copyNote.textContent='';}
+  else{copied.until=0;copyNote.textContent='This browser blocked copying. Press and hold the address to copy it: '+t;b.closest('section').append(copyNote);}
+};
+const copyBtn=t=>{const b=el('button',null,wasCopied(t)?'Copied':'Copy');b.type='button';b.setAttribute('aria-label','Copy address of '+t);b.onclick=()=>tapCopy(b,t,'Copied');return b;};
+const crow=(t,text)=>{const r=el('div','row');r.append(el('span',null,text),copyBtn(t));return r;};
+const coinPill=(id,t)=>{const b=$(id);b.disabled=!t;b.textContent=t&&wasCopied(t)?'Copied '+short(t):short(t);b.setAttribute('aria-label',t?'Copy the address of coin '+t:'No coin');b.onclick=t?()=>tapCopy(b,t,'Copied '+short(t)):null;};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+const copyNote=el('p','sub');copyNote.setAttribute('role','status');
 const pct=n=>!Number.isFinite(n)?'-':(n>0?'+':'')+n.toFixed(1)+'%';
 const ICON={feed:'M3 12h4l3-7 4 14 3-7h4',scan:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',ai:'M5 20V10M12 20V4M19 20v-7',risk:'M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z',exec:'M13 2L5 14h6l-1 8l8-12h-6z',ledger:'M5 6h14M5 12h14M5 18h14',you:'M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',ICON[k]);s.append(p);return s;};
@@ -196,8 +213,9 @@ function drawPrivate(s){
   for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','wgempty','usdcdrop','mywallet','modewhy','aikeynote'])$(id).hidden=true;
   for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote'])$(id).textContent='';
   $('started').textContent='balance hidden';
-  for(const id of ['cash','wgchange','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
+  for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
+  coinPill('sigcoin');coinPill('scorecoin');copyNote.textContent='';
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
@@ -316,7 +334,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('steps').replaceChildren(step('FEED',count(s.liveTotal,'coin'),'ok'),step('SCAN',s.picks.total+' seen',inRange?'ok':''),step('ANALYST',passed(roles)+' passed',lastRole?(lastRole.pass?'ok':'no'):''),step('RISK','stop armed','ok'),step('EXEC',count(s.closed,'close'),s.position?'ok':'',xtag),step('LEDGER',count(s.journal.length,'row'),'ok'));
   // Signals for the traded coin only (the open position, else the best candidate). 0-100 each, from real numbers.
   const t=s.scan.find(q=>q.mint===(s.position?.mint??s.picks.mint))??s.scan[0];
-  $('sigcoin').textContent=$('scorecoin').textContent=short(t?.mint);
+  coinPill('sigcoin',t?.mint);coinPill('scorecoin',t?.mint);
   $('signals').replaceChildren(...(t?[
    ['Market cap $8k–15k',cl(100-Math.abs((t.cap-11500)/3500)*50)],
    ['Buys in 5 min (15+)',cl(t.buys/60*100)],
@@ -358,7 +376,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('scan').replaceChildren(...(s.scan.length?s.scan.map(q=>el('div','row',short(q.mint)+' · '+usd(q.cap)+' · buys '+q.buys+' / sells '+q.sells+' · price age '+(typeof q.priceAge==='number'?(q.priceAge/1000).toFixed(1)+' s':'unknown')+' · '+(q.filter?'passed the rules':'waiting'))):[el('p','sub','No pairs in the current scan.')]));
   // Trader scan (hidden with the scanned coins): wallets the feed really saw buying, nothing invented.
   const ts=s.traderScan;
-  const trow=(t,what)=>{const r=el('div','row');r.append(el('span',null,short(t.wallet)+' · '+what));const b=el('button',null,'Copy');b.type='button';b.setAttribute('aria-label','Copy address of '+t.wallet);b.onclick=()=>copy(t.wallet);r.append(b);return r;};
+  const trow=(t,what)=>crow(t.wallet,short(t.wallet)+' · '+what);
   $('traders').replaceChildren(...(ts&&ts.wallets?[
     el('p','sub','FOMO traders · bought 3 or more different coins in 5 minutes · '+ts.fomo.length),
     ...(ts.fomo.length?ts.fomo.map(t=>trow(t,t.coins+' coins · '+t.sol.toFixed(3)+' SOL')):[el('p','sub','None right now.')]),
@@ -368,10 +386,9 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   // Buy zone (hidden with the scanned coins): each coin with a Copy button, plus one button for every address.
   const zone=s.zone||[];
   $('zonesum').textContent=zone.length+' coin(s) in the buy zone · following '+s.traders+' wallet(s)';
-  const zrow=c=>{const r=el('div','row');r.append(el('span',null,short(c.mint)+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):'')));const b=el('button',null,'Copy');b.type='button';b.setAttribute('aria-label','Copy address of '+c.mint);b.onclick=()=>copy(c.mint);r.append(b);return r;};
+  const zrow=c=>crow(c.mint,short(c.mint)+' · '+usd(c.cap)+' · '+c.volSol.toFixed(1)+' SOL in 5 min · buys '+c.buys+' / sells '+c.sells+(c.followed.length?' · followed wallet bought: '+c.followed.join(', '):''));
   $('zone').replaceChildren(...(zone.length?zone.map(zrow):[el('p','sub','Nothing in the buy zone right now.')]));
 }
-const copy=async t=>{try{await navigator.clipboard.writeText(t);}catch{}};
 $('copyall').onclick=()=>copy((last&&last.liveMints||[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 $('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
@@ -418,25 +435,39 @@ function drawBot(s){
   }
 }
 $('botsw').onclick=async()=>{
-  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  if(!signed){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
   await load('bot');$('botmsg').textContent=last&&last.message||'-';
 };
 $('botkill').onclick=async()=>{
-  if(!wallet){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
+  if(!signed){$('botmsg').textContent='Sign in with the owner wallet first. Nothing was changed.';return;}
   await load(last&&last.bot&&last.bot.kill?'unkill':'kill');$('botmsg').textContent=last&&last.message||'-';
 };
+// The wallet's sign-in is kept in this browser, so a reload, another tab or a restart of the server does not end it. The private link's
+// key is never kept. A browser that stores nothing works too: then a reload signs out.
+const KEEP='ghostdip.signin';
+const kept=()=>{try{const k=JSON.parse(localStorage.getItem(KEEP));return k&&/^[0-9a-f]{64}$/.test(k.t)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k.a)?k:null;}catch{return null;}};
+const forget=()=>{try{localStorage.removeItem(KEEP);}catch{}};
 // Wipes first: what the wallet login showed must not stay on the page.
-function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
+function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;signed='';$('signout').hidden=true;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
 // The private link opened in a tab that already shows the desk: the browser does not reload the page, so read the new key here.
-if(typeof window!=='undefined')window.onhashchange=()=>{const k=location.hash.slice(1);if(k&&k!==linkKey){linkKey=k;useLink('not signed in');load();}};
+if(typeof window!=='undefined')window.onhashchange=()=>{const k=location.hash.slice(1);if(k&&k!==linkKey){linkKey=k;if(signed&&kept())return;useLink('not signed in');load();}};
+// The wallet login ended (30 days without a visit, or Sign out on another device): use a newer sign-in from another tab, or else go back
+// to the private link, if this page was opened with one.
+function ended(){
+  const k=kept();
+  if(k&&k.t!==key){key=k.t;signedIn(k.a);}
+  else{forget();useLink('signed out: sign in with the wallet again for real-money details');}
+  return load();
+}
 async function load(action='status'){
   const n=++seq;
   try{
     const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+key,...(action==='mode'&&$('ack').checked?{'X-Risk-Ack':'accepted'}:{}),...(action==='bot'&&$('botack').checked?{'X-Risk-Ack':'accepted'}:{})},signal:AbortSignal.timeout(4000)});
+    // On your own computer the server answers 403 to a wallet login that ended.
+    if(r.status===403&&action==='status'&&key!==linkKey&&n===seq)return ended();
     if(r.status===403){watchOnly=true;$('watch').hidden=false;$('run').disabled=true;$('real').disabled=true;if(n===seq)$('health').textContent='Read-only link. Open the private link from the worker terminal to control the bot.';return;}
     if(!r.ok)throw Error();const s=await r.json();if(n!==seq)return;watchOnly=false;$('watch').hidden=true;
-    // The wallet login ended (12 hours, or the server restarted): go back to the private link, if this page was opened with one.
-    if(s.viewer==='public'&&key!==linkKey){useLink('signed out: sign in with the wallet again for real-money details');return load();}
+    if(s.viewer==='public'&&key!==linkKey)return ended();
     draw(s);
   }catch{if(n===seq){$('health').textContent='Disconnected: readings are stale. Check the worker terminal and reopen its private link.';}}
 }
@@ -462,8 +493,12 @@ async function loginWith(w){
       short(address)+' is not the owner wallet, or signing took over 5 minutes. '+(others(w)?OTHER:'Choose the owner wallet in your wallet app and try again.');return false;
   }
   key=(await r.json()).token;wallet=w;
-  $('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
-  $('aikey').disabled=false;$('aisave').disabled=false;load();return true;
+  try{localStorage.setItem(KEEP,JSON.stringify({t:key,a:address}));}catch{}
+  signedIn(address);load();return true;
+}
+function signedIn(address){
+  signed=address;$('who').textContent='signed in '+address.slice(0,4)+'…'+address.slice(-4);
+  for(const id of ['aikey','aisave'])$(id).disabled=false;if($('signout'))$('signout').hidden=false;
 }
 // Wallets put themselves in the page under these names; one wallet can use two of them.
 const wallets=()=>[...new Set([window.solana,window.phantom&&window.phantom.solana,window.solflare,window.coinbaseSolana])].filter(x=>x&&x.signMessage);
@@ -489,7 +524,7 @@ async function signIn(w){
   try{if(await loginWith(w)){later.clear();$('walletapps').hidden=true;}else later.add(w);}
   catch(e){
     if(!wallet&&!(e&&e.server))later.add(w);
-    if(asking===mine)$('who').textContent=wallet?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.'+(others(w)?' '+OTHER:'');
+    if(asking===mine)$('who').textContent=signed?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.'+(others(w)?' '+OTHER:'');
   }
   finally{clearTimeout(slow);if(asking===mine)asking=0;}
 }
@@ -503,6 +538,13 @@ $('signin').onclick=async()=>{
     $('who').textContent=phone?'Open the desk in your wallet app, then sign in there.':'No Solana wallet in this browser. Add the Phantom or Solflare extension, then reload this page.';return;
   }
   return signIn(w);
+};
+$('signout').onclick=async()=>{
+  const b=$('signout');if(b.disabled)return;b.disabled=true;
+  let ok=false;try{const r=await post('/auth/logout',{},key);ok=r.ok||r.status===403;}catch{} // 403: this login had already ended
+  b.disabled=false;
+  if(!ok){$('who').textContent='No answer from the server: you are still signed in. Wait a moment and try again.';return;}
+  forget();useLink('signed out on all your devices');load();
 };
 // The same button beside the private message at the top. The answer and the wallet links are in the Account card, so go there first.
 $('signtop').onclick=async()=>{$('account').scrollIntoView({block:'center'});await $('signin').onclick();if(wallet)window.scrollTo(0,0);else $('account').scrollIntoView({block:'center'});};
@@ -621,5 +663,9 @@ async function loadGraph(){
 $('run').onclick=()=>load(last&&last.running?'stop':'start');
 $('real').onclick=()=>load('mode');
 let wgTick=0;
+// Signed in from before a reload: the page has the login but not yet the wallet, and a swap needs it. The step itself is unchanged.
+const prepare=$('usdcgo').onclick;
+$('usdcgo').onclick=()=>{if(signed&&!wallet){$('usdcmsg').textContent='Tap Sign in with wallet once more: since the page was opened again it needs your wallet to sign the swap. Nothing was prepared.';return;}return prepare();};
+{const k=kept();if(k){key=k.t;signedIn(k.a);}} // shown at once, also while the server restarts; if the login ended, the first answer says so
 load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
 </script></html>`;

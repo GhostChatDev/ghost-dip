@@ -174,3 +174,49 @@ test('S17. the private message has its own sign-in button beside it: on a phone 
   await app.waitForFunction(()=>document.getElementById('signtop').hidden&&document.getElementById('cash').getBoundingClientRect().top>=0,null,{timeout:4000});await app.context().close();
   const link=await open(IPHONE,{hash:'#'+KEY,tap:false});assert.equal(await link.locator('#signtop').isVisible(),false,'not needed with the private link');await link.context().close();
 });
+// The hosted server takes a sign-out only from its own https address; here the browser is on plain http.
+const viaHttps=async page=>{const n=[];await page.route('**/auth/logout',async r=>{const h=r.request().headers(),a=await fetch(r.request().url(),{method:'POST',body:'{}',headers:{authorization:h.authorization,origin:'https://'+new URL(mine.url).host}});n.push(a.status);await new Promise(d=>setTimeout(d,250));await r.fulfill({status:a.status,body:await a.text()});});return n;};
+const stored=page=>page.evaluate(()=>JSON.stringify(localStorage));
+test('S18. going to another tab, a reload or a new tab does not sign out; the private link is never kept',async()=>{
+  const page=await open(ANDROID,{at:'phantom'});await said(page,/^signed in/);
+  await page.reload({waitUntil:'networkidle'});await said(page,new RegExp('^signed in '+me.address.slice(0,4)));
+  await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));assert.equal(await page.locator('#aikey').isDisabled(),false);
+  const tab=await page.context().newPage();await tab.goto(mine.url,{waitUntil:'networkidle'});await said(tab,/^signed in/);
+  await tab.goto(mine.url+'#'+KEY,{waitUntil:'networkidle'});await tab.reload({waitUntil:'networkidle'});await said(tab,/^signed in/);assert.ok(!(await stored(tab)).includes(KEY));
+  await page.context().close();
+});
+test('S19. Sign out: one tap, gone here and in the other tab, and nothing is left on the phone',async()=>{
+  const page=await open(ANDROID,{at:'phantom'});assert.equal(await page.locator('#signout').count(),1);await said(page,/^signed in/);
+  const n=await viaHttps(page);
+  const tab=await page.context().newPage();await tab.goto(mine.url,{waitUntil:'networkidle'});await said(tab,/^signed in/);
+  assert.ok((await page.locator('#signout').boundingBox()).height>=44);await page.locator('#signout').dblclick();await said(page,/signed out/);await page.waitForTimeout(600);
+  assert.match(await page.locator('#who').textContent(),/signed out on all/);assert.equal(n.length,1,'two taps are one sign-out');
+  assert.equal(await page.locator('#signout').isVisible(),false);assert.equal(await stored(page),'{}');
+  await tab.waitForFunction(()=>/signed out/.test(document.getElementById('who').textContent),null,{timeout:8000});
+  await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('#who').textContent(),'not signed in');assert.match(await page.locator('#state').textContent(),/^private/);
+  await page.context().close();
+});
+test('S20. a browser that lets the page store nothing still signs in; a stored login the server does not know is dropped',async()=>{
+  let page=await open(ANDROID,{at:'phantom',before:p=>p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('blocked');}}))});await said(page,/^signed in/);await page.context().close();
+  page=await open(ANDROID,{tap:false,before:p=>p.addInitScript(()=>{if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('ghostdip.signin',JSON.stringify({t:'0'.repeat(64),a:'1'.repeat(43)}));}})});
+  await said(page,/signed out/);assert.equal(await stored(page),'{}');await page.context().close();
+});
+test('S21. when the server does not answer, Sign out says so and does not pretend',async()=>{
+  const page=await open(ANDROID,{at:'phantom'});await said(page,/^signed in/);await page.route('**/auth/logout',r=>r.abort());
+  await page.locator('#signout').tap();await said(page,/still signed in/);assert.notEqual(await stored(page),'{}');await page.context().close();
+});
+test('S22. while the server restarts the page still says signed in; a tab that was open then can use the kill switch after a new sign-in elsewhere',async()=>{
+  const page=await open(ANDROID,{at:'phantom'});await said(page,/^signed in/);
+  const tab=await page.context().newPage();await tab.route('**/status',r=>r.abort());await tab.goto(mine.url,{waitUntil:'networkidle'});await said(tab,/^signed in/);
+  await page.locator('#signin').tap();await page.waitForTimeout(500);await tab.unroute('**/status');await tab.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'),null,{timeout:8000});
+  await said(tab,/^signed in/);assert.equal(await tab.locator('#signout').isVisible(),true);
+  let kill=0;await tab.route('**/kill',r=>{kill++;return r.abort();});await tab.evaluate(()=>document.getElementById('botkill').onclick());assert.equal(kill,1,'the kill switch is sent');
+  await tab.evaluate(()=>{window.solanaWeb3={};return document.getElementById('usdcgo').onclick();});assert.match(await tab.locator('#usdcmsg').textContent(),/tap Sign in with wallet once more/i);
+  await page.context().close();
+});
+test('S23. on your own computer the private link still opens the desk after the wallet sign-in has ended',async t=>{
+  const auth=createAuth({owner:me.address}),d=await desk(0,snap,()=>{},{auth,usdc,portfolio:()=>({points:[]})});t.after(()=>d.server.close());
+  const ctx=await browser.newContext(DESKTOP),page=await ctx.newPage();
+  await page.addInitScript(()=>{if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('ghostdip.signin',JSON.stringify({t:'0'.repeat(64),a:'1'.repeat(43)}));}});
+  await page.goto(d.url,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'),null,{timeout:8000});assert.equal(await stored(page),'{}');await ctx.close();
+});
