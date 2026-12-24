@@ -52,6 +52,21 @@ test('S4. the real worker: only the signed-in owner can change it, it is saved, 
   assert.equal((await w.post('/smart',w.token,add)).status,200);assert.equal((await w.post('/smart',w.token,{on:true})).status,200);
   const s=await (await w.post('/status',w.token)).json();assert.deepEqual(s.smart,{on:true,list:[{name:'Alice',address:W}],max:20});assert.equal(s.traders,1);
   assert.equal((await (await w.post('/status')).json()).smart,undefined,'a visitor sees nothing of it');
+  assert.deepEqual((await (await w.post('/status',LINK)).json()).smart,{on:true,count:1,list:[],max:20},'the shared link sees how many, not who');
   assert.equal(JSON.parse(readFileSync(join(dir,'state.json'),'utf8')).smart.on,true);
   await w.stop();w=await start();assert.equal((await (await w.post('/status',w.token)).json()).smart.on,true,'still on after a restart');
+});
+
+test('S5. a real scan with the switch on: the coin a followed wallet bought is bought, another one is passed over and the next gets its turn',async()=>{
+  const {createFeed}=await import('../feed.mjs'),{scanBoth}=await import('../engine.mjs'),{book}=await import('../strategy.mjs'),A='B'.repeat(44),B='C'.repeat(44);
+  const run=async(on,wallet)=>{
+    const f=createFeed(),now=Date.now();f.setSolUsd(100);let n=0;
+    for(const [m,buys] of [[A,30],[B,20]]){f.addToken({mint:m});for(let i=0;i<buys;i++)f.ingest({sig:m[0]+n++,mint:m,wallet:i===3&&m===B?wallet:'1234567891234567891234567891234'+'ABCDEFGHJKLMNPQRSTUVWXYZabcdefgh'[i],side:'buy',sol:.5,tokens:.5/(1.1e-7*(1+i/500)),price:1.1e-7*(1+i/500),time:now-3000+i*50});}
+    f.safetyOf=()=>({creatorSold:false,topShare:.1,buyers30:20});
+    const s={on,list:[{name:'W',address:W}]},rule=Z.smartRule(Z.smartList(s),f.coins()),b=book(55),asked=[];b.seen=Object.fromEntries([A,B].map(m=>[m,{price:1e-5,at:now-5000}]));
+    const answer=await scanBoth({b,feed:f,dex:[],feedUp:true,paperSafety:true,resting:rule.rest,approve:async q=>{const x=rule.mark(q);asked.push([q.mint,x.smart]);return true;}});return {answer,asked,pos:b.pos?.mint};
+  };
+  let r=await run(true,W);assert.deepEqual(r.asked,[[B,1]],r.answer);assert.equal(r.pos,B);
+  r=await run(true,V);assert.deepEqual(r.asked,[]);assert.equal(r.pos,undefined);assert.match(r.answer,/no wallet you follow/);
+  r=await run(false,W);assert.deepEqual(r.asked,[[A,null]],'off: the best coin first, and no wallet number for the AI');assert.equal(r.pos,A);
 });

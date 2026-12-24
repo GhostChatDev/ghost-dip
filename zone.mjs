@@ -70,6 +70,13 @@ export const smartList=s=>s?.on?s.list:[]; // the wallets the rule uses now: non
 // How many of them bought this coin. null = the rule is off: then the AI gets no number, because "0 wallets" reads as a bad sign.
 export const smartCount=(coin,list)=>list.length?followed(coin,list).length:null;
 
+// The rule for one scan. count = followed wallets that bought the coin; rest = why the coin gets no turn, or null; mark = the coin with
+// that number on it (a fresh price row does not carry it), for the gate and the AI.
+export function smartRule(list,coins){
+  const by=new Map(coins.map(c=>[c.mint,c])),count=mint=>smartCount(by.get(mint),list);
+  return {count,rest:mint=>list.length&&!count(mint)?'no wallet you follow bought it':null,mark:q=>({...q,smart:count(q.mint)})};
+}
+
 // Followed wallets that BOUGHT this coin (top buyers and the last trades seen). A seller is not named.
 export function followed(c,traders){
   if(!c||!traders?.length)return [];

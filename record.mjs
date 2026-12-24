@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import {join} from 'node:path';
 import zlib from 'node:zlib';
+import {pipeline} from 'node:stream/promises';
 
 export const DEFAULT_CAP=5e8; // 500 MB: the hosted desk has a 1 GB disk, and a full disk stops the bot; a named setting (env GHOST_RECORD_CAP_BYTES in runner.mjs)
 const dayOf=t=>new Date(t).toISOString().slice(0,10);
@@ -31,7 +32,7 @@ function files(dir){
 }
 
 export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={}){
-  let errors=0,made=false,size=null,full=''; // size = bytes on the disk; full = the day that reached the cap by itself
+  let errors=0,made=false,size=null,full='',tidying=null; // size = bytes on the disk; full = the day that reached the cap by itself
   const bad=()=>{errors++;};
   const measure=()=>files(dir).reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0);
   // Packs a finished day piece by piece: a big day must not have to fit in the server's memory (512 MB).
@@ -41,6 +42,22 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
     fs.renameSync(tmp,src+'.gz');fs.rmSync(src);
   };
   return {
+    // maintain() for a running server: a big day is packed bit by bit beside the other work. One at a time; the same promise until done.
+    tidy(){
+      return tidying??=(async()=>{
+        try{
+          const today=dayOf(now());
+          for(const f of fs.existsSync(dir)?fs.readdirSync(dir):[]){
+            if(f.endsWith('.jsonl.gz.tmp')){fs.rmSync(join(dir,f),{force:true});continue;} // left by a restart
+            const m=/^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);if(!m||m[1]>=today)continue;
+            const src=join(dir,f),tmp=src+'.gz.tmp';
+            try{await pipeline(fs.createReadStream(src),zlib.createGzip(),fs.createWriteStream(tmp,{mode:0o600}));if(fs.existsSync(src)){fs.renameSync(tmp,src+'.gz');fs.rmSync(src);}else fs.rmSync(tmp,{force:true});}
+            catch{bad();fs.rmSync(tmp,{force:true});}
+          }
+        }catch{bad();}
+        await null;tidying=null;this.maintain(0,false);
+      })();
+    },
     // `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
     record(type,data,at=undefined){
       try{
@@ -51,15 +68,15 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         size??=measure();
         if(size+bytes>capBytes){this.maintain(bytes);if(size+bytes>capBytes){full=today;return;}}
         // A scan that began before midnight must not start a second file for a day that is packed already.
-        const day=dayOf(t)!==today&&fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl'))?today:dayOf(t);
+        const day=dayOf(t)!==today&&(tidying||fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl')))?today:dayOf(t);
         fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
       }catch{bad();}
     },
     // Compress finished days, then delete the oldest days while over the cap. Never touches today's file.
-    maintain(room=0){ // room = bytes about to be added
+    maintain(room=0,packs=!tidying){ // room = bytes about to be added; packs: not while tidy() does it (its files stay)
       try{
         const today=dayOf(now());
-        for(const f of fs.readdirSync(dir)){
+        for(const f of packs?fs.readdirSync(dir):[]){
           if(/^\d{4}-\d{2}-\d{2}\.jsonl\.gz\.tmp$/.test(f)){fs.rmSync(join(dir,f),{force:true});continue;} // left by a restart
           const m=/^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
           if(!m||m[1]>=today)continue;

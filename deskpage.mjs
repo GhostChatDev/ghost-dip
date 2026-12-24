@@ -598,7 +598,7 @@ const rowBtn=(text,label,b,fn)=>{const r=el('div','row'),x=el('button',null,b);x
 function drawSmart(s){
   const m=s.smart;$('smartcard').hidden=!m;if(!m)return;
   $('smartsw').setAttribute('aria-checked',String(m.on));for(const id of ['smartsw','smartadr','smartadd'])$(id).disabled=!signed;
-  $('smartstate').textContent=(m.on?'On: the paper bot buys a coin only if a wallet you follow bought it in the last 5 minutes. Expect fewer trades.':'Off: the paper bot does not look at who bought a coin. Its other rules decide.')+(signed?'':' Sign in with the wallet to change it.');
+  $('smartstate').textContent=(m.on?'On: the paper bot buys a coin only if a wallet you follow bought it in the last 5 minutes. Expect fewer trades.':'Off: the paper bot does not look at who bought a coin. Its other rules decide.')+(m.count?' Following '+m.count+(m.count===1?' wallet.':' wallets.'):'')+(signed?'':' Sign in with the wallet to change it.');
   $('smartlist').replaceChildren(...m.list.map(t=>rowBtn(t.name.includes('…')?t.name:t.name+' · '+short(t.address),'Stop following '+t.name,'Remove',()=>smartSend({remove:t.address}))));
   const now=((s.traderScan&&s.traderScan.pump)||[]).filter(t=>!m.list.some(x=>x.address===t.wallet)).slice(0,5);
   $('smartpick').replaceChildren(el('p','sub',now.length?'These wallets spent the most in the last 5 minutes on coins the bot watches. That does not mean they make a profit.':'No buyers seen right now. Look again in a minute.'),
@@ -691,13 +691,14 @@ $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await 
 let wgRange='1d',wgLast=null;
 const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;if(last&&last.viewer==='public')$('wgmsg').textContent='Sign in with the wallet to see this line.';loadGraph();};return b;});
 $('wgranges').replaceChildren(...wgBtns);
+const atX=(q,pts)=>{const a=pts[0].t,span=pts[pts.length-1].t-a;return span>0?300*(q.t-a)/span:150;}; // its place in the time shown
 function drawGraph(p){
   wgLast=p;
   const src=(last&&last.bot&&last.bot.on&&p.bot)?p.bot:p,pts=src.points||[];
   $('wgempty').hidden=pts.length>0;
   if(pts.length){
     const vals=pts.map(q=>q.total),lo=Math.min(...vals),hi=Math.max(...vals),span=(hi-lo)||1;
-    $('wgline').setAttribute('points',pts.map((q,i)=>[(pts.length>1?300*i/(pts.length-1):150).toFixed(1),(74-(q.total-lo)/span*68).toFixed(1)].join(',')).join(' '));
+    $('wgline').setAttribute('points',pts.map(q=>[atX(q,pts).toFixed(1),(74-(q.total-lo)/span*68).toFixed(1)].join(',')).join(' '));
     $('wgline').setAttribute('stroke',(src.change??0)>=0?'#2DE0A5':'#FF3B6B');
   }else $('wgline').setAttribute('points','');
   $('wgchange').textContent=pct(src.changePct)+' · '+usd(src.now);

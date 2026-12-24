@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {RULES,restMs,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
+import {RULES,restMs,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,confirmTrades} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
-import {loadTraders,smartApprove,smartStart,smartEdit,smartList,smartCount,MAX_TRADERS} from './zone.mjs';
+import {loadTraders,smartApprove,smartStart,smartEdit,smartList,smartRule,MAX_TRADERS} from './zone.mjs';
 import {plainStatus,countWhy,whyLine} from './plain.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
@@ -23,7 +23,7 @@ import {nextBot,botGate,botView,canStart} from './botmode.mjs';
 import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
-import {record,portfolioView} from './portfolio.mjs';
+import {record,portfolioView,paperMoney} from './portfolio.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit} from './roles.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
@@ -41,7 +41,7 @@ fs.mkdirSync(dir,{recursive:true,mode:0o700});
 try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
 catch {console.error('Cannot lock worker. Check permissions and existing process before recovery.');process.exit(1);}
 process.on('exit',()=>fs.rmSync(lock,{force:true}));
-const initial=Number(env.PAPER_USD??55);
+const initial=Number(env.PAPER_USD??(hosted?100:55)); // the hosted desk's paper account is $100
 const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
   {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
@@ -53,6 +53,7 @@ aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 if(!state.rules)state.rules=shadowBook(state.paper);
 // state.tests = the test books (testbooks.mjs): the paper book's buys with other exits. They never count for the live gate.
 const tests=testBooks(state,aiTotal(state.ai));
+if(hosted&&paperMoney(state,initial))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
 // state.bot = the USDC bot's own book (real money, its own server wallet). It is never mixed with the paper book.
@@ -90,7 +91,7 @@ state.smart=smartStart(state.smart,traders.list);
 const capEnv=Number(env.GHOST_RECORD_CAP_BYTES);
 const recorder=env.GHOST_RECORD==='off'?null:createRecorder({dir:join(dir,'record'),capBytes:Number.isFinite(capEnv)&&capEnv>0?capEnv:DEFAULT_CAP});
 bootMarker(recorder); // a crash records no Stop: every start says "stopped" until the first scan
-recorder?.maintain();const maintainTimer=recorder?setInterval(()=>recorder.maintain(),3600000):null;
+void recorder?.tidy();const maintainTimer=recorder?setInterval(()=>void recorder.tidy(),3600000):null;
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
@@ -152,6 +153,8 @@ const historyTimer=setInterval(()=>{if(observe())save();},5000);
 // The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
 let userKey=null;
 const aiKey=()=>userKey||env.OPENROUTER_API_KEY;
+// Why the AI cannot be asked now, in words. A call that is on its way is no problem: then nothing is said.
+const asking=()=>busy&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':aiState(state.ai,aiKey()).why;
 // One loop of the USDC bot: prices like the paper loop, then botCycle (settle, funds, rules, limits, send once, save).
 async function botTick(){
   busy=true;const b=state.bot;
@@ -173,6 +176,7 @@ async function botTick(){
     else say('Data unavailable. No new order. Retry next cycle.');
   }finally{busy=false;}
 }
+let askedKey=null,newKey=false; // the AI key the last scan used; a key added while a scan was running
 const resting=new Map(); // coin -> until when the AI is not asked about it again
 async function tick(){
   if(!running||busy)return;
@@ -180,11 +184,11 @@ async function tick(){
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
-  if(strictAi(env,paid)){
-    // A key from the desk that OpenRouter refused makes room for the server's own key.
-    const refused=state.ai.wait?.status===401&&userKey&&env.OPENROUTER_API_KEY;
+  if(!live&&strictAi(env,paid)){
+    const refused=refusedKey(state.ai,userKey,askedKey,env.OPENROUTER_API_KEY);
     if(refused)userKey=null;
-    if(aiRetry(state.ai,{boot:!!refused}))save();
+    if(aiRetry(state.ai,{boot:refused||newKey}))save();
+    newKey=false;
   }
 
   let canBuy=true;
@@ -200,8 +204,8 @@ async function tick(){
       if(!running)return;
     }
     if(!live)ensureFeed();
-    let rows=[];
-    try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;} // DEX Screener is the backup for prices
+    let rows=[],dexOk=true;
+    try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;dexOk=false;} // DEX Screener is the backup for prices
     const dexOnly=rows; // what DEX Screener said, before the feed quotes are merged in
     if(feed&&!live){
       // DEX Screener coins priced $6k-15k join the feed with priority, so they get watch slots and fresh prices.
@@ -211,13 +215,13 @@ async function tick(){
     if(dashboard){sample=rows;at=Date.now();}
     // Smart wallets: when wallets are followed, a coin is bought only if at least one of them bought it in the last 5 minutes.
     // `smart` = how many followed wallets bought it. The call count (buys in 5 minutes) is sent to the analyst with it.
-    const coinBy=new Map((feed&&!live?feed.coins():[]).map(c=>[c.mint,c]));
-    const follow=smartList(state.smart);
-    for(const r of rows)r.smart=smartCount(coinBy.get(r.mint),follow);
+    const follow=smartList(state.smart),rule=smartRule(follow,feed&&!live?feed.coins():[]);
+    for(const r of rows)r.smart=live?0:rule.count(r.mint); // real mode: 0, as before
     // With the AI on, a failed or off AI means NO buy (strict). It was never switched on: the old rules-only path.
     // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
     // means NO buy, and the card says why (aiWhy).
-    const aiGate=gate(state.ai,aiKey(),save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid));
+    askedKey=aiKey();
+    const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid));
     // A coin the AI just said no to rests, so one coin cannot use up the day's AI money and the next coin gets its turn. A failed
     // call or a reached limit is no answer about the coin: that is not remembered.
     const asking=async q=>{
@@ -226,7 +230,7 @@ async function tick(){
       return ok;
     };
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
-    const approve=smartApprove(asking,!live,follow.length>0,smartState);
+    const smart=smartApprove(asking,!live,follow.length>0,smartState),approve=live?smart:q=>smart(rule.mark(q));
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
     const order=(q,side,why)=>send(b,q,side,why,env,enabled,save);
     // Paper uses the shared engine (the same code replay.mjs runs); live keeps its own step() call, unchanged.
@@ -239,17 +243,18 @@ async function tick(){
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>follow.length&&!(rows.find(r=>r.mint===mint)?.smart>0)?'no wallet you follow bought it':resting.has(mint)?'the AI said no to this coin a moment ago':null,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI said no to this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
-    if(!live)countWhy(whyNot,result,day());
+    if(!live)countWhy(whyNot,result,day(),whyNoAi());
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){lastSaid=result;say(b.pending?'Submitted, awaiting confirmation':result);}
-    if(state.ai.off&&paid&&strictAi(env,paid)){if(state.ai.wait)say(state.ai.wait.why+'.');}
-    else if(state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
-    if(paid&&aiRoom(state.ai)<0.01)say('Daily AI limit reached: no further entries today. Exits still run.');
+    // On the hosted desk the status box says it, beside what the scan answered (whyNoAi).
+    const told=strictAi(env,paid)&&!live;
+    if(!told&&state.ai.off&&paid)say('AI is off after a timeout or unknown charge. Rules-only continues. Type "ai clear" to review it.');
+    if(!told&&paid&&aiRoom(state.ai)<0.01)say('Daily AI limit reached: no further entries today. Exits still run.');
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
@@ -286,22 +291,22 @@ if(dashboard){
   if(env.GHOST_AI==='on'){
     // Hosted: always on. The gate itself refuses without a key or room (and says why), and lets the AI work again the next day.
     // A call that was cut off by the restart, or failed before it, is booked at its worst case.
-    if(hosted){aiRetry(state.ai,{boot:true});paid=true;save();console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+')'+(aiState(state.ai,aiKey()).why?': '+aiState(state.ai,aiKey()).why:'')+'.');}
+    if(hosted&&!live){aiRetry(state.ai,{boot:true});paid=true;save();console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+')'+(aiState(state.ai,aiKey()).why?': '+aiState(state.ai,aiKey()).why:'')+'.');}
     else if(!env.OPENROUTER_API_KEY||state.ai.pending||aiRoom(state.ai)<0.01)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or daily limit reached. Rules only.');
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?aiState(state.ai,aiKey()).why:'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?aiState(state.ai,aiKey()).why:'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!live&&!botOn&&env.GHOST_AI==='on'?aiState(state.ai,aiKey()).why:'',rules:live||botOn?null:RULES}),whyNot:whyLine(whyNot,day()),
+    plain:plainStatus({running,message,aiWhy:!live&&!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!live&&!botOn&&asking(),rules:live||botOn?null:RULES}),whyNot:whyLine(whyNot,day()),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}
     if(cmd==='stop'){stop();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){
       // Hosted: an accepted key is always kept. The gate still refuses while the limit is reached or a call is unanswered.
-      if(hosted){userKey=extra.key;paid=true;if(!busy)aiRetry(state.ai,{boot:true});save();say('Your AI key is on (kept in memory only, daily limit $'+state.ai.limit+').'+(aiRoom(state.ai)<0.01?' Today\'s limit is reached: the AI goes on tomorrow.':''));}
+      if(hosted){userKey=extra.key;paid=true;if(busy)newKey=true;else if(!live)aiRetry(state.ai,{boot:true});save();say('Your AI key is on (kept in memory only, daily limit $'+state.ai.limit+').'+(aiRoom(state.ai)<0.01?' Today\'s limit is reached: the AI goes on tomorrow.':''));}
       else if(state.ai.pending||aiRoom(state.ai)<0.01)say('AI key not used: unknown charge (type ai clear in the terminal) or daily limit reached.');
       else {userKey=extra.key;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, daily limit $'+state.ai.limit+').');}
     }

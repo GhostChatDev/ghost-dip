@@ -12,9 +12,10 @@ const NO_BUY=[ // what the scan answered -> the short reason (counted per day) a
   [/^Limit reached/,()=>'money or day limit reached',()=>'The money or day limit is reached: no new buys for now.']];
 const matched=t=>{for(const [re,why,say] of NO_BUY){const m=re.exec(t);if(m)return {why:why(m),say:say(m)};}return null;};
 
-export function plainStatus({running=false,message='',aiWhy='',rules=null}={}){
+export function plainStatus({running=false,message='',aiWhy='',asking=false,rules=null}={}){
   const m=String(message??'');let t;
   if(!running)return 'Stopped. '+(!m||/^(Paused|Ready|Stopped|Scanning|Watching|Holding)/.test(m)||matched(m)?'Press the round button to start.':sentence(m));
+  if(asking)return 'Running. Asking the AI about a coin.';
   const ai=aiWhy?' No buys now: '+sentence(aiWhy):'',n=/^Watching (\d+) pairs/.exec(m),no=matched(m);
   if(n)t='Checking '+n[1]+(n[1]==='1'?' coin.':' coins.')+(ai?'':' None fit the buy rules yet.');
   else if(no)t=ai&&/^Review/.test(m)?'A coin passed the buy rules, but the AI could not be asked.':no.say;
@@ -28,10 +29,11 @@ export function plainStatus({running=false,message='',aiWhy='',rules=null}={}){
   return 'Running. '+t+(m.includes(aiWhy)&&aiWhy?'':ai);
 }
 // How often each reason stopped a buy today. `w` is one small object: {day, n:{reason: times}}.
-export function countWhy(w,message,day){
+export function countWhy(w,message,day,aiWhy=''){
   if(w.day!==day){w.day=day;w.n={};}
   const no=matched(String(message??''));
-  if(no)w.n[no.why]=(w.n[no.why]??0)+1;
+  const why=no&&(aiWhy&&/^Review/.test(message)?'the AI could not be asked':no.why);
+  if(why)w.n[why]=(w.n[why]??0)+1;
 }
 export function whyLine(w,day){
   const top=w?.day===day?Object.entries(w.n).sort((a,b)=>b[1]-a[1]).slice(0,4):[];

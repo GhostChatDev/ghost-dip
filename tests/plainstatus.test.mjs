@@ -17,6 +17,10 @@ test('T2. the AI cannot be asked: that is the reason shown, not "no coin fits"',
   const t=p('Watching 9 pairs',{aiWhy:'Daily AI limit reached: no entry today'});assert.match(t,/Checking 9 coins\./);assert.match(t,/No buys now: Daily AI limit reached/);assert.doesNotMatch(t,/None fit/);
   assert.match(p('Holding',{aiWhy:'AI is off: no key on the server'}),/no key/);
 });
+test('T2b. while the AI is being asked the box says so, and an AI that cannot be asked is not counted as a "no"',()=>{
+  assert.equal(p('Watching 9 pairs',{asking:true}),'Running. Asking the AI about a coin.');
+  const w={};countWhy(w,'Review blocked entry','d','Daily AI limit reached');assert.equal(whyLine(w,'d'),'Why no buy today: the AI could not be asked 1×');
+});
 test('T3. stopped, and an answer to a button, are shown as they are',()=>{
   assert.equal(plainStatus({running:false,message:'Paused. No liquidation.'}),'Stopped. Press the round button to start.');
   assert.equal(plainStatus({running:false,message:'Ready — paper only'}),'Stopped. Press the round button to start.');

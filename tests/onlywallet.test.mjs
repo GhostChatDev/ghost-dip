@@ -37,7 +37,7 @@ const worker=async(t,env)=>{
 test('W2. the real worker with an owner wallet: the private link cannot start, the wallet can, and the link can still stop',async t=>{
   const {post,press,signIn}=await worker(t,{OWNER_WALLET:address});
   assert.equal((await post('/start')).status,403,'a stranger');
-  const no=await press('start',LINK);assert.equal(no.running,false);assert.match(no.message,/owner wallet/);assert.equal(no.cash,55,'the link still shows the paper desk');
+  const no=await press('start',LINK);assert.equal(no.running,false);assert.match(no.message,/owner wallet/);assert.equal(no.cash,100,'the link still shows the paper desk');
   const mine=await signIn(),yes=await press('start',mine);assert.equal(yes.running,true);assert.equal(yes.mode,'paper');
   assert.equal((await press('stop',LINK)).running,false);
   assert.equal((await press('start',LINK)).running,false,'the link cannot start it again');

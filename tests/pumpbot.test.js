@@ -181,11 +181,12 @@ const root = path.join(__dirname, '..');
       const ask = rpc && rpc.sent.find(m => m.method === 'logsSubscribe'); out.asked = !!ask && ask.params[0].mentions[0] === mint;
       if (ask) { rpc.onmessage({data: JSON.stringify({id: ask.id, result: 9})}); rpc.onmessage({data: JSON.stringify({method: 'logsNotification', params: {subscription: 9, result: {value: {err: null, signature: 's1', logs: logs(mint, 0.5, true)}}}})}); rpc.onmessage({data: JSON.stringify({method: 'logsNotification', params: {subscription: 9, result: {value: {err: null, signature: 's1', logs: logs(mint, 0.5, true)}}}})}); }
       const t = PumpBot.App.eng.tokens.get(mint); out.buyers = t.buyers.size; out.vol = t.buyVol; out.cap = Math.round(t.mc * 100) / 100;
-      if (rpc) { rpc.close(); await wait(1300); const again = socks.filter(s => s.u.includes('solana')).at(-1); out.again = again !== rpc && again.sent.some(m => m.method === 'logsSubscribe'); }
+      if (rpc) { const n = () => socks.filter(s => s.u.includes('solana')).length, had = n(); rpc.close(); portal.onmessage({data: JSON.stringify({txType: 'create', mint: mint.replace('4N', '5N'), name: 'y', symbol: 'Y', traderPublicKey: 'dev2', initialBuy: 1e6, solAmount: .1, vSolInBondingCurve: 30, vTokensInBondingCurve: 1073000000, marketCapSol: 28})}); await wait(100); out.calm = n() === had; await wait(1300); const again = socks.filter(s => s.u.includes('solana')).at(-1); out.again = again !== rpc && again.sent.some(m => m.method === 'logsSubscribe'); }
       return out;
     });
     check(!L.paid && L.asked, 'live feed asks the free Solana socket for the trades of a watched launch, never the paid stream');
     check(L.buyers === 1 && L.vol === 0.5 && L.cap === 29.81, 'a trade on the chain reaches the bot once: buyer, volume and cap');
+    check(L.calm, 'a new launch does not skip the wait before the trade socket is opened again');
     check(L.again, 'a closed trade socket is opened again and watches the same launch');
     const more = await live.evaluate(() => {
       let clock = 1e12; const P = PumpBot, subs = [], mk = x => P.createEngine(P.cleanCfg(Object.assign({}, P.DEFAULTS, {latencyMs: 0, staleSec: 0, sl: 90, trail: 0, prio: 0, maxDevPct: 5}, x)), {now: () => clock, sub: m => subs.push(m)});

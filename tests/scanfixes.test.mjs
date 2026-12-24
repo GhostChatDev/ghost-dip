@@ -47,10 +47,13 @@ test('F6. both price sources down: no sale at an old price; with the link up a q
 });
 test('F7. a coin with no price at all for 30 minutes is written off at zero, so the paper book can go on; never while our own link is down',async()=>{
   const now=Date.now();for(const [mins,up,gone] of [[29,true,false],[31,false,false],[31,true,true]]){
-    const b=held({stuck:{mint:M,since:now-mins*60000}});const r=await decide({b,feed:null,rows:[],feedUp:up});assert.equal(b.pos===null,gone,mins+' '+up);
+    const b=held({stuck:{mint:M,since:now-mins*60000,last:now-5000}});const r=await decide({b,feed:null,rows:[],feedUp:up});assert.equal(b.pos===null,gone,mins+' '+up);
     if(gone){assert.match(r,/^Sell: no price/);assert.ok(b.cash<=50);assert.ok(b.daily<-4.9);assert.equal(b.log.at(-1).mode,'paper');assert.match(b.log.at(-1).reason,/no price/);}
   }
-  const b=held({stuck:{mint:M,since:now-31*60000}});b.pos.time=now-1000;await decide({b,feed:null,rows:[],feedUp:true});assert.ok(b.pos,'not before its own time limit');
+  const b=held({stuck:{mint:M,since:now-31*60000,last:now-5000}});b.pos.time=now-1000;await decide({b,feed:null,rows:[],feedUp:true});assert.ok(b.pos,'not before its own time limit');
+  // Only time in which DEX Screener answered counts: not an outage, not a stop, and not a state saved by an older version.
+  for(const [stuck,x] of [[{since:now-31*60000,last:now-5000},{dexOk:false}],[{since:now-31*60000},{}],[{since:now-31*60000,last:now-20*60000},{}]]){const c=held({stuck:{mint:M,...stuck}});await decide({b:c,feed:null,rows:[],feedUp:true,...x});assert.ok(c.pos,JSON.stringify(stuck));}
+  const d=held({stuck:{mint:M,since:now-10*60000,last:now-5000}});await decide({b:d,feed:null,rows:[],feedUp:true,dexOk:false});assert.ok(Math.abs(d.stuck.since-(now-10*60000+5000))<200,'the lost seconds are taken off');
 });
 test('F8. a scan that began before midnight never replaces a day that is already packed',t=>{
   const dir=mkdtempSync(join(tmpdir(),'gd-rec-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));let n=Date.parse('2026-12-23T23:59:50Z');
@@ -62,4 +65,17 @@ test('F9. the value line keeps its first point, and its points are spread by tim
   record(s,{now,running:true});assert.ok(s.history.length<=5000);assert.equal(s.history[0].total,55,'the start stays');
   const h=[];for(let i=0;i<700;i++)h.push({t:now-30*24*H+i*H,total:1});for(let i=0;i<1400;i++)h.push({t:now-1400*6e4+i*6e4,total:2});
   const pts=portfolioView({paper:book(55),ai:{log:[]},history:h},'all',{now}).points,late=pts.filter(p=>p.total===2).length/pts.length;assert.ok(pts.length<=302);assert.ok(late<.12,'the last day is 3% of the time, not '+late);assert.equal(pts[0].t,h[0].t);assert.equal(pts.at(-1).t,h.at(-1).t);
+});
+test('F10. packing a finished day does not stop the server: other work goes on, nothing is lost, and a second call waits its turn',async t=>{
+  const {readEvents}=await import('../record.mjs'),{writeFileSync,readdirSync}=await import('node:fs');
+  const dir=mkdtempSync(join(tmpdir(),'gd-tidy-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const line=i=>JSON.stringify({t:i,type:'sol',data:'x'.repeat(200)+i})+'\n';let big='';for(let i=0;i<150000;i++)big+=line(i);writeFileSync(join(dir,'2026-12-22.jsonl'),big);
+  const r=createRecorder({dir,now:()=>Date.parse('2026-12-24T10:00:00Z')});let turns=0;const beat=setInterval(()=>turns++,1);t.after(()=>clearInterval(beat));const work=r.tidy();
+  assert.ok(existsSync(join(dir,'2026-12-22.jsonl')),'it is not done at once');assert.equal(r.tidy(),work,'one at a time');r.record('sol',1);r.maintain();
+  await work;clearInterval(beat);assert.ok(turns>5,'other work ran '+turns+' times');assert.deepEqual(readdirSync(dir).sort(),['2026-12-22.jsonl.gz','2026-12-24.jsonl']);
+  assert.equal(readEvents(dir).length,150001);assert.equal(r.info().errors,0);
+});
+test('F11. the value line is drawn by time, not by the number of the point',()=>{
+  const page=readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),a=page.indexOf('const atX='),src=page.slice(a,page.indexOf('\n',a));assert.ok(a>0);
+  const atX=new Function(src+'\nreturn atX;')(),p=[{t:0},{t:90},{t:100}];assert.deepEqual(p.map(q=>atX(q,p)),[0,270,300]);assert.equal(atX({t:5},[{t:5}]),150);
 });

@@ -612,10 +612,10 @@ function tradesFromLogs(logs, sig, now) {
 const rpc = {ws: null, subs: new Map(), req: new Map(), bySub: new Map(), seen: new Set(), next: 1, timer: null, retry: 0};
 const watched = () => [...new Set(App.eng.positions.map(p => p.mint).concat([...App.eng.tokens.values()].filter(t => t.status === 'watching' || t.status === 'entering').map(t => t.mint)))].filter(m => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m));
 function rpcSend(m) { const w = rpc.ws; if (w && w.readyState === 1) try { w.send(JSON.stringify(m)); } catch (e) { /* closing */ } }
-function rpcSub(mint) { if (!rpc.ws) { rpcOpen(); return; } if (rpc.ws.readyState !== 1 || rpc.subs.has(mint)) return; const id = rpc.next++; rpc.subs.set(mint, null); rpc.req.set(id, mint); rpcSend({jsonrpc: '2.0', id, method: 'logsSubscribe', params: [{mentions: [mint]}, {commitment: 'confirmed'}]}); }
+function rpcSub(mint) { if (!rpc.ws) { if (!rpc.timer) rpcOpen(); return; } if (rpc.ws.readyState !== 1 || rpc.subs.has(mint)) return; const id = rpc.next++; rpc.subs.set(mint, null); rpc.req.set(id, mint); rpcSend({jsonrpc: '2.0', id, method: 'logsSubscribe', params: [{mentions: [mint]}, {commitment: 'confirmed'}]}); }
 function rpcUnsub(mint) { const id = rpc.subs.get(mint); rpc.subs.delete(mint); if (id != null) { rpc.bySub.delete(id); rpcSend({jsonrpc: '2.0', id: rpc.next++, method: 'logsUnsubscribe', params: [id]}); } }
 function rpcOpen() {
-  clearTimeout(rpc.timer); if (!App.feedOn || App.src !== 'live' || OFFLINE) return;
+  clearTimeout(rpc.timer); rpc.timer = null; if (!App.feedOn || App.src !== 'live' || OFFLINE) return;
   let ws; try { ws = new WebSocket(RPC); } catch (e) { return; }
   rpc.ws = ws;
   ws.onopen = () => { rpc.retry = 0; watched().forEach(rpcSub); };
@@ -637,7 +637,7 @@ function rpcOpen() {
   ws.onclose = () => { if (rpc.ws !== ws) return; rpcClear(); if (App.feedOn && App.src === 'live') rpc.timer = setTimeout(rpcOpen, Math.min(30000, 1000 * 2 ** rpc.retry++)); };
 }
 function rpcClear() { rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); }
-function rpcClose() { clearTimeout(rpc.timer); const w = rpc.ws; rpcClear(); if (w) try { w.close(); } catch (e) { /* closed */ } }
+function rpcClose() { clearTimeout(rpc.timer); rpc.timer = null; const w = rpc.ws; rpcClear(); if (w) try { w.close(); } catch (e) { /* closed */ } }
 /* RPC-END */
 function makeEngine() {
   return createEngine(App.cfg, {
