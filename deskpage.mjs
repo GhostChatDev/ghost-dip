@@ -21,7 +21,7 @@ a{color:var(--accent)}
 button,input{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button,button.pill,.btn{font-size:14px;line-height:1.2;font-weight:600;color:var(--text);background:transparent;border:1px solid var(--line2);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer}
 .btn{display:inline-grid;place-items:center;text-decoration:none}@media(hover:hover){button:hover:not(:disabled),.btn:hover{background:var(--soft)}}button:focus-visible,.in:focus-visible,input:focus-visible,a:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
-#signin,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:active:not(:disabled),#usdcgo:active:not(:disabled){background:var(--accent2)}@media(hover:hover){#signin:hover:not(:disabled),#usdcgo:hover:not(:disabled){background:var(--accent2)}}
+#signin,#signtop,#usdcgo{border-color:var(--accent);background:var(--accent);color:var(--onaccent)}#signin:active:not(:disabled),#signtop:active,#usdcgo:active:not(:disabled){background:var(--accent2)}@media(hover:hover){#signin:hover:not(:disabled),#signtop:hover,#usdcgo:hover:not(:disabled){background:var(--accent2)}}#signtop{display:block;width:100%;margin-bottom:var(--gap)}#signtop[hidden]{display:none}
 .pill{display:inline-block;border:1px solid var(--line);border-radius:13px;padding:3px 10px;font-size:12px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .pill.ok{color:var(--ok);border-color:transparent;background:var(--oksoft)}.pill.bad,button.pill.bad,#botkill{color:var(--bad)}.pill.bad{border-color:transparent;background:var(--badsoft)}button.pill.bad{border-color:var(--bad)}
 .in{font-size:16px;line-height:1.3;color:var(--text);background:var(--bg);border:1px solid var(--line2);border-radius:12px;min-height:44px;width:100%;padding:0 14px;min-width:0}
@@ -117,6 +117,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
  <div class="bal"><b id="cash">-</b><svg viewBox="0 0 120 26" preserveAspectRatio="none" role="img" aria-label="Settled profit trend"><polyline id="spark" fill="none" stroke="#2DE0A5" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><div id="wl">-</div><div class="sub" id="started">-</div></div>
 </header>
 <p id="health" aria-live="polite">Connecting to worker…</p>
+<button type="button" id="signtop" hidden>Sign in with wallet</button>
 <p class="sub" id="watch" hidden>Watch only: open your private link to control the bot.</p>
 <main><div class="col" id="svc"></div>
 <div class="right">
@@ -200,14 +201,14 @@ function drawPrivate(s){
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
   for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows'])$(id).replaceChildren();
   for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
-  $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;
+  $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;$('signtop').hidden=false;
   $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
 }
 function draw(s){
   if(s.viewer==='public')return drawPrivate(s);
   const back=last&&last.viewer==='public';
   if(back)$('health').classList.toggle('ask',false);
-  last=s;const now=Date.now();
+  last=s;$('signtop').hidden=true;const now=Date.now();
   const cl=v=>Math.max(0,Math.min(100,v||0));
   const score=q=>Math.round([['cap',100-Math.abs((q.cap-11500)/3500)*50],['buys',q.buys/60*100],['ratio',q.sells>0?q.buys/q.sells/4*100:q.buys/4*100],['change',q.change/60*100],['volume',q.volume/5000*100]].reduce((a,[,v])=>a+cl(v),0)/5);
   if(s.running&&!started)started=now;if(!s.running)started=null;
@@ -457,18 +458,32 @@ async function loginWith(w){
   $('aikey').disabled=false;$('aisave').disabled=false;load();return true;
 }
 // Wallets put themselves in the page under these names; one wallet can use two of them.
-const wallets=()=>[...new Set([window.solana,window.phantom&&window.phantom.solana,window.solflare])].filter(x=>x&&x.signMessage);
+const wallets=()=>[...new Set([window.solana,window.phantom&&window.phantom.solana,window.solflare,window.coinbaseSolana])].filter(x=>x&&x.signMessage);
 const others=w=>wallets().length>1&&wallets().includes(w),OTHER='Tap the button again to use your other wallet.';
+// Safari and Chrome on a phone hold no wallet: the desk has to be opened inside the wallet app, where the button works.
+// The link has the site's address only. The key of a private link never leaves this page.
+function phoneLinks(){
+  const n=window.navigator||{},phone=/iPhone|iPad|Android|Mobile/i.test(n.userAgent||'')||(/Mac/.test(n.platform||'')&&n.maxTouchPoints>1);
+  if(phone){
+    const site=encodeURIComponent(location.origin+'/');
+    $('inphantom').href='https://phantom.app/ul/browse/'+site+'?ref='+site;$('insolflare').href='https://solflare.com/ul/v1/browse/'+site+'?ref='+site;
+    $('walletapps').hidden=false;
+  }
+  return phone;
+}
 // One question at a time. After a minute without an answer the button works again, with the next wallet.
 async function signIn(w){
   if(asking)return;
   const before=$('who').textContent,mine=asking=Date.now();asked=w;
+  // Never silent: say what to do at once, and what to try when the wallet does not answer.
+  if(!wallet)$('who').textContent='Look in your wallet: it asks you to connect, then to sign a message. Signing in costs nothing.';
+  const slow=setTimeout(()=>{if(asking===mine&&!wallet)$('who').textContent='Your wallet has not answered. Open and unlock it.'+(phoneLinks()?' Or open the desk in Phantom or Solflare below.':' Or reload this page and try again.');},8000);
   try{if(await loginWith(w)){later.clear();$('walletapps').hidden=true;}else later.add(w);}
   catch(e){
     if(!wallet&&!(e&&e.server))later.add(w);
     if(asking===mine)$('who').textContent=wallet?before:e&&e.server?'No answer from the server. Wait a moment and try again.':'Sign-in cancelled in the wallet.'+(others(w)?' '+OTHER:'');
   }
-  finally{if(asking===mine)asking=0;}
+  finally{clearTimeout(slow);if(asking===mine)asking=0;}
 }
 const gaveUp=()=>{if(asking&&Date.now()-asking>=60000){later.add(asked);asking=0;}};
 $('signin').onclick=async()=>{
@@ -476,18 +491,13 @@ $('signin').onclick=async()=>{
   const all=wallets();if(all.every(x=>later.has(x)))later.clear();
   const w=all.find(x=>!later.has(x));
   if(!w){
-    // Safari and Chrome on a phone hold no wallet: the desk has to be opened inside the wallet app, where this button works.
-    // The link has the site's address only. The key of a private link never leaves this page.
-    const n=window.navigator||{},phone=/iPhone|iPad|Android|Mobile/i.test(n.userAgent||'')||(/Mac/.test(n.platform||'')&&n.maxTouchPoints>1);
-    if(phone){
-      const site=encodeURIComponent(location.origin+'/');
-      $('inphantom').href='https://phantom.app/ul/browse/'+site+'?ref='+site;$('insolflare').href='https://solflare.com/ul/v1/browse/'+site+'?ref='+site;
-      $('walletapps').hidden=false;
-    }
+    const phone=phoneLinks();
     $('who').textContent=phone?'Open the desk in your wallet app, then sign in there.':'No Solana wallet in this browser. Add the Phantom or Solflare extension, then reload this page.';return;
   }
   return signIn(w);
 };
+// The same button beside the private message at the top. The answer and the wallet links are in the Account card, so go there first.
+$('signtop').onclick=async()=>{$('account').scrollIntoView({block:'center'});await $('signin').onclick();if(wallet)window.scrollTo(0,0);else $('account').scrollIntoView({block:'center'});};
 $('signinwc').onclick=async()=>{
   const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
   if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
