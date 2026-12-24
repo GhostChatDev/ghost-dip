@@ -1,12 +1,13 @@
 // Recorder for upgrade 1. Every event the bot sees is appended to one file per UTC day in ~/.ghost-pump/record/:
 //   {"t": time we received it (ms), "type": "token"|"trade"|"sol"|"tick"|"run", "data": {...}}
 // Old days are gzip-compressed; when the folder is over the cap the oldest days are deleted first (today is never deleted).
+// When today alone reaches the cap, nothing more is saved until tomorrow.
 // A write that fails is counted and never stops the bot. Pure file code: no network.
 import fs from 'node:fs';
 import {join} from 'node:path';
 import zlib from 'node:zlib';
 
-export const DEFAULT_CAP=2e9; // 2 GB, a named setting (env GHOST_RECORD_CAP_BYTES in runner.mjs)
+export const DEFAULT_CAP=5e8; // 500 MB: the hosted desk has a 1 GB disk, and a full disk stops the bot; a named setting (env GHOST_RECORD_CAP_BYTES in runner.mjs)
 const dayOf=t=>new Date(t).toISOString().slice(0,10);
 const DAY=/^(\d{4}-\d{2}-\d{2})\.jsonl(\.gz)?$/;
 
@@ -17,7 +18,7 @@ export function fmtBytes(n){
 }
 // The line the desk shows. null = the recorder is off.
 export const recLine=i=>!i?'Not recording (GHOST_RECORD=off).':
-  'Recording: '+fmtBytes(i.bytes)+' of '+fmtBytes(i.cap)+' cap · '+i.files+' day file(s)'+(i.errors?' · '+i.errors+' write error(s)':'');
+  'Recording: '+fmtBytes(i.bytes)+' of '+fmtBytes(i.cap)+' cap · '+i.files+' day file(s)'+(i.full?' · full for today, goes on tomorrow':'')+(i.errors?' · '+i.errors+' write error(s)':'');
 
 function files(dir){
   const by=new Map();
@@ -30,37 +31,48 @@ function files(dir){
 }
 
 export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={}){
-  let errors=0,made=false;
+  let errors=0,made=false,size=null,full=''; // size = bytes on the disk; full = the day that reached the cap by itself
   const bad=()=>{errors++;};
+  const measure=()=>files(dir).reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0);
+  // Packs a finished day piece by piece: a big day must not have to fit in the server's memory (512 MB).
+  const pack=src=>{
+    const tmp=src+'.gz.tmp',from=fs.openSync(src,'r'),part=Buffer.alloc(4e6);
+    try{fs.writeFileSync(tmp,'',{mode:0o600});let n,any=false;while((n=fs.readSync(from,part))||!any){fs.appendFileSync(tmp,zlib.gzipSync(part.subarray(0,n)));any=true;}}finally{fs.closeSync(from);}
+    fs.renameSync(tmp,src+'.gz');fs.rmSync(src);
+  };
   return {
     // `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
     record(type,data,at=undefined){
       try{
         if(!made){fs.mkdirSync(dir,{recursive:true,mode:0o700});made=true;}
         const t=Number.isFinite(at)?at:now();
-        fs.appendFileSync(join(dir,dayOf(t)+'.jsonl'),JSON.stringify({t,type,data})+'\n',{mode:0o600});
+        const line=JSON.stringify({t,type,data})+'\n',bytes=Buffer.byteLength(line),today=dayOf(now());
+        if(full===today)return;
+        size??=measure();
+        if(size+bytes>capBytes){this.maintain(bytes);if(size+bytes>capBytes){full=today;return;}}
+        fs.appendFileSync(join(dir,dayOf(t)+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
       }catch{bad();}
     },
     // Compress finished days, then delete the oldest days while over the cap. Never touches today's file.
-    maintain(){
+    maintain(room=0){ // room = bytes about to be added
       try{
         const today=dayOf(now());
         for(const f of fs.readdirSync(dir)){
+          if(/^\d{4}-\d{2}-\d{2}\.jsonl\.gz\.tmp$/.test(f)){fs.rmSync(join(dir,f),{force:true});continue;} // left by a restart
           const m=/^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
           if(!m||m[1]>=today)continue;
-          const src=join(dir,f);
-          fs.writeFileSync(src+'.gz.tmp',zlib.gzipSync(fs.readFileSync(src)),{mode:0o600});
-          fs.renameSync(src+'.gz.tmp',src+'.gz');fs.rmSync(src);
+          try{pack(join(dir,f));}catch{bad();fs.rmSync(join(dir,f+'.gz.tmp'),{force:true});} // a full disk: still go on to the deleting below
         }
-        let list=files(dir),total=list.reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0);
+        const list=files(dir);let total=measure();
         for(const f of list){
-          if(total<=capBytes||f.day>=today)break;
+          if(total+room<=capBytes||f.day>=today)break;
           total-=fs.statSync(join(dir,f.name)).size;fs.rmSync(join(dir,f.name));
         }
+        size=total;
       }catch{bad();}
     },
     info(){
-      try{const l=files(dir);return {bytes:l.reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0),cap:capBytes,files:l.length,errors};}
+      try{const l=files(dir);return {bytes:l.reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0),cap:capBytes,files:l.length,errors,full:full===dayOf(now())};}
       catch{return {bytes:0,cap:capBytes,files:0,errors};}
     }
   };
