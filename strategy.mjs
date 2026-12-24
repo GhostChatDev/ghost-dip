@@ -80,17 +80,19 @@ export function gate(ai,key,save,paid,api=fetch,strict=false,opts={}){
     catch{ai.off=true;save();return false;}
   };
 }
+// Money booked for a call without an answer, by day: the cost line on the desk names it (aiBill in roles.mjs).
+const setAside=(ai,usd)=>{const d=ai.day??day();ai.aside={day:d,usd:Number(((ai.aside?.day===d?ai.aside.usd:0)+usd).toFixed(6))};};
 // Clears an unknown charge. The worst-case $0.01 is added to spend; AI stays off until `ai on`.
 export function clearAi(ai){
   if(!ai.pending)return false;
-  ai.spent=Number((ai.spent+0.01).toFixed(6));ai.total=Number((aiTotal(ai)+0.01).toFixed(6));ai.pending=null;ai.off=true;return true;
+  ai.spent=Number((ai.spent+0.01).toFixed(6));ai.total=Number((aiTotal(ai)+0.01).toFixed(6));setAside(ai,0.01);ai.pending=null;ai.off=true;return true;
 }
 // A failed call on the hosted desk. OpenRouter turned it down before a model ran (these statuses): nothing was charged. Any other
 // failure: the charge is unknown and stays pending. Either way the AI rests, longer after each failure in a row, at most 10 minutes.
 const TURNED_DOWN={401:'OpenRouter refused the AI key: check the key',402:'OpenRouter has no credit left: add credit there',403:'OpenRouter refused the AI key: check the key',429:'The AI is busy (too many calls)'};
 export function aiFailed(ai,e,now=Date.now()){
   const no=TURNED_DOWN[e?.status];
-  ai.failed=ai.pending?.role??ai.failed; // which question: only its answer ends the count (ask in roles.mjs)
+  ai.failed={role:ai.pending?.role,at:now}; // which question: only its answer ends the count (ask in roles.mjs)
   if(no)ai.pending=null;
   ai.fails=(ai.fails??0)+1;ai.off=true;
   ai.wait={until:now+(no&&e.status!==429?10:Math.min(10,2**(ai.fails-1)))*60000,status:e?.status??null,why:(no??'The AI did not answer')+'. No entry now; it tries again by itself within 10 minutes'};
@@ -103,14 +105,15 @@ export function aiRetry(ai,{now=Date.now(),boot=false}={}){
   if(ai.pending){
     // Nobody tells the cost of a cut-off call, so it is booked high: the most this step ever cost, at least 5 cents with a web search.
     const id=ai.pending.role,r=ROLES.find(x=>x.id===id),cost=Math.max(r&&!r.web?0.02:0.05,...(ai.log??[]).filter(x=>x?.role===id&&Number.isFinite(x.cost)).map(x=>x.cost));
-    aiTotal(ai);ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((ai.total+cost).toFixed(6));ai.pending=null;
+    aiTotal(ai);ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((ai.total+cost).toFixed(6));setAside(ai,cost);ai.pending=null;
   }
   ai.off=false;ai.wait=null;if(boot){ai.fails=0;delete ai.failed;}return true;
 }
 // The owner's desk key makes room for the server's own key only when OpenRouter refused that very key (`asked` = the key used last).
 export const refusedKey=(ai,userKey,asked,serverKey)=>ai.wait?.status===401&&!!userKey&&userKey===asked&&!!serverKey;
-// Is a key proven? After an answer, until OpenRouter refuses it. On your own machine (not strict) a failed call does not say why, so any ends it.
-export const keyWorks=(was,asked,ai,answered,strict)=>[401,402,403].includes(ai.wait?.status)||(!strict&&ai.off)?null:answered?asked:was;
+// What OpenRouter said last about a key: {key,ok} after an answer, {key,no:status} after a refusal, null when nobody knows. On your own machine
+// (not strict) a failed call does not say why.
+export const keyProof=(was,asked,ai,answered,strict)=>[401,402,403].includes(ai.wait?.status)?{key:asked,no:ai.wait.status}:!strict&&ai.off?null:answered?{key:asked,ok:true}:was;
 // The AI gate of one scan, with a memory. A coin the AI was asked about rests, so one coin cannot use up the day's AI money: after a
 // "no" for restMs, after five times "yes" that did not end in a buy (the price moved, no quote) for 3 minutes. A failed call or a
 // reached limit is no answer about the coin and is not remembered. yes (paper only): coin -> until when its five times "yes" holds. The

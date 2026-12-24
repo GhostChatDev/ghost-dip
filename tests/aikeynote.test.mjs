@@ -10,7 +10,7 @@ import {b58enc} from '../auth.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {aiKeyOf} from '../setup.mjs';
 import {report} from '../desk.mjs';
-import {book,keyWorks} from '../strategy.mjs';
+import {book,keyProof} from '../strategy.mjs';
 const LINK='test-admin-key-0123456789abcdef',KEY='made-up-ai-key-for-tests-0123456789'; // made up
 const pair=generateKeyPairSync('ed25519'),address=b58enc(pair.publicKey.export({format:'der',type:'spki'}).subarray(-32));
 const worker=async(t,env={})=>{
@@ -52,11 +52,13 @@ test('K6. a key typed with quotes, spaces or "Bearer" around it is taken as the 
 });
 test('K7. "works" is only said after an answer, and no longer after a refusal',()=>{
   const ai=(status,off=!!status)=>({off,wait:status?{status}:null});
-  assert.equal(keyWorks(null,KEY,ai(),true,true),KEY);assert.equal(keyWorks(KEY,'x',ai(),false,true),KEY,'no question in this scan');assert.equal(keyWorks(null,KEY,ai(),false,true),null);
-  for(const s of [401,402,403])for(const answered of [true,false])assert.equal(keyWorks(KEY,KEY,ai(s),answered,true),null,s+' also when an earlier question of the same scan was answered');
-  for(const s of [429,500])assert.equal(keyWorks(KEY,KEY,ai(s),false,true),KEY,'busy says nothing about the key');
-  assert.equal(keyWorks(KEY,KEY,ai(0,true),true,false),null,'on your own machine a failed call does not say why');
-  assert.match(readFileSync(join(import.meta.dirname,'../runner.mjs'),'utf8'),/finally \{[^\n]*goodKey=keyWorks\(goodKey,askedKey,state\.ai,state\.ai\.log\.length>aiRows,strictAi\(env,paid\)\)/);
+  const yes={key:KEY,ok:true};
+  assert.deepEqual(keyProof(null,KEY,ai(),true,true),yes);assert.equal(keyProof(yes,'x',ai(),false,true),yes,'no question in this scan');assert.equal(keyProof(null,KEY,ai(),false,true),null);
+  for(const s of [401,402,403])for(const answered of [true,false])assert.deepEqual(keyProof(yes,KEY,ai(s),answered,true),{key:KEY,no:s},s+' also when an earlier question of the same scan was answered');
+  for(const s of [429,500])assert.equal(keyProof(yes,KEY,ai(s),false,true),yes,'busy says nothing about the key');
+  const no={key:KEY,no:401};assert.equal(keyProof(no,KEY,ai(),false,true),no,'the refusal is not forgotten when the rest is over');assert.deepEqual(keyProof(no,KEY,ai(),true,true),yes);
+  assert.equal(keyProof(yes,KEY,ai(0,true),true,false),null,'on your own machine a failed call does not say why');
+  assert.match(readFileSync(join(import.meta.dirname,'../runner.mjs'),'utf8'),/finally \{[^\n]*proof=keyProof\(proof,askedKey,state\.ai,state\.ai\.log\.length>aiRows,strictAi\(env,paid\)\)/);
 });
 test('K3. the page says it in words, and wipes it when the login ends',()=>{
   const els=new Map(),node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,textContent:'',classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(){},animate(){}});
@@ -64,6 +66,8 @@ test('K3. the page says it in words, and wipes it when the login ends',()=>{
   const {draw}=new Function('document','fetch','location','setInterval',deskPage.slice(deskPage.lastIndexOf('<script>')+8,deskPage.lastIndexOf('</script>'))+';return {draw};')(document,async()=>({ok:false}),{hash:''},()=>0);
   const show=x=>{draw({...report(book(55),[]),running:true,message:'x',at:Date.now(),ai:0,bot:null,botWallet:null,botBooks:null,viewer:'owner',...x});return document.getElementById('aikeynote');};
   assert.match(show({aiKeyFrom:'desk'}).textContent,/key is added.*until the server restarts.*OPENROUTER_API_KEY/);
+  assert.match(show({aiKeyFrom:'desk',setup:[{id:'ai',now:'todo',name:'AI key',say:'x'}]}).textContent,/does not work.*Set-up/,'a refused key is not called good');
+  assert.match(show({aiKeyFrom:'desk',setup:[{id:'ai',now:'todo',name:'AI key',say:'x',tag:'IN USE'}]}).textContent,/key is added/);
   assert.match(show({aiKeyFrom:'server'}).textContent,/saved on the server/);
   assert.match(show({aiKeyFrom:'desk',aiKeySaved:true}).textContent,/typed.*used now.*restart.*Render/i);
   assert.match(show({aiKeyFrom:null,aiKeySaved:'broken'}).textContent,/saved in Render cannot be a key.*Copy it again/);

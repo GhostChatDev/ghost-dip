@@ -102,8 +102,8 @@ export async function ask(ai,id,input,key,save,api=fetch,paper=null){
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,said:said.slice(0,20),pass,...(cut?{cut:true}:{})});
   ai.pending=null;
   // The failures in a row are over. Paper asks the cheap questions first: their answers say nothing about a web search that does not work, so
-  // only an answer to the question that failed ends the count (aiFailed rests longer each time).
-  if(!paper||!ai.failed||ai.failed===id){ai.fails=0;delete ai.failed;}
+  // only an answer to the question that failed ends the count (aiFailed rests longer each time), or any answer half an hour later.
+  if(!paper||!ai.failed||ai.failed.role===id||Date.now()-ai.failed.at>1800000){ai.fails=0;delete ai.failed;}
   save();
   return pass;
 }
@@ -111,10 +111,10 @@ export async function ask(ai,id,input,key,save,api=fetch,paper=null){
 // Did the web search clear this coin a short time ago? Its last search counts. A time that lies ahead (the clock was set back) is no proof.
 const cleared=(ai,mint)=>{const x=(ai.log??[]).findLast(x=>x?.role==='research'&&x.mint===mint),age=Date.now()-x?.at;return x?.pass===true&&age>=0&&age<WEB_MS;};
 // Where today's AI money went, for the status card. A web search costs far more than the other questions. A call without an answer has no row
-// in the log: what was booked for it (aiRetry) is today's spend less the rows.
+// in the log: what was booked for it stands in ai.aside (setAside in strategy.mjs).
 export function aiBill(ai,day){
   const rows=(ai.log??[]).filter(x=>role(x?.role)&&Number.isFinite(x.cost)&&Number.isFinite(x.at)&&new Date(x.at).toISOString().slice(0,10)===day);
-  const add=l=>l.reduce((n,x)=>n+x.cost,0),sum=l=>'$'+add(l).toFixed(3),aside=Math.max(0,(ai.day===day?ai.spent:0)-add(rows)),open=aside>=.0005;if(!rows.length&&!open)return '';
+  const add=l=>l.reduce((n,x)=>n+x.cost,0),sum=l=>'$'+add(l).toFixed(3),aside=ai.aside?.day===day?ai.aside.usd:0,open=aside>=.0005;if(!rows.length&&!open)return '';
   const web=rows.filter(x=>role(x.role).web),quick=rows.filter(x=>!role(x.role).web);
   return `AI cost today: $${(add(rows)+(open?aside:0)).toFixed(3)}, of that ${web.length} web search${web.length===1?'':'es'} ${sum(web)}${open?',':' and'} ${quick.length} quick check${quick.length===1?'':'s'} ${sum(quick)}${open?` and $${aside.toFixed(3)} set aside for calls without an answer`:''}`;
 }
