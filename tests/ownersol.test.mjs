@@ -15,7 +15,7 @@ const {b58enc,createAuth}=auth;
 const pair=generateKeyPairSync('ed25519'),A=b58enc(pair.publicKey.export({format:'der',type:'spki'}).subarray(-32)),LINK='test-admin-key-0123456789abcdef';
 const load=()=>import('../ownersol.mjs'),settle=()=>new Promise(r=>setTimeout(r,5)),reply=o=>({ok:true,json:async()=>o});
 
-test('B1. the balance is one read-only question about the public address, at most once a minute',async()=>{
+test('B1. the balance is one read-only question about the public address, and many looks do not ask more often',async()=>{
   const {ownerSol}=await load(),asked=[];let now=1e12;
   const read=ownerSol(A,{now:()=>now,api:async(url,o)=>{asked.push(JSON.parse(o.body));return reply({result:{value:1234567890}});}});
   assert.equal(asked.length,0,'nothing is asked before the owner looks');
@@ -83,4 +83,18 @@ test('B6. the real worker tells the private link and its own log why no wallet c
     if(re){assert.match(why,re);assert.match(out,re);}else{assert.equal(why,null);assert.doesNotMatch(out,/No wallet can sign in/);assert.equal(JSON.parse(text).ownerShort,A.slice(0,4)+'…'+A.slice(-4));assert.doesNotMatch(out,/start or stop/);}
     if(re)assert.equal(JSON.parse(text).ownerShort,null);if(v)assert.ok(!text.includes(v)&&!out.includes(v));
   }));
+});
+test('B7. SOL that was just sent shows soon: a new read every 15 seconds, of what the network has confirmed, with the time of the read',async()=>{
+  const {ownerSol}=await load(),asked=[];let now=1e12,value=9e5,down=false;
+  const read=ownerSol(A,{now:()=>now,api:async(url,o)=>{asked.push(JSON.parse(o.body));if(down)throw Error('down');return reply({result:{value}});}});
+  assert.equal(read.at(),null);read();await settle();assert.equal(read(),0.0009);assert.equal(read.at(),1e12);assert.equal(asked[0].params[1].commitment,'confirmed');
+  value=5e8;now+=14999;read();await settle();assert.equal(asked.length,1,'not more often than every 15 seconds');
+  now+=1;read();await settle();assert.equal(read(),0.5);assert.equal(read.at(),1e12+15000);
+  down=true;now+=15000;read();await settle();assert.equal(read(),0.5);assert.equal(read.at(),1e12+15000,'a failed read does not make an old number look new');
+});
+test('B8. the page says when the balance was checked; only the wallet session gets the time',async t=>{
+  const at=Date.now()-5000,{token,status}=await open(t,{mySol:Object.assign(()=>1.5,{at:()=>at})});
+  assert.equal((await status(token)).mySolAt,at);assert.ok(!('mySolAt' in await status(LINK))&&!('mySolAt' in await status()));
+  const p=page();p.draw({mySol:0.0009,mySolAt:at});assert.ok(p.el('mywallet').textContent.includes('0.0009 SOL · checked '+new Date(at).toLocaleTimeString()),p.el('mywallet').textContent);
+  p.draw({mySol:false,mySolAt:at});assert.doesNotMatch(p.el('mywallet').textContent,/checked/);
 });
