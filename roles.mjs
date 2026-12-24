@@ -75,10 +75,13 @@ export async function ask(ai,id,input,key,save,api=fetch,paper=null){
   if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||aiRoom(ai)<0.01)return null;
   aiToday(ai);
   ai.pending={at:Date.now(),mint:input.mint,model:r.model,role:id};save();
-  const body={model:r.model,max_tokens:paper?1000:160,messages:[
+  const body={model:r.model,max_tokens:paper?2000:160,messages:[
     {role:'system',content:(paper&&r.paperJob||r.job)+' Answer with one word only: '+r.word+' or the opposite. No explanation.'},
     {role:'user',content:JSON.stringify(r.send==='text'?{name:input.name??'',address:input.mint}:{cap:input.cap,buys:input.buys,sells:input.sells,change:input.change,volume:input.volume,...(Number.isInteger(input.smart)?{smartWalletBuys:input.smart}:{}),...(paper&&['risk','execution','exit'].includes(id)?limits(paper):{})})}
   ]};
+  // Both models think before they answer (OpenRouter: "high" unless told otherwise) and that counts in max_tokens. With 160 the thinking used
+  // all of it and the answer came back empty, so it never was a yes.
+  if(paper)body.reasoning={effort:'low'};
   if(r.web)body.plugins=[{id:'web',max_results:2}];
   const data=await request('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(body)

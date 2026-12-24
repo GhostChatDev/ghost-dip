@@ -170,3 +170,8 @@ test('T25. a chain server that hangs holds one check for about 6 seconds at most
   const real=Date.now;let shift=0;Date.now=()=>real()+shift;t.after(()=>{Date.now=real;});const {f}=gapped(30,30),from=Date.now();
   assert.equal(await confirmTrades(f,A,{fetchFn:async()=>{shift+=4000;throw Error('timeout');},sleep:async ms=>{shift+=ms;}}),false);assert.ok(Date.now()-from<=8000,'took '+(Date.now()-from));
 });
+test('T26. both models think before they answer, by default a lot, and that eats the room for the answer: paper asks for little thinking and leaves plenty of room',async()=>{
+  for(const r of ROLES){let body;await ask({spent:0,log:[]},r.id,quote(),'key',()=>{},async(u,o)=>{body=JSON.parse(o.body);return answer(r.word)();},{});
+    assert.deepEqual(body.reasoning,{effort:'low'},r.id);assert.ok(body.max_tokens>=2000,r.id);
+    await ask({spent:0,log:[]},r.id,quote(),'key',()=>{},async(u,o)=>{body=JSON.parse(o.body);return answer(r.word)();});assert.ok(!('reasoning' in body)&&body.max_tokens===160,'real mode as it was');}
+});
