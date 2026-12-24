@@ -132,6 +132,31 @@ export async function scanBoth({shadow=null,quotesFor:qf=null,tests=[],heldRows=
   }
   return result;
 }
+// Sales only, for the coins every paper book holds. The worker runs it while a scan waits for the AI (that can take a minute): without it
+// a quiet coin would miss its 10 minutes, and a coin priced by DEX Screener its stop. A coin without a price is left to the next scan:
+// this look never counts towards a write-off. Recorded, so a replay sells at the same moment. Returns the paper book's sale, or null.
+export async function sellPass({rec=null,b,shadow=null,tests=[],feed,dex=[],feedUp,running=()=>true,rules=RULES,paperSafety=false}){
+  if(!running()||![b,shadow,...tests.map(t=>t.book)].some(x=>heldOf(x).length))return null;
+  const own=[...new Set([...heldMints(b),...heldMints(shadow)])],d=dex.filter(r=>own.includes(r?.mint));
+  if(own.length)rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked:[],sellOnly:true,dexOk:false,...(paperSafety?{paperSafety:true}:{}),...ruleNote(rules)});
+  const go=(book,r)=>sellFirst({b:book,feed,dex,feedUp,dexOk:false,running,rules:r,paperSafety});
+  let said=null;
+  try{said=await go(b,rules);}finally{
+    if(shadow)try{await go(shadow,rules);}catch{}
+    for(const t of tests)try{await go(t.book,t.rules);}catch{}
+  }
+  return said?.startsWith('Sell')?said:null;
+}
+// A question that runs beside the scan: each call gives the last answer at once and asks again when no question is on its way.
+export function inBackground(ask){
+  let busy=false,last=[];
+  return ()=>{
+    if(!busy){busy=true;Promise.resolve().then(ask).then(x=>{last=x;},()=>{}).finally(()=>{busy=false;});}
+    return last;
+  };
+}
+// Rows of new coins beside the rows of held coins. A held coin keeps its own row, and a row that is too old is left out.
+export const addNew=(rows,more)=>[...rows,...more.filter(q=>valid(q)&&!rows.some(r=>r.mint===q.mint))];
 // Written once when the bot starts: a crash records no Stop, so the next start says "stopped" until a scan proves otherwise.
 export const bootMarker=rec=>rec?.record('run',{running:false});
 
@@ -270,6 +295,8 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
           else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules,paperSafety);}
           else if(e.type==='tick'){
             running=true;paperSafety=d.paperSafety===true;
+            const scanRules={...rules,...notedRules(d),...sets[name]};
+            if(d.sellOnly){await sellFirst({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules:scanRules,running:()=>running,paperSafety});continue;}
             const gate=approveFor(name,d,books,b,out.tapeHasAi,aiSpent);
             const checks=Array.isArray(d.safetyChecks)?d.safetyChecks:null;
             // A coin refused live stays refused. A coin the live scan never checked (another rule set may pick it)
@@ -279,7 +306,7 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
             const skip=skipOf(d,name,books);
             const late=new Set([...(checks??[]).filter(x=>!x.ok&&first.get(x.mint)).map(x=>x.mint),...(!(books&&name==='Rules')&&Array.isArray(d.notBought)?d.notBought:[])]);
             const approve=async q=>!late.has(q.mint)&&gate(q);
-            await scanBook({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules:{...rules,...notedRules(d),...sets[name]},running:()=>running,approve,paperSafety,skip});
+            await scanBook({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules:scanRules,running:()=>running,approve,paperSafety,skip});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }

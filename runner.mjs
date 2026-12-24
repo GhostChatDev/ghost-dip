@@ -16,7 +16,7 @@ import {createAuth,ownerAddress,ownerProblem} from './auth.mjs';
 import {ownerSol} from './ownersol.mjs';
 import {fresh as usdcFresh,openView} from './usdcdesk.mjs';
 import {LIMITS as USDC_LIMITS} from './usdc.mjs';
-import {tapFeed,scanBoth,bootMarker,exitFromTrade,quotesFor,shadowBook} from './engine.mjs';
+import {tapFeed,scanBoth,bootMarker,exitFromTrade,sellPass,inBackground,addNew,quotesFor,shadowBook} from './engine.mjs';
 import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
@@ -150,7 +150,17 @@ const smartState={blocked:null};
 // price every 5 s on a timer of their own, so a slow AI answer never makes it old. The paper book never sees these rows. Paper mode only.
 const others=()=>live||botOn?[]:otherCoins(state);
 let heldRows=[];
+const newCoins=inBackground(()=>scan());
 const backupTimer=setInterval(()=>{if(running)void backupPrices(others(),feed,heldRows).then(rows=>{heldRows=rows;});},5000);
+// A scan may wait a minute for the AI. Meanwhile every held coin is looked at here every 5 s, sales only (sellPass in engine.mjs).
+const waiting=()=>busy&&running&&!live&&!botOn;
+const sellTimer=setInterval(()=>{if(waiting())void backupPrices([...heldMints(state.paper),...others()],feed,[]).then(async dex=>{
+  if(!waiting())return;
+  const n=fills(),said=await sellPass({rec:recorder,b:state.paper,shadow:state.rules,tests,feed,dex,feedUp:!!feed?.status().up,running:()=>running,rules:PAPER,paperSafety:true});
+  if(fills()!==n)save();
+  if(said)say(said);
+}).catch(()=>{});},5000);
+const fills=()=>[state.paper,state.rules,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
 // Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
 // Rows from the last scan are used when the feed has no price for the held coin.
 const lastPrice=pos=>pos?(feed?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
@@ -212,8 +222,9 @@ async function tick(){
     }
     if(!live)ensureFeed();
     let rows=[],dexOk=true;
-    // A held coin needs its price. While the paper book has a free place, new coins are asked for as well.
-    try{const more=!live&&b.pos&&heldOf(b).length<PAPER.hold?scan().catch(()=>[]):[];rows=await scan(heldMints(b),fetch,!!b.pos);rows=mergeRows(rows,await more);}catch(e){if(live||!feed)throw e;dexOk=false;} // DEX Screener is the backup for prices
+    try{rows=await scan(heldMints(b),fetch,!!b.pos);}catch(e){if(live||!feed)throw e;dexOk=false;} // DEX Screener is the backup for prices
+    // While the paper book holds coins and has a free place, new coins are looked for as well, without waiting for that answer.
+    if(!live&&b.pos&&heldOf(b).length<PAPER.hold)rows=addNew(rows,newCoins());
     const dexOnly=rows; // what DEX Screener said, before the feed quotes are merged in
     if(feed&&!live){
       // DEX Screener coins priced $6k-15k join the feed with priority, so they get watch slots and fresh prices.
@@ -271,7 +282,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -305,7 +316,7 @@ if(dashboard){
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}

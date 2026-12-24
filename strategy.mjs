@@ -293,8 +293,6 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     const ratio=quotes.buy.price/next.price;
     if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
-  // A sale of another held coin can have used up the day's loss limit while the AI and the quotes were asked.
-  if(r.hold>1&&!(b.daily>-2))return 'Limit reached';
   // The last look at the chain comes after the quotes, so a sale made while we waited for them still blocks the fill.
   if(opts.confirm&&!await opts.confirm(next.mint))return 'Paper safety: creator unknown — no buy';
   if(!running())return 'Stopped or pending';
@@ -309,5 +307,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     if(!eligible(last,r)||last.mint!==next.mint||last.price<next.price*0.98||last.price>next.price*1.02)return 'Quote changed';
     if(!freshPrice(last))return 'Price too old or age unknown: no buy';
   }
+  // A sale of another held coin can have used up the day's loss limit while all of this was asked.
+  if(r.hold>1&&!(b.daily>-2))return 'Limit reached';
   await order(last,'buy','rising momentum',quotes);return 'Buy: rising momentum';
 }

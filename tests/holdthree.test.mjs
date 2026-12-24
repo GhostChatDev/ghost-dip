@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as S from '../strategy.mjs';
 import {heldOf,heldMints,seat,inPairs} from '../held.mjs';
+import * as E from '../engine.mjs';
 import {scanBoth,scanPaper,exitFromTrade,replayRun,tapFeed,shadowBook} from '../engine.mjs';
 import {createFeed} from '../feed.mjs';
 import {testBooks,otherCoins,exitTests,booksTable} from '../testbooks.mjs';
@@ -21,7 +22,7 @@ const adr=n=>b58encode(Buffer.alloc(32,n)),[A,B,C,D]=[1,2,3,4].map(adr),src=f=>r
 const row=(mint,price=1e-5,over={})=>({mint,name:'T',cap:price*1e9,price,native:price/100,at:Date.now(),priceAt:Date.now(),source:'feed',buys:30,sells:5,change:20,volume:4000,...over});
 const near=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-6,(m??'')+' '+a+' is not '+b);
 // A made-up market: prices by coin, changed by the test.
-const market=px=>({px,sold:new Set(),quotes(){return Object.entries(this.px).map(([m,p])=>row(m,p));},quote(m){return this.px[m]?row(m,this.px[m]):null;},coins:()=>[],safetyOf(m){return {creatorSold:this.sold.has(m),known:true};},status:()=>({up:true,solUsd:100})});
+const market=px=>({px,sold:new Set(),quotes(){return Object.entries(this.px).map(([m,p])=>row(m,p));},quote(m){return this.px[m]?row(m,this.px[m]):null;},coins:()=>[],safetyOf(m){return {creatorSold:this.sold.has(m),known:true,buyers30:20,topShare:.1};},status:()=>({up:true,solUsd:100})});
 const up=(f,k)=>{for(const m of Object.keys(f.px))f.px[m]*=k;};
 const scan=(b,f,over={})=>scanPaper({b,feed:f,feedUp:true,rules:S.PAPER,...over});
 const three=async(px={[A]:9e-6,[B]:9.1e-6,[C]:9.2e-6,[D]:9.3e-6},over={})=>{const f=market(px),b=S.book(100),said=[];said.push(await scan(b,f,over));for(let i=0;i<4;i++){up(f,1.01);said.push(await scan(b,f,over));}return {f,b,said};};
@@ -124,4 +125,38 @@ test('H16. a recording with three coins replays to the same trades, and an old r
   assert.equal(heldOf(b).length,1);const fills=x=>x.log.map(l=>[l.side,l.mint,l.time,l.price]);
   Date.now=real;assert.deepEqual(fills((await replayRun(ev,{cash:100})).sets.default.book),fills(b));
   const old=ev.map(e=>e.type==='tick'?{...e,data:{...e.data,rules:undefined}}:e);assert.equal((await replayRun(old,{cash:100})).sets.default.book.log.length,0,'up over 60% in 5 minutes: the old rules never bought it');
+});
+// Found by the review: timing.
+test('H17. a slow or failed search for new coins never holds up the price of a coin it holds, and never replaces it',async()=>{
+  let give,asked=0;const next=E.inBackground(()=>{asked++;return new Promise(r=>{give=r;});});
+  assert.deepEqual(next(),[]);assert.deepEqual(next(),[]);await null;assert.equal(asked,1,'one search at a time');give([row(B)]);await new Promise(r=>setTimeout(r));assert.deepEqual(next().map(r=>r.mint),[B]);
+  const bad=E.inBackground(async()=>{throw Error('no answer');});bad();await new Promise(r=>setTimeout(r));assert.deepEqual(bad(),[]);
+  const out=E.addNew([row(A,5e-6)],[row(A,1e-5),row(B)]);assert.deepEqual(out.map(r=>[r.mint,r.price]),[[A,5e-6],[B,1e-5]]);assert.deepEqual(E.addNew([],[row(B,1e-5,{at:Date.now()-13000})]),[],'an old row is left out');
+  assert.match(src('runner.mjs'),/rows=addNew\(rows,newCoins\(\)\)/);
+});
+test('H18. while the AI is asked, held coins are still sold by the clock and by DEX Screener prices, in every paper book, and replay does the same',async t=>{
+  const real=Date.now,T0=Date.parse('2026-12-20T10:00:00Z');let now=T0;Date.now=()=>now;t.after(()=>{Date.now=real;});
+  const f={...market({}),status:()=>({up:true,solUsd:100})},b=S.book(90),ticks=[],mk=(mint,cost)=>({mint,time:T0-599000,qty:5e5,price:1e-5,cost}),dex=(m,p)=>row(m,p,{source:undefined,priceAt:undefined});
+  b.pos=mk(A,5);b.more=[mk(B,5)];const shadow=S.book(95);shadow.pos=mk(B,5);const tests=[{book:S.book(95),rules:S.PAPER,lossUsd:10}];tests[0].book.pos=mk(A,5);
+  const pass=rows=>E.sellPass({rec:{record:(type,data)=>ticks.push({t:now,type,data})},b,shadow,tests,feed:f,dex:rows,feedUp:true,running:()=>true,rules:S.PAPER,paperSafety:true});
+  assert.equal(await pass([dex(A,1e-5),dex(B,1e-5)]),null);assert.equal(heldOf(b).length,2);
+  now+=2000;assert.equal(await pass([dex(A,1e-5),dex(B,1e-5)]),'Sell: time');assert.equal(heldOf(b).length,0);assert.equal(shadow.pos,null);assert.equal(tests[0].book.pos,null);assert.equal(b.log.length,2);
+  assert.equal(ticks.length,2);assert.ok(ticks.every(x=>x.data.sellOnly===true&&x.data.rows.length===2&&x.data.rules.hold===3));
+  now+=1000;await pass([dex(C,9e-6)]);assert.equal(ticks.length,2,'nothing held: nothing to do or to save');
+  assert.match(src('runner.mjs'),/sellPass\(\{rec:recorder,b:state\.paper/);
+});
+test('H19. a recorded sale-only look never buys in replay, and it does sell',async()=>{
+  const T0=Date.parse('2026-12-20T10:00:00Z'),real=Date.now;const at=(t,price,more={})=>({t,type:'tick',data:{rows:[row(A,price,{at:t,priceAt:t,source:undefined,smart:undefined})],feedUp:true,blocked:[],rules:{maxRise:0,buyRatio:1.5,hold:3},...more}});
+  const go=async ev=>(await replayRun(ev,{cash:100})).sets.default.book.log.map(l=>[l.side,l.reason]);
+  assert.deepEqual(await go([at(T0,1e-5),at(T0+3000,1.01e-5,{sellOnly:true}),at(T0+6000,1.02e-5,{sellOnly:true})]),[]);
+  const buys=await go([at(T0,1e-5),at(T0+3000,1.01e-5)]);if(buys.length)assert.deepEqual(await go([at(T0,1e-5),at(T0+3000,1.01e-5),at(T0+6000,5e-6,{sellOnly:true})]),[...buys,['sell','stop']]);
+  assert.equal(Date.now,real);
+});
+test('H20. a loss of another held coin during the very last check still stops the buy at the $2 day limit',async()=>{
+  const f=market({[A]:9e-6,[B]:9.1e-6}),b=S.book(100);await scan(b,f);up(f,1.01);await scan(b,f);const first=b.pos.mint,other=first===A?B:A;b.daily=-1.8;let n=0;up(f,1.01);
+  const said=await scan(b,f,{paperSafety:true,confirm:async()=>{if(++n===2){f.px[first]*=.8;await exitFromTrade(b,f,first,()=>true,S.PAPER,true);}return true;}});
+  assert.equal(said,'Limit reached');assert.ok(b.daily<-2);assert.ok(!heldMints(b).includes(other));
+});
+test('H21. the status line never counts the paper coins while real money is on',()=>{
+  assert.match(src('runner.mjs'),/held:live\|\|botOn\?0:heldOf\(state\.paper\)\.length/);
 });
