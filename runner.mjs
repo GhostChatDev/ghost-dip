@@ -5,6 +5,7 @@ import {createInterface} from 'node:readline';
 import {heldOf,heldMints} from './held.mjs';
 import {RULES,PAPER,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
+import {createRadar,radarLine} from './radar.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
@@ -127,7 +128,7 @@ const whyNot=state.why; // what stopped the buys today, kept over a restart
 const recordRun=on=>{runSince=on?Date.now():null;return recorder?.record('run',{running:on});}; // replay must know when the bot was stopped
 function stop(){const was=running;running=false;confirming=false;lastDecision=null;lastSaid=null;if(was)recordRun(false);}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
-let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null,gather=null,gatherTimer=null,jupTimer=null;
+let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null,gather=null,gatherTimer=null,jupTimer=null,radar=null,radarTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
@@ -152,6 +153,9 @@ function ensureFeed(){
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
+  // The coin finder (radar.mjs): paper only, and it lets the price offers for a buy go first.
+  radar=createRadar({feed,api:jup.fetch,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000});
+  radarTimer=setInterval(()=>void radar.round().then(ok=>{if(ok)feedLink.sync();}).catch(()=>{}),1000);
   let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
   let repairing=false;const last=new Map();
   repairTimer=setInterval(()=>{if(repairing||!running||live||botOn)return;repairing=true;void repairGaps(feed,{last}).then(m=>m&&feed.quote(m)?.priceAt>Date.now()-12000&&onTrade(m)).catch(()=>{}).finally(()=>{repairing=false;});},1000);
@@ -266,10 +270,12 @@ async function tick(){
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
-      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
+      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};if(verdict.why==='creator unknown')radar?.urge(verdict.mint);};
+      // The last look before a buy: Jupiter says if the creator still holds the coin; when it cannot say, every trade is checked on the chain.
+      const confirm=async mint=>{const k=await radar?.look(mint);return k===true||k!==false&&await confirmTrades(feed,mint);};
       result=await scanBoth({rec:recorder,b,rules:PAPER,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -295,7 +301,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(gatherTimer);clearInterval(jupTimer);clearInterval(radarTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -330,9 +336,9 @@ if(dashboard){
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(radar?.text()?' · '+radar.text():'')),
     setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
-      real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn&&!!(state.bot.kill||state.bot.halted),lowered:botMin(env),
+      real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
       botWallet:botKey?'ok':String(env.BOT_WALLET_SECRET??'').trim()?'broken':'unset',tradingLive:env.TRADING_MODE==='live',gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{

@@ -17,16 +17,23 @@ export const rowsFor=(feed,dex)=>feed?mergeRows(feed.quotes(),dex):dex;
 
 // Wrap a feed so every accepted event is also handed to emit(type,data). The feed itself is not changed in what it does.
 export function tapFeed(feed,emit){
-  const {addToken,setSolUsd,ingest}=feed;
+  const {addToken,setSolUsd,ingest,setKept}=feed;
   // A DEX Screener priority coin is recorded too (with prio:true), at most once per 30 s per coin, because the runner
   // renews the mark every scan. Without it a replay would not know the coin the live bot was trading.
   const lastPrio=new Map();
   feed.addToken=t=>{
     if(t&&t.mint){
-      if(!t.prio)emit('token',{mint:t.mint,curve:t.curve??null,creator:t.creator??null,reserve:t.reserve??null});
+      if(!t.prio)emit('token',{mint:t.mint,curve:t.curve??null,creator:t.creator??null,reserve:t.reserve??null,...(t.bought>=0?{bought:t.bought}:{})});
       else if(!(Date.now()-(lastPrio.get(t.mint)??-Infinity)<30000)){lastPrio.set(t.mint,Date.now());emit('token',{mint:t.mint,prio:true});}
     }
     return addToken.call(feed,t);
+  };
+  // The proof about the creator: only of coins with a price, when the answer changes, else every 15 s.
+  const lastKept=new Map();
+  if(setKept)feed.setKept=k=>{
+    const ok=setKept.call(feed,k),was=lastKept.get(k.mint);
+    if(ok!==null&&(was?.ok!==ok||k.at-was.at>=15000)&&feed.quote(k.mint)){lastKept.set(k.mint,{ok,at:k.at});if(lastKept.size>2000)lastKept.delete(lastKept.keys().next().value);emit('kept',{mint:k.mint,creator:k.creator,tokens:k.tokens,at:k.at,asOf:k.asOf??k.at});}
+    return ok;
   };
   feed.setSolUsd=v=>{if(Number.isFinite(v)&&v>0)emit('sol',v);return setSolUsd.call(feed,v);};
   feed.ingest=t=>{
@@ -291,6 +298,7 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
         try{
           if(e.type==='run')running=!!d?.running;
           else if(e.type==='token')feed.addToken(d);
+          else if(e.type==='kept')feed.setKept(d);
           else if(e.type==='sol')feed.setSolUsd(d);
           else if(e.type==='trade'){if(feed.ingest(d)&&running)await exitFromTrade(b,feed,d.mint,()=>running,rules,paperSafety);}
           else if(e.type==='tick'){

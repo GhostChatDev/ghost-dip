@@ -4,8 +4,9 @@ import {inZone} from './zone.mjs';
 
 export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
 export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
-export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9,paidMs:600000};
+export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,maxBirths:8000,liveMs:30000,supply:1e9,paidMs:600000};
 export const WATCH=24; // coins the paper bot watches at once, the coin it holds is one of them. Without this number (and for real money) it is maxSubs
+export const KEPT_MS=45000,HOT_MS=30000; // how long the proof about the creator (setKept) and a mark as busy (setHot) hold
 export const REPAIR={minCap:4000,maxCap:20000,minBuys:8}; // which coins with a missing trade are repaired from the chain
 
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
@@ -21,6 +22,7 @@ export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
   const name=coinName(m.name,m.symbol),curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
   return {mint:m.mint,curve:address(curve)?curve:null,...(typeof m.signature==='string'?{sig:m.signature}:{}),...(name?{name}:{}), // sig = the launch transaction
+    ...(typeof m.initialBuy==='number'&&m.initialBuy>=0&&m.initialBuy<=1e12?{bought:m.initialBuy}:{}), // tokens the creator bought in it
     creator:address(m.traderPublicKey)?m.traderPublicKey:null,
     reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
@@ -68,6 +70,7 @@ export function createFeed({max=FEED}={}){
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
+  const births=new Map(); // launch messages, kept longer than the coins themselves: mint -> {at,creator,curve,born,name,bought,sold,kept}
   let slots=Infinity,most=()=>max.maxSubs;
   let heldMint=null,alsoHeld=[]; // the paper book's coin, and the coins of the other paper books
   // Proof that no trade is missing: every trade says how many tokens are left after it, so the trades we saw must link,
@@ -85,13 +88,18 @@ export function createFeed({max=FEED}={}){
   };
   const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
+  // A launch counts like a trade for two minutes. Without that a new coin was the first to go once 200 coins had traded, and its creator was unknown.
   // When full, forget the least useful coin: never the held one, never the one being added; coins with no recent
   // trade go first (oldest first), then the coin whose last trade is oldest.
   // A coin the runner marked as priority in the last minute (DEX Screener $6k-15k) sits above brand-new coins with no trades.
   const isPrio=(s,now)=>s.prio&&now-s.prio<PRIO_MS;
-  const keepScore=(s,now)=>s.lastTrade>now-max.maxAgeMs?1e15+s.lastTrade:isPrio(s,now)?1e14+s.prio:s.created;
+  const isHot=(s,now)=>s.hot&&now-s.hot<HOT_MS;
+  const keepScore=(s,now)=>isHot(s,now)?2e15:s.lastTrade>now-max.maxAgeMs?1e15+s.lastTrade:s.launch&&now-s.created<120000?1e15+s.created:isPrio(s,now)?1e14+s.prio:s.created;
   const slot=m=>{
-    if(!mints.has(m))mints.set(m,{mint:m,curve:null,creator:null,created:Date.now(),trades:[],lastTrade:0});
+    if(!mints.has(m)){
+      const b=births.get(m); // a coin that was let go and comes back: who made it is still known, and that the creator sold. Its trades are not
+      mints.set(m,{mint:m,curve:b?.curve??null,creator:b?.creator??null,created:Date.now(),trades:[],lastTrade:0,...(b?{born:b.born,name:b.name}:{}),...(b?.launch?{launch:b.launch,head:b.launch,loose:[],linked:0}:{}),...(b?.sold?{creatorSold:true}:{})});
+    }
     while(mints.size>max.maxMints){
       let victim=null,low=Infinity;const now=Date.now();
       for(const s of mints.values()){
@@ -114,6 +122,11 @@ export function createFeed({max=FEED}={}){
         s.launch=s.head=t.reserve;s.loose=[];s.linked=0;
         for(const x of s.trades)link1(s,x); // trades that arrived before the launch message
       }
+      if(!t.prio&&address(t.creator)){
+        const b=births.get(t.mint)??{at:Date.now()};births.delete(t.mint);births.set(t.mint,b);
+        Object.assign(b,{creator:s.creator,curve:s.curve,born:s.born,name:s.name,launch:s.launch,bought:t.bought??b.bought,...(s.creatorSold?{sold:true}:{})});
+        while(births.size>max.maxBirths)births.delete(births.keys().next().value);
+      }
       if(t.prio)s.prio=Date.now();else this.touch();
     },
     // DEX Screener rows ($6k-15k) become priority coins. Not a feed message: it never makes a silent feed look alive.
@@ -133,7 +146,7 @@ export function createFeed({max=FEED}={}){
       if(sigs.has(t.sig))return false;
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
-      if(t.side==='sell'&&t.wallet===s.creator)s.creatorSold=true;
+      if(t.side==='sell'&&t.wallet===s.creator){s.creatorSold=true;const b=births.get(t.mint);if(b)b.sold=true;}
       link1(s,t);
       (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
@@ -147,6 +160,18 @@ export function createFeed({max=FEED}={}){
     },
     claim(sig){if(noticed.has(sig))return false;noticed.add(sig);rem(noticed,max.maxSigs);return true;},
     has(sig){return noticed.has(sig)||sigs.has(sig);},
+    births:()=>births,
+    // How many tokens the creator holds now, from Jupiter (radar.mjs). Compared with what they bought in the launch transaction it says if they sold, also
+    // when the live link missed trades. tokens null = no number: right for a creator who bought nothing, "sold" once the coin is 20 s old, else not known.
+    // asOf = when Jupiter last updated the coin; older than an earlier answer, or 20 s older than the last trade seen, is no proof. Returns true, false or null.
+    setKept({mint,creator,tokens,at,asOf=at}){
+      const b=births.get(mint),now=Date.now(),s=mints.get(mint);
+      if(!b||creator!==b.creator||!(b.bought>=0)||!(at<=now)||asOf<(b.kept?.asOf??0))return b?.kept?.ok??null;
+      const ok=(s?.lastTrade??0)-asOf>20000?null:b.bought===0?true:Number.isFinite(tokens)?tokens>=b.bought*0.99:tokens===null&&at-b.at>20000?false:null;
+      b.kept={ok,at,asOf};return ok;
+    },
+    // Busy coins that come near the buy range: they get a place on the live watch first, for 30 s unless they are marked again.
+    setHot(list){const now=Date.now();for(const m of list)if(address(m))slot(m).hot=now;},
     setHeld(m,also=[]){heldMint=m??null;alsoHeld=also;},
     curveOf(m){return mints.get(m)?.curve??null;},
     unclaim(sig){noticed.delete(sig);}, // a lookup that failed may be tried again
@@ -162,7 +187,8 @@ export function createFeed({max=FEED}={}){
     limitSubs(n){slots=n===null?Infinity:Math.max(12,Math.min(slots,n));},
     // Coins worth repairing: big enough and busy enough to be bought soon, creator known and not sold, a trade missing for over 1.5 s.
     gaps(now=Date.now()){
-      return [...mints.values()].filter(s=>address(s.creator)&&s.creatorSold!==true&&s.head&&s.loose?.length&&now-s.holeAt>1500&&s.curve&&s.born&&now-s.lastTrade<60000)
+      const kept=s=>{const k=births.get(s.mint)?.kept;return k&&now-k.at<KEPT_MS&&k.ok!==null;}; // known already: the free server's few answers go to the others
+      return [...mints.values()].filter(s=>address(s.creator)&&s.creatorSold!==true&&!kept(s)&&s.head&&s.loose?.length&&now-s.holeAt>1500&&s.curve&&s.born&&now-s.lastTrade<60000)
         .map(s=>({mint:s.mint,q:this.quote(s.mint,now)})).filter(x=>x.q&&x.q.cap>=REPAIR.minCap&&x.q.cap<=REPAIR.maxCap&&x.q.buys>=REPAIR.minBuys).sort((a,b)=>b.q.buys-a.q.buys).map(x=>x.mint);
     },
     sawTx(m,sig){return !!mints.get(m)?.txs?.has(sig);},
@@ -178,8 +204,10 @@ export function createFeed({max=FEED}={}){
         if(now-x.time<=30000)recentBuyers.add(x.wallet);
       }
       // A sale we saw is a fact. "Has not sold" is only known when no trade since launch is missing.
-      return {creatorSold:!address(s.creator)?null:s.creatorSold===true?true:complete(s)?false:null,buyers30:recentBuyers.size,
-        topShare:total>0?Math.max(...by.values())/total:null};
+      // With a trade missing, Jupiter's number may still prove it. A creator who holds less than they bought moved coins away: no buy.
+      const k=births.get(m)?.kept,proof=k&&now>=k.at&&now-k.at<KEPT_MS?k.ok:null;
+      return {creatorSold:!address(s.creator)?null:s.creatorSold===true?true:complete(s)||proof===true?false:null,buyers30:recentBuyers.size,
+        topShare:total>0?Math.max(...by.values())/total:null,...(proof===false?{moved:true}:{})};
     },
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
     // skip = coins that already have a place on top of these (net.mjs): they take none here.
@@ -193,10 +221,14 @@ export function createFeed({max=FEED}={}){
       // First the coins that can pass the safety check: creator known, not sold, no trade missed (one that is on its way
       // for less than 5 s is not missed: trades often arrive swapped). A lost slot breaks that for good, and
       // a coin that is only known from DEX Screener never has it.
-      const whole=s=>address(s.creator)&&s.creatorSold!==true&&!!s.head&&s.linked>0&&(!s.loose.length||now-s.holeAt<5000);
-      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>(whole(b)-whole(a))||(zone.has(b.mint)-zone.has(a.mint))||b.lastTrade-a.lastTrade);
+      // A hot coin has its first buys in the second of its launch, before its watch can start. So a coin in its first three minutes keeps its place
+      // while it trades: the missing trades can still be read, or Jupiter knows what the creator holds.
+      const proof=s=>{const k=births.get(s.mint)?.kept;return k&&now-k.at<KEPT_MS?k.ok:null;};
+      const whole=s=>address(s.creator)&&s.creatorSold!==true&&proof(s)!==false&&(proof(s)===true||!!s.head&&(s.linked>0?!s.loose.length||now-s.holeAt<5000:now-s.created<180000&&now-s.lastTrade<15000));
+      const heat=new Map(all.map(s=>[s,Math.min(5,s.trades.reduce((n,x)=>n+(x.side==='buy'&&now-x.time<20000?1:0),0))])); // five buys in 20 s is busy
+      const active=all.filter(s=>now-s.lastTrade<120000||isHot(s,now)).sort((a,b)=>(isHot(b,now)?1:0)-(isHot(a,now)?1:0)||(whole(b)-whole(a))||(zone.has(b.mint)-zone.has(a.mint))||heat.get(b)-heat.get(a)||b.lastTrade-a.lastTrade);
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
-      const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
+      const fresh=all.filter(s=>now-s.lastTrade>=120000&&!isHot(s,now)).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
         (isPrio(b,now)?b.prio-a.prio:b.created-a.created));
       const out=held?[held]:[]; // also right after a restart, when nothing is known about it yet
       out.push(...active.slice(0,Math.max(0,n-out.length-reserve)).map(s=>s.mint));

@@ -166,6 +166,13 @@ test('G20. a followed coin that rose out of the buy range stands on an extra pla
     if(allow>24){assert.deepEqual(young.filter(m=>!w.has(m)),[],'every young coin is watched');assert.deepEqual(gone.filter(m=>!w.has(m)),[],'and every followed one');}
     else{assert.equal(w.size,24);assert.deepEqual([...w].sort(),[...f.subs()].sort(),'exactly the bot\'s own list, as before');}link.stop();}
 });
+test('G22. a followed coin whose price goes up and down around $15k keeps its extra place: no other coin is dropped and asked for again each time',async t=>{
+  Sock.all=[];Sock.allow=1000;const f=createFeed(),now=Date.now();let k=0;f.capSubs(()=>24);f.setSolUsd(100);
+  const add=(m,price,ago)=>{if(f.launchOf(m)===null)f.addToken({mint:m,curve:id(3),creator:DEV,reserve:1e9,sig:'b'+m});for(let i=0;i<4;i++)f.ingest({sig:m+(++k)+':0',mint:m,wallet:W(i),side:'buy',sol:.2,tokens:.2/price,price,time:now-ago+i+k,reserve:1e9-(i+1)*.2/price});};
+  for(let i=0;i<30;i++)add(id(5000+i),6e-8,9000-i*50);const M=id(4000),link=startFeed(f,{WS:Sock,extra:()=>[M]});t.after(()=>link.stop());add(M,1.6e-7,1000);for(let i=0;i<4;i++){await nap(10);link.sync();}
+  const own=()=>Sock.all.find(s=>s.names).mints.sort(),was=own();assert.ok(was.includes(M));assert.equal(was.length,25);
+  for(let r=0;r<6;r++){add(M,r%2?1.6e-7:1.4e-7,900-r*100);link.sync();await nap(10);link.sync();await nap(5);assert.deepEqual(own(),was,'round '+r);}link.stop();
+});
 test('G21. a trade that was repaired late does not make the coin look alive longer than it was',t=>{
   const w=world(t);w.warm();w.wait(1);w.trade('buy',5,1.02e-7);w.wait(45);w.trade('buy',6,1.03e-7,.2,MINT,40);until(w,400);const s=w.saved.find(x=>x.k==='near');assert.ok(s.last<=s.path.at(-1)?.[0]+60&&s.last<20,'last trade at second '+s.last);
 });

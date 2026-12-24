@@ -6,13 +6,14 @@ const HOST='https://api.jup.ag/',CHECK=HOST+'price/v3?ids=So11111111111111111111
 // state(): 'unset', 'broken' (it cannot be a key), 'unknown' (not tried yet, or no answer), 'ok' or 'refused' (Jupiter said no).
 export function jupiter({raw,api=(...a)=>fetch(...a)}={}){
   const clean=ownerAddress(raw),key=/^[\x21-\x7e]+$/.test(clean)?clean:'';
-  let state=!clean?'unset':key?'unknown':'broken';
+  let state=!clean?'unset':key?'unknown':'broken',offerAt=0; // offerAt = when a price offer was last asked for
   const withKey=o=>({...o,headers:{...o?.headers,'x-api-key':key}}),no=r=>r.status===401||r.status===403;
   return {
-    key,state:()=>state,
+    key,state:()=>state,offerAt:()=>offerAt,
     // For the paper bot's price offers. With a key Jupiter counts the calls of this account; without one it counts all calls that come
     // from the server's address. A key that is refused or busy must never stop the paper bot: the same question goes once without it.
     async fetch(url,o){
+      if(String(url).startsWith(HOST+'swap/'))offerAt=Date.now();
       if(!key||state==='refused'||!String(url).startsWith(HOST))return api(url,o);
       const r=await api(url,withKey(o));
       if(r.ok)state='ok';
@@ -42,8 +43,8 @@ const PORTAL='https://developers.jup.ag/portal';
 // noBuy = real USDC may only sell now (kill switch or daily loss limit). lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null. aiStatus = OpenRouter's last no. aiUsed = the AI review is on.
 export function setupView({running,ownerSet,ownerWhy,aiFrom,aiWhy,aiStatus=null,aiUsed=true,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
   const row=(id,now,name,say,todo,link)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{})});
-  const key={ok:['done','Works. The bot uses it for price offers.'],
-    unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
+  const key={ok:['done','Works. The bot uses it to find busy new coins and for price offers.'],
+    unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, so the bot finds more coins, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
     broken:['todo','What is saved cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('JUPITER_API_KEY')],
     refused:['todo','Jupiter refused this key. The paper bot goes on without it.','Make a new key at Jupiter. '+add('JUPITER_API_KEY')],
     unknown:['wait','Saved. Jupiter has not answered yet, so it is not checked.']}[jup];
@@ -54,7 +55,7 @@ export function setupView({running,ownerSet,ownerWhy,aiFrom,aiWhy,aiStatus=null,
           :aiFrom==='desk'?['todo','Typed on this page, so it is lost at the next restart.',add('OPENROUTER_API_KEY')]
             :aiWhy?['wait',aiWhy+'.']:['done','Saved on the server.'];
   const closes=gate?.closes??0,open=gate?.ok===true,passed=open&&closes>=200&&gate.net>0;
-  const again=!real?'':held?' After a restart of the server, real money waits until you press Start.':' After a restart of the server, real money is off and the bot trades on paper.',kind=real==='sol'?'real SOL':'real USDC';
+  const again=!real?'':held?' After a restart of the server, real money waits until you press Start.':' After a restart of the server, real money is off'+(running?' and the bot trades on paper.':'.'),kind=real==='sol'?'real SOL':'real USDC';
   const miss=[...(botWallet==='ok'?[]:['BOT_WALLET_SECRET ('+(botWallet==='broken'?'what is saved is not a valid key':'a new wallet only for the bot')+')']),
     ...(['ok','unknown'].includes(jup)?[]:['JUPITER_API_KEY']),...(ownerSet?[]:['OWNER_WALLET']),...(tradingLive?[]:['TRADING_MODE = live'])];
   return [

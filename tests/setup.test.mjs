@@ -96,7 +96,16 @@ test('S11. real USDC is on but the Jupiter key does not work: the card says that
 });
 test('S12. the kill switch or the daily loss limit: the card says that nothing is bought',()=>{
   const r=row('real',{real:'usdc',running:true,noBuy:true});assert.match(r.say,/^ON \(real USDC\).*buys nothing now.*(kill switch|loss limit)/);assert.match(r.say,/sold/);
-  assert.match(src('runner.mjs'),/noBuy:botOn&&!!\(state\.bot\.kill\|\|state\.bot\.halted\)/);
+  const s=row('real',{real:'sol',running:true,noBuy:true});assert.match(s.say,/^ON \(real SOL\).*buys nothing now.*loss limit/);
+  assert.match(src('runner.mjs'),/noBuy:botOn\?!!\(state\.bot\.kill\|\|state\.bot\.halted\):live&&!!\(state\.live\.halted\|\|state\.live\.day===day\(\)&&state\.live\.daily<=-0\.006\)/);
+});
+test('S13. a stopped bot stays stopped after a restart: no line says that it will trade on paper then',()=>{
+  for(const real of ['usdc','sol']){const text=run=>setupView({...all,real,running:run,held:false}).map(r=>r.say).join(' ');assert.doesNotMatch(text(false),/trades on paper/);assert.match(text(false),/real money is off\./);assert.match(text(true),/real money is off and the bot trades on paper/);}
+});
+test('S14. the private link reads the same Set-up lines with and without an open real coin: only the owner wallet may know',async t=>{
+  const LINK='test-admin-key-0123456789abcdef',see=async held=>{const d=await desk(0,()=>({...report(book(55),[]),running:true,message:'x',bot:{on:true},setup:setupView({...all,real:'usdc',running:true,held})}),()=>{},{hosted:true,adminKey:LINK});t.after(()=>d.server.close());
+    const r=await fetch(new URL(d.url).origin+'/status',{method:'POST',headers:{authorization:'Bearer '+LINK}});return (await r.json()).setup;};
+  const a=await see(true);assert.deepEqual(a,await see(false));assert.ok(a.length>3);assert.doesNotMatch(JSON.stringify(a),/real money (waits|is off)/);
 });
 test('S9. a lowered limit is called lowered: the card says "passed" only for the full test',()=>{
   const low=(closes,net,ok)=>({gate:{ok,closes,net,reason:'x'},lowered:20});

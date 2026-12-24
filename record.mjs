@@ -1,5 +1,5 @@
 // Recorder for upgrade 1. Every event the bot sees is appended to one file per UTC day in ~/.ghost-pump/record/:
-//   {"t": time we received it (ms), "type": "token"|"trade"|"sol"|"tick"|"run", "data": {...}}
+//   {"t": time we received it (ms), "type": "token"|"trade"|"kept"|"sol"|"tick"|"run", "data": {...}}
 // Old days are gzip-compressed; when the folder is over the cap the oldest days are deleted first (today is never deleted).
 // When today alone reaches the cap, nothing more is saved until tomorrow.
 // A write that fails is counted and never stops the bot. Pure file code: no network.

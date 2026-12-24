@@ -2,7 +2,7 @@
 export const SAFE=Object.freeze({buyers30:8,topShare:0.35});
 
 export function safety(coin){
-  const why=coin?.creatorSold===true?'creator sold'
+  const why=coin?.creatorSold===true||coin?.moved===true?'creator sold'
     :coin?.creatorSold!==false?'creator unknown'
       :!Number.isFinite(coin.topShare)||coin.topShare<=0||coin.topShare>1?'buyer share unknown'
         :coin.topShare>SAFE.topShare?'one wallet holds the buying'
