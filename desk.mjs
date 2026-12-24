@@ -89,6 +89,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // Both books are compared from the day the rules-only book began (rulesBook.since). Earlier trades have no second book.
   const since=rulesBook?.since??0;
   let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
+  const asked=new Map();for(const x of aiLog)if(x?.mint)asked.set(x.mint,[...(asked.get(x.mint)??[]),x]); // the AI answers of each coin, in order
   for(const fill of b.log){
     fees+=fill.fee;
     if(fill.side==='buy'){
@@ -96,7 +97,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
       // The live book is the AI-gated book: it bought, so the AI did not stop it. Only a "no" from the AI just before this buy
       // (within 60 s, the window replay uses) takes the trade out of Rules+AI. No answer, or an old one, means the AI was not
       // asked on that scan (allowance used up, AI off), so the trade stays, exactly as the paper balance shows.
-      const a=aiLog.filter(x=>x&&x.mint===fill.mint&&!(x.at>fill.time)).at(-1);
+      const a=asked.get(fill.mint)?.findLast(x=>!(x.at>fill.time));
       aiOk=!(a?.pass===false&&fill.time-a.at<=60000);continue;
     }
     const net=fill.qty*fill.price-fill.fee-cost;
@@ -142,7 +143,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
     // The reviewer seat reads the paper book only. In real mode `b` is the live book, so the paper journal and the
     // paper position come from the caller (paperLog, paperPos). A real position is never judged against the paper journal.
     ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos);return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
-    today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),
+    today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),fills:b.log.length,
     aiSpent:Number.isFinite(aiMeta.spent)?aiMeta.spent:null,aiLimit:Number.isFinite(aiMeta.limit)?aiMeta.limit:null,aiWhy:typeof aiMeta.why==='string'?aiMeta.why:'',aiOn:aiMeta.on===true,
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     // Age of the last stream message, in seconds, from the feed's own stamp. null when there is no feed: never a guess.
@@ -176,9 +177,9 @@ export async function desk(port,snapshot,control,opts={}){
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
-    return {...snap,bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
+    return {...snap,...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
       // With the bot on, the message, the scan rows and the last answer are about its real position.
-      ...(snap.bot?.on?{message:botOn,scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
+      ...(snap.bot?.on?{message:botOn,plain:botOn,whyNot:'',scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
       usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null,ownerShort:opts.ownerShort??null}; // why no wallet can sign in, or which one can
   };
@@ -207,6 +208,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(origin&&origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
     if(req.url==='/auth/logout'){if(!session)return deny(403);return opts.auth.logout()?json(200,{ok:true}):deny(500);}
     if(hosted?!session:!(session||(key&&sameKey(tok,key))))return deny(403);
+    if(req.url==='/smart'){const r=control('smart',body)??{ok:true};return json(r.ok?200:400,r);} // the smart-wallet switch and its list
     const k=typeof body.key==='string'?body.key.trim():'';
     if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
     control('aikey',{key:k});
@@ -218,13 +220,13 @@ export async function desk(port,snapshot,control,opts={}){
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://relay.walletconnect.com https://api.web3modal.org https://pulse.walletconnect.org; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' https:; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://relay.walletconnect.com https://api.web3modal.org https://pulse.walletconnect.org; frame-src https://www.gmgn.cc; frame-ancestors 'none'; base-uri 'none'");
     const deny=code=>{res.writeHead(code);res.end();};
     const tok=String(req.headers.authorization??'').replace(/^Bearer /,'');
     const session=!!opts.auth?.isSession(tok);
     // Hosted: the private link or the owner wallet. Everything the desk knows needs one of the two.
     const isAdmin=session||(!!admin&&String(req.headers.authorization??'').startsWith('Bearer ')&&(sameKey(tok,admin)||sameKey(tok,linkKey)));
-    if(req.method==='POST'&&['/auth/challenge','/auth/login','/auth/logout','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
+    if(req.method==='POST'&&['/auth/challenge','/auth/login','/auth/logout','/aikey','/smart'].includes(req.url))return account(req,res,deny,host,tok,session);
     // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
     if(req.method==='POST'&&req.url.startsWith('/usdc/')){
       const U=opts.usdc;

@@ -12,8 +12,15 @@ export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainn
 export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d),rand=Math.random,onOpen,onMessage,onState,
   idleMs=0,now=()=>Date.now(),every=(fn,ms)=>setInterval(fn,ms)}){
   let fails=0,sock=null,closed=false,lastAt=0;
-  // A socket that sends nothing for idleMs is closed, so the normal reconnect code starts a new one.
-  const timer=idleMs>0?every(()=>{if(sock&&sock.readyState===1&&now()-lastAt>idleMs){try{sock.close();}catch{}}},10000):null;
+  // A socket that sends nothing for idleMs (or never opens) is let go and a new one is started. Its onclose is not waited for: on a
+  // dead link close() waits for an answer that never comes.
+  const again=why=>{onState?.(false,why+', retry '+(fails+1));if(!closed)wait(open,backoff(fails++,rand));};
+  const timer=idleMs>0?every(()=>{
+    if(!sock||now()-lastAt<=idleMs)return;
+    const dead=sock;sock=null;dead.onopen=dead.onmessage=dead.onclose=null;
+    try{dead.close();}catch{}
+    again('silent');
+  },10000):null;
   const open=()=>{
     if(closed)return;
     lastAt=now();
@@ -21,11 +28,7 @@ export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d)
     sock.onopen=()=>{fails=0;lastAt=now();onState?.(true,'open');onOpen?.(sock);};
     sock.onmessage=e=>{lastAt=now();try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
     sock.onerror=()=>{};
-    sock.onclose=()=>{
-      onState?.(false,'closed, retry '+(fails+1));
-      if(closed)return;
-      wait(open,backoff(fails++,rand));
-    };
+    sock.onclose=()=>{sock=null;again('closed');};
   };
   open();
   return {send:m=>{try{if(sock?.readyState===1)sock.send(JSON.stringify(m));}catch{}},close(){closed=true;if(timer)clearInterval(timer);try{sock?.close();}catch{}}};
@@ -162,7 +165,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
       rpc.send({jsonrpc:'2.0',id,method:'logsSubscribe',params:[{mentions:[m]},{commitment:'confirmed'}]});
     }
   }
-  rpc=connect({url:urls.rpcWs,WS,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
+  rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
     onOpen:()=>sync(),
     onMessage:raw=>{
       const m=JSON.parse(raw);

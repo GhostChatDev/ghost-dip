@@ -1,0 +1,41 @@
+// The bot's status in plain words, for the box on top of the Desk. Pure code: it only rewrites what the worker already said.
+const sentence=t=>{const s=t.trim();return s&&s[0].toUpperCase()+s.slice(1)+(/[.!?]$/.test(s)?'':'.');};
+const NO_BUY=[ // what the scan answered -> the short reason (counted per day) and the sentence on the Desk
+  [/^Paper safety: (.+?) — no buy/,m=>m[1],m=>'A coin passed the buy rules but not the safety check: '+m[1]+'. No buy.'],
+  [/^Review blocked entry/,()=>'the AI said no',()=>'A coin passed the buy rules, but the AI said no.'],
+  [/^Quote changed/,()=>'price moved before the buy',()=>'A coin fitted, but its price moved before the buy. No buy.'],
+  [/^No buy and sell quote/,()=>'no price offer came back',()=>'A coin fitted, but no price offer came back for it. No buy.'],
+  [/^Quote does not match/,()=>'the price offer was too far off',()=>'A coin fitted, but the price offer was too far off. No buy.'],
+  [/^Price too old/,()=>'price too old',()=>'A coin fitted, but its price was too old to trust. No buy.'],
+  [/^Coin was sold at a loss/,()=>'sold at a loss in the last hour',()=>'The only coin that fits was sold at a loss less than 60 minutes ago. No buy.'],
+  [/^Feed down/,()=>'no live trades coming in',()=>'Live trades are not coming in, so no new buys. It connects again by itself.'],
+  [/^Limit reached/,()=>'money or day limit reached',()=>'The money or day limit is reached: no new buys for now.']];
+const matched=t=>{for(const [re,why,say] of NO_BUY){const m=re.exec(t);if(m)return {why:why(m),say:say(m)};}return null;};
+
+export function plainStatus({running=false,message='',aiWhy='',asking=false,rules=null}={}){
+  const m=String(message??'');let t;
+  if(!running)return 'Stopped. '+(!m||/^(Paused|Ready|Stopped|Scanning|Watching|Holding)/.test(m)||matched(m)?'Press the round button to start.':sentence(m));
+  if(asking)return 'Running. Asking the AI about a coin.';
+  const ai=aiWhy?' No buys now: '+sentence(aiWhy):'',n=/^Watching (\d+) pairs/.exec(m),no=matched(m);
+  if(n)t='Checking '+n[1]+(n[1]==='1'?' coin.':' coins.')+(ai?'':' None fit the buy rules yet.');
+  else if(no)t=ai&&/^Review/.test(m)?'A coin passed the buy rules, but the AI could not be asked.':no.say;
+  else if(m==='Holding')t='Holding a coin.'+(rules?' It sells by itself at +'+rules.takeProfitPct+'%, at −'+rules.stopLossPct+'% or after '+Math.round(rules.timeMs/60000)+' minutes.':'');
+  else if(/^STUCK POSITION/.test(m))t='The coin it holds has no price right now, so it cannot be sold yet. New buys wait.';
+  else if(/^Data unavailable/.test(m))t='Price data did not answer. It tries again in a few seconds.';
+  else if(/^Scanning/.test(m))t='Looking for coins.';
+  else if(/^Buy: /.test(m))t='It just bought a coin.';
+  else if(/^Sell(?: on trade)?: /.test(m))t='It just sold: '+m.replace(/^Sell(?: on trade)?: /,'')+'.';
+  else t=sentence(m);
+  return 'Running. '+t+(m.includes(aiWhy)&&aiWhy?'':ai);
+}
+// How often each reason stopped a buy today. `w` is one small object: {day, n:{reason: times}}.
+export function countWhy(w,message,day,aiWhy=''){
+  if(w.day!==day){w.day=day;w.n={};}
+  const no=matched(String(message??''));
+  const why=no&&(aiWhy&&/^Review/.test(message)?'the AI could not be asked':no.why);
+  if(why)w.n[why]=(w.n[why]??0)+1;
+}
+export function whyLine(w,day){
+  const top=w?.day===day?Object.entries(w.n).sort((a,b)=>b[1]-a[1]).slice(0,4):[];
+  return 'Why no buy today: '+(top.length?top.map(([k,n])=>k+' '+n+'×').join(' · '):'no coin got that far yet');
+}

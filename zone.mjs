@@ -39,6 +39,44 @@ export const smartApprove=(aiGate,paper=true,hasList=true,state={})=>async q=>{
   return aiGate(q);
 };
 
+// The smart-wallet switch of the Desk, kept in the saved state: {on, list}. Entries of a traders.json file are added at every start;
+// with such a file the rule is on until the owner switches it off.
+export function smartStart(saved,fileList=[]){
+  const own=loadTraders(JSON.stringify(Array.isArray(saved?.list)?saved.list:[])).list;
+  const list=loadTraders(JSON.stringify([...own,...fileList])).list;
+  return {on:list.length>0&&(saved?saved.on===true:true),list};
+}
+// One change by the owner: {on:true|false}, {add:{address,name}} or {remove:address}. Returns {ok, say}; a wrong one changes nothing.
+export function smartEdit(s,c){
+  const no=say=>({ok:false,say}),yes=say=>({ok:true,say});
+  if(c?.on===true&&!s.list.length)return no('Add a wallet to follow first. Then switch it on.');
+  if(typeof c?.on==='boolean'){s.on=c.on;return yes(c.on?'On: the bot now buys only coins that a wallet you follow bought in the last 5 minutes. Expect fewer trades.':'Off: the bot no longer looks at who bought a coin.');}
+  if(c?.add){
+    const a=typeof c.add.address==='string'?c.add.address.trim():'';
+    if(!address(a))return no('That is not a Solana wallet address. Copy the whole address and try again.');
+    if(s.list.some(t=>t.address===a))return no('You already follow that wallet.');
+    if(s.list.length>=MAX_TRADERS)return no('You follow '+MAX_TRADERS+' wallets, the most allowed. Remove one first.');
+    s.list.push({name:(typeof c.add.name==='string'&&c.add.name.trim().slice(0,40))||a.slice(0,4)+'…'+a.slice(-4),address:a});
+    return yes('Wallet added.'+(s.on?'':' Press the switch to turn the rule on.'));
+  }
+  if(typeof c?.remove==='string'&&s.list.some(t=>t.address===c.remove)){
+    s.list=s.list.filter(t=>t.address!==c.remove);
+    if(s.on&&!s.list.length){s.on=false;return yes('Wallet removed. No wallet is left, so the switch is off now.');}
+    return yes('Wallet removed.');
+  }
+  return no('Nothing was changed.');
+}
+export const smartList=s=>s?.on?s.list:[]; // the wallets the rule uses now: none when it is off
+// How many of them bought this coin. null = the rule is off: then the AI gets no number, because "0 wallets" reads as a bad sign.
+export const smartCount=(coin,list)=>list.length?followed(coin,list).length:null;
+
+// The rule for one scan. count = followed wallets that bought the coin; rest = why the coin gets no turn, or null; mark = the coin with
+// that number on it (a fresh price row does not carry it), for the gate and the AI.
+export function smartRule(list,coins){
+  const by=new Map(coins.map(c=>[c.mint,c])),count=mint=>smartCount(by.get(mint),list);
+  return {count,rest:mint=>list.length&&!count(mint)?'no wallet you follow bought it':null,mark:q=>({...q,smart:count(q.mint)})};
+}
+
 // Followed wallets that BOUGHT this coin (top buyers and the last trades seen). A seller is not named.
 export function followed(c,traders){
   if(!c||!traders?.length)return [];

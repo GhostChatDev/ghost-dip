@@ -30,10 +30,12 @@ export const wordOf=id=>role(id).word;
 // The daily AI limit. The server sets it with AI_DAILY_USD (render.yaml); a book may carry its own `limit`. The spend
 // resets on each new day (UTC). An object with neither is the old $0.10 book (old saved states, old tests).
 export const aiDay=()=>new Date().toISOString().slice(0,10);
+// A dollar setting as typed: a number from 0 up (0 = no paid calls at all), else NaN. An empty one is not 0.
+const usdSetting=v=>v===undefined||String(v).trim()===''||!(Number(v)>=0)?NaN:Number(v);
 // `limit` on the book, else AI_DAILY_USD on the server, else the old $0.10 cap (an old saved state).
-export const aiLimitOf=o=>{const n=o?.limit??Number(process.env.AI_DAILY_USD);return Number.isFinite(n)&&n>0?n:0.10;};
+export const aiLimitOf=o=>{const n=o?.limit??usdSetting(process.env.AI_DAILY_USD);return Number.isFinite(n)&&n>=0?n:0.10;};
 // Every start: the daily limit comes from the server (AI_DAILY_USD, $0.50 by default), so a change on Render works next start.
-export function aiStartLimit(ai,env=process.env){const n=Number(env.AI_DAILY_USD);ai.limit=Number.isFinite(n)&&n>0?n:0.5;return ai.limit;}
+export function aiStartLimit(ai,env=process.env){const n=usdSetting(env.AI_DAILY_USD);ai.limit=Number.isFinite(n)?n:0.5;return ai.limit;}
 // The all-time AI cost never resets (the profit figures and the live gate use it). Old books start from their log.
 export function aiTotal(ai){if(!Number.isFinite(ai.total))ai.total=(ai.log??[]).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);return ai.total;}
 // Today's spend: a new day starts at zero. `total` (all-time) is never reset.
@@ -43,6 +45,7 @@ export function aiToday(ai){const d=aiDay();if(ai.day&&ai.day!==d)ai.spent=0;ai.
 export function aiRoom(ai){aiToday(ai);return Number((aiLimitOf(ai)-ai.spent).toFixed(6));}
 // Is the AI ready to be asked at all, and if not, why (shown on the desk card).
 export function aiState(ai,key){
+  if(ai.off&&ai.wait&&key)return {ok:false,why:ai.wait.why}; // the hosted desk after a failed call: it tries again by itself (aiRetry)
   if(ai.pending)return {ok:false,why:'Unknown charge from an earlier call: no entry until it is cleared'};
   if(!key)return {ok:false,why:'AI is off: no key on the server'};
   if(aiRoom(ai)<0.01)return {ok:false,why:'Daily AI limit reached: no entry today'};
@@ -63,15 +66,15 @@ export async function ask(ai,id,input,key,save,api=fetch){
   if(r.web)body.plugins=[{id:'web',max_results:2}];
   const data=await request('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(body)
-  },api);
+  },api,r.web?30000:20000); // a web search takes longer than a price; a cut-off answer is a charge without an answer
   const cost=data.usage?.cost;
   if(!Number.isFinite(cost)||cost<0)throw Error('Unknown charge');
   ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((aiTotal(ai)+cost).toFixed(6));
   const a=data.choices?.[0];
-  const said=typeof a?.message?.content==='string'?a.message.content.trim().toUpperCase():'';
+  const said=typeof a?.message?.content==='string'?a.message.content.trim().toUpperCase().replace(/^[\s*_"'`.!]+|[\s*_"'`.!]+$/g,''):''; // CLEAR. and **CLEAR** are CLEAR
   const pass=a?.finish_reason==='stop'&&said===r.word&&ai.spent<=aiLimitOf(ai);
   ai.log.push({...ai.pending,cost,input:data.usage.prompt_tokens,output:data.usage.completion_tokens,said:said.slice(0,20),pass});
-  ai.pending=null;save();
+  ai.pending=null;ai.fails=0;save();
   return pass;
 }
 

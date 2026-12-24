@@ -6,7 +6,7 @@ Live site (after GitHub Pages is on): `https://ghostchatdev.github.io/TradingBot
 
 ## How it trades
 
-1. **Scan.** Subscribes to new launches on the PumpPortal WebSocket and to the trades of each launch it is watching.
+1. **Scan.** Subscribes to new launches on the PumpPortal WebSocket, and to the trades of each launch it is watching on Solana's free public one.
 2. **Instant rejects.** Dev bought too much supply, one wallet too big, too many buys in the first 2 seconds (bundle/snipers), dev already sold, cap too high, already pumped, blocked words.
 3. **Buy signal**, after the watch window: enough unique buyers, enough SOL bought, buy/sell ratio, rise since launch within a range, cap within a range.
 4. **Risk gate.** Size per trade, max open trades, max SOL in play, new trades per minute, loss-streak pause, daily loss limit (stops the bot).
@@ -19,7 +19,7 @@ Every number is editable on the **Strategy** tab, with Conservative, Balanced an
 
 | Tool | Status |
 |---|---|
-| PumpPortal live feed (launches and trades) | built |
+| Live feed: launches from PumpPortal, trades from Solana's public socket (free, no key) | built |
 | Bonding-curve math (x·y=k) for fills and price impact | built |
 | Dev-wallet, unique-buyer, bundle and concentration tracking | built |
 | Filter and score engine | built |

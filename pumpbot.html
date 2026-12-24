@@ -124,7 +124,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 </svg>
 <header class="top">
   <a class="brand" href="#"><svg role="img" aria-label="Ghost logo"><use href="#ghostlogo"/></svg><span><b>Ghost<span>Pump</span> Bot</b><small>PUMP.FUN PAPER AUTO-TRADER</small></span></a>
-  <select class="inp" id="src" aria-label="Data source"><option value="live">Live pump.fun feed (PumpPortal)</option><option value="sim">Simulated launches (testing)</option></select>
+  <select class="inp" id="src" aria-label="Data source"><option value="live">Live pump.fun feed</option><option value="sim">Simulated launches (testing)</option></select>
   <button class="btn" id="feedBtn" type="button">Connect feed</button>
   <span class="chip" role="status"><span class="dot" id="feedDot"></span><span id="feedText">Feed off</span></span>
   <button class="btn pri" id="botBtn" type="button">Start bot</button>
@@ -173,7 +173,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="col">
       <section class="card play"><div class="chead"><h3>How the bot trades (its playbook)</h3><span class="sub">Updates with your settings</span></div><div class="cbody" id="playbook"></div></section>
       <section class="card"><div class="chead"><h3>Tools the bot uses</h3></div><div class="cbody"><ul class="tools">
-        <li><span class="ok">✓</span><span><b>Live data feed</b>: PumpPortal WebSocket with every new launch and each trade on the tokens being watched.</span></li>
+        <li><span class="ok">✓</span><span><b>Live data feed</b>: every new launch from PumpPortal's WebSocket, and each trade on the tokens being watched from Solana's public one. Free, no key.</span></li>
         <li><span class="ok">✓</span><span><b>Bonding-curve model</b>: constant-product math (x·y=k) for fills, so buys and sells include price impact.</span></li>
         <li><span class="ok">✓</span><span><b>Wallet tracker</b>: follows the dev wallet, counts unique buyers, spots early bundles and big single wallets.</span></li>
         <li><span class="ok">✓</span><span><b>Filter and score engine</b>: the entry rules on the left, applied to every launch.</span></li>
@@ -405,6 +405,7 @@ function createEngine(cfg, o = {}) {
     E.entries.push(now);
     E.pending.push({kind: 'buy', mint: t.mint, at: now + C().latencyMs, refMc: t.mc, size: C().size, why});
     t.status = 'entering'; t.reason = 'buying...';
+    if (manual) E.sub(t.mint); // the scanner may have dropped it: without its trades there is no stop loss
     log(`SIGNAL ${t.symbol} @ ${t.mc.toFixed(1)} SOL cap (${why})`);
     return null;
   }
@@ -472,7 +473,7 @@ function createEngine(cfg, o = {}) {
       if (move <= (be ? 0 : -c.sl)) { exitAll(p, now, be ? 'breakeven stop' : 'stop loss'); continue; }
       if (c.gradExitMc > 0 && p.mc >= c.gradExitMc) { exitAll(p, now, 'pre-graduation'); continue; }
       if (!p.tp1Done && c.tp1 > 0 && move >= c.tp1) { p.tp1Done = true; sellPart(p, now, p.tokens0 * c.tp1Sell / 100, 'TP1'); }
-      if (p.tp1Done && !p.tp2Done && c.tp2 > 0 && move >= c.tp2) { p.tp2Done = true; sellPart(p, now, p.tokens0 * c.tp2Sell / 100, 'TP2'); }
+      if ((p.tp1Done || !(c.tp1 > 0)) && !p.tp2Done && c.tp2 > 0 && move >= c.tp2) { p.tp2Done = true; sellPart(p, now, p.tokens0 * c.tp2Sell / 100, 'TP2'); }
       if (c.trail > 0 && peak >= c.trailArm && p.mc <= p.peakMc * (1 - c.trail / 100)) { exitAll(p, now, 'trailing stop'); continue; }
       if (now - p.opened >= c.maxHoldMin * 60000) { exitAll(p, now, 'time limit'); continue; }
       if (c.staleSec > 0 && now - p.lastTrade >= c.staleSec * 1000) { exitAll(p, now, 'no trades'); continue; }
@@ -580,10 +581,68 @@ function summary(e, startBal) {
 const KEY = 'ghost-pumpbot-v1', OFFLINE = /[?&]offline=1/.test(location.search), FEED = 'wss://pumpportal.fun/api/data';
 const App = {cfg: cleanCfg({}), eng: null, ws: null, src: 'live', feedOn: false, sim: null, simTimer: null, retry: 0, rtimer: null, feedState: 'off', sel: null, rec: [], recording: false, tab: 'live', bt: null, dirty: null};
 function wsSend(m) { const w = App.ws; if (w && w.readyState === 1) try { w.send(JSON.stringify(m)); } catch (e) { /* closing */ } }
+/* RPC-BEGIN: per-coin trades from Solana's public socket (free, no key). The same reader as launch.html; event layout as in pumplogs.mjs:
+   0..8 tag, 8 mint, 40 SOL, 48 tokens, 56 side, 57 trader, 89 time, 97 virtual SOL left, 105 virtual tokens left. */
+const PUMP_ID = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', TRADE_TAG = 'bddb7fd34ee661ee', RPC = 'wss://api.mainnet-beta.solana.com';
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58(bytes) { let n = 0n; for (const b of bytes) n = n * 256n + BigInt(b); let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; } let z = 0; while (z < bytes.length && bytes[z] === 0) z++; return '1'.repeat(z) + s; }
+function tradesFromLogs(logs, sig, now) {
+  const out = [], stack = [];
+  if (!Array.isArray(logs)) return out;
+  logs.forEach((line, i) => {
+    if (typeof line !== 'string') return;
+    const inv = /^Program ([1-9A-HJ-NP-Za-km-z]{32,44}) invoke \[\d+\]$/.exec(line);
+    if (inv) { stack.push(inv[1]); return; }
+    if (/^Program [1-9A-HJ-NP-Za-km-z]{32,44} (success|failed.*)$/.test(line)) { stack.pop(); return; }
+    if (!line.startsWith('Program data: ')) return;
+    let b; try { b = Uint8Array.from(atob(line.slice(14)), c => c.charCodeAt(0)); } catch (e) { return; }
+    if (b.length < 113 || stack[stack.length - 1] !== PUMP_ID) return;
+    const v = new DataView(b.buffer); let tag = '';
+    for (let k = 0; k < 8; k++) tag += v.getUint8(k).toString(16).padStart(2, '0');
+    if (tag !== TRADE_TAG || v.getUint8(56) > 1) return;
+    const sol = Number(v.getBigUint64(40, true)) / 1e9, tokens = Number(v.getBigUint64(48, true)) / 1e6;
+    const ts = Number(v.getBigInt64(89, true)) * 1000;
+    const vSol = Number(v.getBigUint64(97, true)) / 1e9, vTok = Number(v.getBigUint64(105, true)) / 1e6;
+    if (!(sol > 0) || !(tokens > 0) || !(vTok > 0) || !(ts > 0)) return;
+    // Market cap in SOL = price (virtual SOL over virtual tokens) times the 1,000,000,000 supply.
+    out.push({txType: v.getUint8(56) ? 'buy' : 'sell', mint: b58(b.subarray(8, 40)), marketCapSol: vSol / vTok * 1e9, vSolInBondingCurve: vSol, vTokensInBondingCurve: vTok, traderPublicKey: b58(b.subarray(57, 89)), solAmount: sol, tokenAmount: tokens, sig: sig + ':' + i, at: Math.min(ts, now)});
+  });
+  return out;
+}
+const rpc = {ws: null, subs: new Map(), req: new Map(), bySub: new Map(), seen: new Set(), next: 1, timer: null, retry: 0};
+const watched = () => [...new Set(App.eng.positions.map(p => p.mint).concat([...App.eng.tokens.values()].filter(t => t.status === 'watching' || t.status === 'entering').map(t => t.mint)))].filter(m => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m));
+function rpcSend(m) { const w = rpc.ws; if (w && w.readyState === 1) try { w.send(JSON.stringify(m)); } catch (e) { /* closing */ } }
+function rpcSub(mint) { if (!rpc.ws) { if (!rpc.timer) rpcOpen(); return; } if (rpc.ws.readyState !== 1 || rpc.subs.has(mint)) return; const id = rpc.next++; rpc.subs.set(mint, null); rpc.req.set(id, mint); rpcSend({jsonrpc: '2.0', id, method: 'logsSubscribe', params: [{mentions: [mint]}, {commitment: 'confirmed'}]}); }
+function rpcUnsub(mint) { const id = rpc.subs.get(mint); rpc.subs.delete(mint); if (id != null) { rpc.bySub.delete(id); rpcSend({jsonrpc: '2.0', id: rpc.next++, method: 'logsUnsubscribe', params: [id]}); } }
+function rpcOpen() {
+  clearTimeout(rpc.timer); rpc.timer = null; if (!App.feedOn || App.src !== 'live' || OFFLINE) return;
+  let ws; try { ws = new WebSocket(RPC); } catch (e) { return; }
+  rpc.ws = ws;
+  ws.onopen = () => { rpc.retry = 0; watched().forEach(rpcSub); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.id != null && rpc.req.has(m.id)) {
+      const mint = rpc.req.get(m.id); rpc.req.delete(m.id); if (!Number.isInteger(m.result)) { rpc.subs.delete(mint); return; }
+      if (rpc.subs.has(mint)) { rpc.subs.set(mint, m.result); rpc.bySub.set(m.result, mint); } else rpcSend({jsonrpc: '2.0', id: rpc.next++, method: 'logsUnsubscribe', params: [m.result]}); // dropped before the answer came
+      return;
+    }
+    const v = m.method === 'logsNotification' && m.params && m.params.result && m.params.result.value;
+    if (!v || v.err || typeof v.signature !== 'string') return;
+    for (const t of tradesFromLogs(v.logs, v.signature, Date.now())) {
+      if (rpc.seen.has(t.sig) || !App.eng.tokens.has(t.mint)) continue;
+      rpc.seen.add(t.sig); if (rpc.seen.size > 5000) rpc.seen.delete(rpc.seen.values().next().value);
+      onMsg(t);
+    }
+  };
+  ws.onclose = () => { if (rpc.ws !== ws) return; rpcClear(); if (App.feedOn && App.src === 'live') rpc.timer = setTimeout(rpcOpen, Math.min(30000, 1000 * 2 ** rpc.retry++)); };
+}
+function rpcClear() { rpc.ws = null; rpc.subs.clear(); rpc.req.clear(); rpc.bySub.clear(); }
+function rpcClose() { clearTimeout(rpc.timer); rpc.timer = null; const w = rpc.ws; rpcClear(); if (w) try { w.close(); } catch (e) { /* closed */ } }
+/* RPC-END */
 function makeEngine() {
   return createEngine(App.cfg, {
-    sub: mint => { if (App.src === 'live') wsSend({method: 'subscribeTokenTrade', keys: [mint]}); },
-    unsub: mint => { if (App.src === 'live') wsSend({method: 'unsubscribeTokenTrade', keys: [mint]}); }
+    sub: mint => { if (App.src === 'live') rpcSub(mint); },
+    unsub: mint => { if (App.src === 'live') rpcUnsub(mint); }
   });
 }
 function load() {
@@ -614,8 +673,7 @@ function connect() {
   ws.onopen = () => {
     App.retry = 0; setFeed('live');
     wsSend({method: 'subscribeNewToken'});
-    const keys = [...new Set(App.eng.positions.map(p => p.mint).concat([...App.eng.tokens.values()].filter(t => t.status === 'watching').map(t => t.mint)))];
-    if (keys.length) wsSend({method: 'subscribeTokenTrade', keys});
+    if (!rpc.ws) rpcOpen();
   };
   ws.onmessage = ev => { let d; try { d = JSON.parse(ev.data); } catch (e) { return; } onMsg(d); };
   ws.onclose = () => {
@@ -627,7 +685,7 @@ function connect() {
 function disconnect() {
   App.feedOn = false; clearInterval(App.simTimer); App.sim = null; clearTimeout(App.rtimer);
   const w = App.ws; App.ws = null; if (w) try { w.close(); } catch (e) { /* closed */ }
-  setFeed('off');
+  rpcClose(); setFeed('off');
 }
 
 /* ============ charts ============ */

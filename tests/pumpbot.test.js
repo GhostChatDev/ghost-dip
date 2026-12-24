@@ -161,6 +161,43 @@ const root = path.join(__dirname, '..');
       await mob.click(`[data-tab=${tab}]`);
       check(await mob.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `mobile ${tab} tab does not scroll sideways`);
     }
+    // The live feed: launches from PumpPortal, trades of the watched coins from Solana's public socket (free, no key).
+    const live = await browser.newPage(); live.on('pageerror', e => errors.push(e.message));
+    await live.addInitScript(() => {
+      window.socks = [];
+      window.WebSocket = class { constructor(u) { this.u = u; this.readyState = 0; this.sent = []; socks.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 0); } send(m) { this.sent.push(JSON.parse(m)); } close() { this.readyState = 3; this.onclose && this.onclose(); } };
+    });
+    await live.goto(url.replace('?offline=1', '')); await live.waitForFunction(() => window.PumpBot);
+    const L = await live.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), mint = '4Nd1mYwJ1Qw7h3Cz9pXfVtK2sBgRkLmN8uEyTaHcDvZx', B = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz', out = {};
+      const bytes = s => { let n = 0n; for (const c of s) n = n * 58n + BigInt(B.indexOf(c)); const o = new Uint8Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+      const logs = (m, sol, buy) => { const b = new Uint8Array(113), v = new DataView(b.buffer); b.set([0xbd, 0xdb, 0x7f, 0xd3, 0x4e, 0xe6, 0x61, 0xee]); b.set(bytes(m), 8); v.setBigUint64(40, BigInt(sol * 1e9), true); v.setBigUint64(48, 5000000000000n, true); b[56] = buy ? 1 : 0; b.set(new Uint8Array(32).fill(7), 57); v.setBigInt64(89, BigInt(Math.floor(Date.now() / 1000)), true); v.setBigUint64(97, 31000000000n, true); v.setBigUint64(105, 1040000000000000n, true);
+        return ['Program 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P invoke [1]', 'Program data: ' + btoa(String.fromCharCode(...b)), 'Program 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P success']; };
+      if (!PumpBot.App.feedOn) PumpBot.connect();
+      await wait(50); const portal = socks.find(s => s.u.includes('pumpportal'));
+      portal.onmessage({data: JSON.stringify({txType: 'create', mint, name: 'x', symbol: 'X', traderPublicKey: 'dev', initialBuy: 1e6, solAmount: .1, vSolInBondingCurve: 30, vTokensInBondingCurve: 1073000000, marketCapSol: 28})});
+      await wait(50); const rpc = socks.find(s => s.u.includes('solana'));
+      out.paid = socks.some(s => s.sent.some(m => m.method === 'subscribeTokenTrade'));
+      const ask = rpc && rpc.sent.find(m => m.method === 'logsSubscribe'); out.asked = !!ask && ask.params[0].mentions[0] === mint;
+      if (ask) { rpc.onmessage({data: JSON.stringify({id: ask.id, result: 9})}); rpc.onmessage({data: JSON.stringify({method: 'logsNotification', params: {subscription: 9, result: {value: {err: null, signature: 's1', logs: logs(mint, 0.5, true)}}}})}); rpc.onmessage({data: JSON.stringify({method: 'logsNotification', params: {subscription: 9, result: {value: {err: null, signature: 's1', logs: logs(mint, 0.5, true)}}}})}); }
+      const t = PumpBot.App.eng.tokens.get(mint); out.buyers = t.buyers.size; out.vol = t.buyVol; out.cap = Math.round(t.mc * 100) / 100;
+      if (rpc) { const n = () => socks.filter(s => s.u.includes('solana')).length, had = n(); rpc.close(); portal.onmessage({data: JSON.stringify({txType: 'create', mint: mint.replace('4N', '5N'), name: 'y', symbol: 'Y', traderPublicKey: 'dev2', initialBuy: 1e6, solAmount: .1, vSolInBondingCurve: 30, vTokensInBondingCurve: 1073000000, marketCapSol: 28})}); await wait(100); out.calm = n() === had; await wait(1300); const again = socks.filter(s => s.u.includes('solana')).at(-1); out.again = again !== rpc && again.sent.some(m => m.method === 'logsSubscribe'); }
+      return out;
+    });
+    check(!L.paid && L.asked, 'live feed asks the free Solana socket for the trades of a watched launch, never the paid stream');
+    check(L.buyers === 1 && L.vol === 0.5 && L.cap === 29.81, 'a trade on the chain reaches the bot once: buyer, volume and cap');
+    check(L.calm, 'a new launch does not skip the wait before the trade socket is opened again');
+    check(L.again, 'a closed trade socket is opened again and watches the same launch');
+    const more = await live.evaluate(() => {
+      let clock = 1e12; const P = PumpBot, subs = [], mk = x => P.createEngine(P.cleanCfg(Object.assign({}, P.DEFAULTS, {latencyMs: 0, staleSec: 0, sl: 90, trail: 0, prio: 0, maxDevPct: 5}, x)), {now: () => clock, sub: m => subs.push(m)});
+      const K = 30 * 1073000000, at = mc => { const vS = Math.sqrt(K * mc / 1e9); return {vSolInBondingCurve: vS, vTokensInBondingCurve: K / vS, marketCapSol: mc}; };
+      const run = (e, m, dev) => { e.start(); e.ingest(Object.assign({txType: 'create', mint: m, name: m, symbol: m, traderPublicKey: 'd', initialBuy: dev, solAmount: .1}, at(28))); };
+      const a = mk({}); run(a, 'REJ', 300e6); const before = subs.length; a.buyNow('REJ');
+      const b = mk({tp1: 0, tp2: 50, tp2Sell: 25}); run(b, 'TP', 1e6); b.buyNow('TP'); clock += 10; b.tick(clock); clock += 1000; b.ingest(Object.assign({txType: 'buy', mint: 'TP', traderPublicKey: 'z', solAmount: 5, tokenAmount: 1e6}, at(60))); b.tick(clock); clock += 10; b.tick(clock);
+      const p = b.positions[0]; return {resub: subs.length > before && subs.at(-1) !== undefined && subs.slice(before).includes('REJ'), tp2: !!p && p.left < p.tokens0};
+    });
+    check(more.resub, 'a coin bought by hand after the scanner dropped it is watched again');
+    check(more.tp2, 'with take profit 1 off, take profit 2 still sells');
     check(errors.length === 0, 'no uncaught errors: ' + errors.join(' | '));
     console.log(`ALL ${passed} PUMP BOT CHECKS PASSED`);
   } finally {

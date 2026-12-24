@@ -10,6 +10,16 @@ const num=Number.isFinite;
 const round=n=>num(n)?Number(n.toFixed(6)):null;
 const key=p=>p?p.mint+':'+p.time:'';
 
+// The paper account's starting money. An account that began with the old $55 gets the difference once: in every paper book, and in the
+// saved value line too, so money paid in never looks like profit. Trades, profit and the real-money gate do not change.
+export function paperMoney(state,usd,old=55){
+  const start=b=>b.cash+(b.pos?.cost??0)-closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee).reduce((a,t)=>a+t.net,0);
+  if(Math.abs(start(state.paper)-old)>0.01||Math.abs(usd-old)<=0.01)return false;
+  const add=usd-old;
+  for(const b of [state.paper,state.rules,...Object.values(state.tests?.books??{})])if(b){b.cash+=add;if(Number.isFinite(b.startCash))b.startCash+=add;}
+  for(const p of state.history??[]){p.cash=round(p.cash+add);p.total=round(p.total+add);}
+  return true;
+}
 // Keeps the last price seen for the open position of one book, so a restart still values it.
 function mark(state,name,pos,price,now){
   const marks=state.marks??(state.marks={});
@@ -37,11 +47,20 @@ export function record(state,{now=Date.now(),running=false,price=null,botOn=fals
 function thin(list,now){
   const from=now-2*DAY;
   const kept=list.filter((p,i)=>p.t>=from||!(list[i+1]?.t<from&&Math.floor(list[i+1].t/HOUR)===Math.floor(p.t/HOUR)));
-  return kept.slice(-MAX_POINTS);
+  return kept.length>MAX_POINTS?[kept[0],...kept.slice(1-MAX_POINTS)]:kept; // the first point stays: "all" starts there
 }
 
-// At most `max` points, evenly spread, the first and the last always kept.
-const sample=(list,max)=>list.length<=max?list:Array.from({length:max},(_,i)=>list[Math.round(i*(list.length-1)/(max-1))]);
+// At most `max` points, evenly spread over the time, the first and the last always kept.
+function sample(list,max){
+  if(list.length<=max)return list;
+  const from=list[0].t,step=(list.at(-1).t-from)/(max-1),out=[list[0]];let i=0;
+  for(let k=1;k<max;k++){
+    const at=from+k*step;while(i<list.length-1&&Math.abs(list[i+1].t-at)<=Math.abs(list[i].t-at))i++;
+    if(out.at(-1)!==list[i])out.push(list[i]);
+  }
+  if(out.at(-1)!==list.at(-1))out.push(list.at(-1));
+  return out;
+}
 
 // The numbers of one line. High, low and drawdown use every point, not just the ones sent to the page.
 function line(all){

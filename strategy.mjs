@@ -1,4 +1,4 @@
-import {pipeline,aiRoom,aiLimitOf,aiToday,aiState,aiTotal} from './roles.mjs';
+import {ROLES,pipeline,aiRoom,aiLimitOf,aiToday,aiState,aiTotal} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 export const positive=x=>Number.isFinite(x)&&x>0;
@@ -11,9 +11,9 @@ export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now
 export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,stopLossPct:8};
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
 export function rollover(b){if(b.day!==day()){b.day=day();b.daily=0;}}
-export async function request(url,options={},api=fetch){
-  const res=await api(url,{...options,redirect:'error',signal:AbortSignal.timeout(8000)});
-  if(!res.ok)throw Error('Service unavailable');
+export async function request(url,options={},api=fetch,ms=8000){
+  const res=await api(url,{...options,redirect:'error',signal:AbortSignal.timeout(ms)});
+  if(!res.ok)throw Object.assign(Error('Service unavailable'),{status:res.status});
   return res.json();
 }
 export async function scan(mints=[],api=fetch,held=false){
@@ -31,7 +31,7 @@ export async function scan(mints=[],api=fetch,held=false){
     r.quoteToken?.address==='So11111111111111111111111111111111111111112').map(r=>({
       mint:r.baseToken.address,cap:r.marketCap,price:Number(r.priceUsd),native:Number(r.priceNative),at,
       // DEX Screener gives no trade time: `at` is when WE fetched it, so the price age is unknown.
-      fetchedAt:at,priceAge:'unknown',dex:r.dexId,liq:Number(r.liquidity?.usd)||0,
+      fetchedAt:at,priceAge:'unknown',dex:r.dexId,liq:Number(r.liquidity?.usd)||0,...(typeof r.baseToken.name==='string'?{name:r.baseToken.name.slice(0,60)}:{}),
       buys:r.txns?.m5?.buys,sells:r.txns?.m5?.sells,change:r.priceChange?.m5,volume:r.volume?.m5
     })).filter(valid);
   const best=new Map();
@@ -66,11 +66,11 @@ export async function review(ai,q,key,save,api=fetch){
 // Code still sizes and places the order. A used-up allowance makes no entry: no model can be asked, so the pipeline fails.
 // A timeout or unknown charge turns AI off (the charge is kept) and rules-only carries on until `ai clear` and `ai on`:
 // that is what test 5a in tests/safety.test.mjs, on the main branch, requires. AI never switched on is the rules-only start (plan.md).
-// With `strict` (the hosted desk, AI on): off, failed or over the limit means NO buy. A timeout turns AI off and the
-// unknown charge is kept. The old rules-only path (test 5a) stays for the terminal.
+// With `strict` (the hosted desk, AI on): off, failed or over the limit means NO buy. A failure turns the AI off for a short
+// while (aiFailed, aiRetry): the hosted desk has no terminal for `ai clear`, so it must come back by itself. The old rules-only path (test 5a) stays for the terminal.
 export function gate(ai,key,save,paid,api=fetch,strict=false){
   return async q=>{
-    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api).catch(()=>{ai.off=true;save();return {pass:false};})).pass;}
+    if(strict){if(!paid()||!aiState(ai,key).ok)return false;return (await pipeline(ai,q,key,save,api).catch(e=>{aiFailed(ai,e);save();return {pass:false};})).pass;}
     if(!paid()||ai.off)return true;
     try{return (await pipeline(ai,q,key,save,api)).pass;}
     catch{ai.off=true;save();return false;}
@@ -81,6 +81,31 @@ export function clearAi(ai){
   if(!ai.pending)return false;
   ai.spent=Number((ai.spent+0.01).toFixed(6));ai.total=Number((aiTotal(ai)+0.01).toFixed(6));ai.pending=null;ai.off=true;return true;
 }
+// A failed call on the hosted desk. OpenRouter turned it down before a model ran (these statuses): nothing was charged. Any other
+// failure: the charge is unknown and stays pending. Either way the AI rests, longer after each failure in a row, at most 10 minutes.
+const TURNED_DOWN={401:'OpenRouter refused the AI key: check the key',402:'OpenRouter has no credit left: add credit there',403:'OpenRouter refused the AI key: check the key',429:'The AI is busy (too many calls)'};
+export function aiFailed(ai,e,now=Date.now()){
+  const no=TURNED_DOWN[e?.status];
+  if(no)ai.pending=null;
+  ai.fails=(ai.fails??0)+1;ai.off=true;
+  ai.wait={until:now+(no&&e.status!==429?10:Math.min(10,2**(ai.fails-1)))*60000,status:e?.status??null,why:(no??'The AI did not answer')+'. No entry now; it tries again by itself within 10 minutes'};
+}
+// After the rest (or at once with `boot`: a restart, or a new key) the AI may be asked again. An unknown charge is booked
+// first, so the daily limit still holds. Call it only while no AI call is running.
+export function aiRetry(ai,{now=Date.now(),boot=false}={}){
+  if(!ai.pending&&!ai.off)return false;
+  if(!boot&&now<(ai.wait?.until??(ai.pending?.at??0)+60000))return false;
+  if(ai.pending){
+    // Nobody tells the cost of a cut-off call, so it is booked high: the most this step ever cost, at least 5 cents with a web search.
+    const id=ai.pending.role,r=ROLES.find(x=>x.id===id),cost=Math.max(r&&!r.web?0.02:0.05,...(ai.log??[]).filter(x=>x?.role===id&&Number.isFinite(x.cost)).map(x=>x.cost));
+    aiTotal(ai);ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((ai.total+cost).toFixed(6));ai.pending=null;
+  }
+  ai.off=false;ai.wait=null;if(boot)ai.fails=0;return true;
+}
+// The owner's desk key makes room for the server's own key only when OpenRouter refused that very key (`asked` = the key used last).
+export const refusedKey=(ai,userKey,asked,serverKey)=>ai.wait?.status===401&&!!userKey&&userKey===asked&&!!serverKey;
+// How long a coin rests after the AI's no: a scam warning 10 minutes, weak numbers 3 (they can get better).
+export const restMs=role=>(role==='research'?10:3)*60000;
 // The gate is strict whenever the server asked for the AI (hosted and GHOST_AI=on), key or no key: no AI, no buy.
 export const strictAi=(env,paid)=>env.GHOST_HOSTED==='on'&&(paid||env.GHOST_AI==='on');
 // The all-time AI cost for the desk and the profit figures (it never resets).
@@ -137,6 +162,8 @@ function paper(b,q,side,reason,r=RULES,quotes=null){
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
   b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
 }
+// Paper only: a coin nobody quotes any more is booked as a total loss, so the one-coin paper book can go on.
+export function writeOff(b,r=RULES){paper(b,{mint:b.pos.mint,price:1e-15},'sell','no price for 30 minutes: written off',r);b.stuck=null;return 'Sell: no price for 30 minutes, written off';}
 // After a losing sale a paper book does not buy that coin again for 60 minutes. A loss is what is left after the fees of both
 // sides, whatever the exit reason. Read from the book's own saved log, so it holds after a restart and in replay.
 // Returns the coins blocked now, with the time each block ends.

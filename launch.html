@@ -548,7 +548,7 @@ function render() {
 }
 
 /* ---------- Events ---------- */
-const guard = fn => ev => { try { fn(ev); } catch (e) { setMsg('tMsg', e.message, true); } render(); };
+const guard = (fn, box = 'tMsg') => ev => { try { fn(ev); } catch (e) { setMsg(box, e.message, true); } render(); };
 $('connectBtn').addEventListener('click', () => {
   if (App.wantFeed) disconnect(); else { App.wantFeed = true; setFeed('Connecting...'); connect(); }
   render();
@@ -582,7 +582,7 @@ $('manualForm').addEventListener('submit', ev => {
     rpcSync(); App.selected = p.mint;
     $('mSym').value = ''; $('mMc').value = ''; $('mMint').value = '';
     setMsg('mMsg', 'Added ' + sym + ' at cap ' + mc + ' SOL.');
-  })();
+  }, 'mMsg')();
 });
 $('resetBtn').addEventListener('click', guard(() => { App.paper = Paper.create(Date.now()); setMsg('tMsg', 'Paper account reset to 5 SOL.'); }));
 $('tRotate').addEventListener('change', () => { App.rotate = $('tRotate').checked; render(); });
