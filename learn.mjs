@@ -2,6 +2,7 @@
 // Pure code. It only READS the paper book, the rules-only book, the test books and the AI answers. It never changes a rule, a book or a
 // setting, never calls the network, and no trading code loads it. A line that is broken or has no partner is left out, never guessed.
 import {RULES} from './strategy.mjs';
+import {inPairs} from './held.mjs';
 
 export const FIRST_LOOK=50,GOOD_LOOK=200; // closed trades before the first suggestion, and before one is called more than an early sign
 const GROUP_MIN=20,HINT=2,CLEAR=3; // trades in a group before it is judged; how many times its own noise a difference must be
@@ -10,18 +11,18 @@ const good=f=>f?.mode==='paper'&&plus(f.time)&&plus(f.qty)&&plus(f.price)&&Numbe
 
 // A closed trade is a buy and the sale of the whole position after it. pct = the profit in percent of the money put in.
 function read(log){
-  const closed=[];let open=null;
-  for(const f of Array.isArray(log)?log:[]){
+  const closed=[];let open=null,opens=[];
+  for(const f of inPairs(log)){
     if(f?.mode!=='paper')continue;
-    if(!good(f)){open=null;continue;}
-    if(f.side==='buy'){open=f;continue;}
+    if(!good(f)){open=null;opens=[];continue;}
+    if(f.side==='buy'){open=f;opens.push(f);continue;}
     if(open&&f.side==='sell'&&f.mint===open.mint&&f.qty===open.qty){
       const cost=r6(open.qty*open.price+open.fee),back=r6(f.qty*f.price-f.fee),net=r6(back-cost);
       closed.push({mint:f.mint,in:open.time,out:f.time,held:f.time-open.time,cost,back,net,pct:r6(net/cost*100),fees:r6(open.fee+f.fee),why:f.reason,at:open.at??null});
     }
-    open=null;
+    open=null;opens=[];
   }
-  return {closed,open};
+  return {closed,opens}; // opens = the buys with no sale yet
 }
 export const closedTrades=log=>read(log).closed;
 
@@ -37,7 +38,7 @@ const score=(gap,se2)=>Math.abs(gap)<1e-6?0:se2>0?gap/Math.sqrt(se2):Math.sign(g
 const pc=n=>(n<0?'-':'+')+Math.abs(n).toFixed(1)+'%';
 
 const CAPS=[[0,10000,'$8k to $10k'],[10000,12000,'$10k to $12k'],[12000,Infinity,'$12k to $15k']];
-const RISES=[[-Infinity,15,'up less than 15%'],[15,40,'up 15% to 40%'],[40,Infinity,'up more than 40%']];
+const RISES=[[-Infinity,15,'up less than 15%'],[15,40,'up 15% to 40%'],[40,100,'up 40% to 100%'],[100,Infinity,'up more than 100%']];
 const bands=(list,key,set)=>set.map(([lo,hi,name])=>({name,list:list.filter(t=>Number.isFinite(t.at?.[key])&&t.at[key]>=lo&&t.at[key]<hi)})).filter(g=>g.list.length);
 
 function groupsOf(closed){
@@ -87,14 +88,15 @@ function refusedOf(state,asked){
   return {...total(list),say:x.n<GROUP_MIN||o.n<GROUP_MIN?'Too few to judge the AI':s<=-HINT?'Did worse than the other coins: the AI helped':s>=HINT?'Did better than the other coins: the AI was wrong':'No clear difference yet'};
 }
 export function learnView(state){
-  const {closed,open}=read(state.paper?.log),asked=answers(state.ai?.log),groups=groupsOf(closed),tips=tipsOf(state,closed,groups),n=closed.length;
+  const {closed,opens}=read(state.paper?.log),asked=answers(state.ai?.log),groups=groupsOf(closed),tips=tipsOf(state,closed,groups),n=closed.length;
   const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,t.in+1000);return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
+  const item=o=>({mint:o.mint,in:o.time,cost:r6(o.qty*o.price+o.fee),cap:o.at?.cap??null});
   const say=n<FIRST_LOOK?n+' of '+FIRST_LOOK+' trades for a first look. Too few to say what works: it can all be luck.'
     :(tips.length?'A first look at '+n+' trades.':'No difference is big enough yet to change a rule ('+n+' trades).')
       +(n<GOOD_LOOK?' It can still be luck: '+GOOD_LOOK+' trades give a better picture.':tips.some(t=>!t.sure)?' EARLY means that it can still be luck.':'');
   return {
     journal:{...total(closed),fees:r6(closed.reduce((a,t)=>a+t.fees,0)),
-      open:open?{mint:open.mint,in:open.time,cost:r6(open.qty*open.price+open.fee),cap:open.at?.cap??null}:null,
+      open:opens.length?item(opens.at(-1)):null,opens:opens.map(item), // open = the newest one
       rows:closed.slice(-NEWEST).reverse().map(t=>({mint:t.mint,in:t.in,out:t.out,held:t.held,cost:t.cost,net:t.net,pct:t.pct,cap:t.at?.cap??null,why:whyText(t.why),ai:aiOf(t)}))},
     learned:{closed:n,need:n<FIRST_LOOK?FIRST_LOOK:GOOD_LOOK,say,tips,refused:refusedOf(state,asked),
       groups:groups.map(g=>({id:g.id,title:g.title,rows:g.rows.map(r=>({name:r.name,...total(r.list)}))}))}

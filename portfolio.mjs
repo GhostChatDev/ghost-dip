@@ -1,6 +1,7 @@
 // The desk's value over time, and what GET /portfolio returns. Pure code: no network, no wallet.
 // Every number comes from the saved books and the prices the worker saw. A value that is not known is null.
 import {RULES} from './strategy.mjs';
+import {heldOf,inPairs} from './held.mjs';
 
 export const MAX_POINTS=5000,VIEW_POINTS=300;
 const MIN=60000,HOUR=3600000,DAY=86400000;
@@ -13,7 +14,7 @@ const key=p=>p?p.mint+':'+p.time:'';
 // The paper account's starting money. An account that began with the old $55 gets the difference once: in every paper book, and in the
 // saved value line too, so money paid in never looks like profit. Trades, profit and the real-money gate do not change.
 export function paperMoney(state,usd,old=55){
-  const start=b=>b.cash+(b.pos?.cost??0)-closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee).reduce((a,t)=>a+t.net,0);
+  const start=b=>b.cash+heldOf(b).reduce((n,p)=>n+p.cost,0)-closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee).reduce((a,t)=>a+t.net,0);
   if(Math.abs(start(state.paper)-old)>0.01||!(usd>old&&Number.isFinite(usd)))return false; // only ever paid in: a badly typed setting changes nothing
   const add=usd-old;
   for(const b of [state.paper,state.rules,...Object.values(state.tests?.books??{})])if(b){b.cash+=add;if(Number.isFinite(b.startCash))b.startCash+=add;}
@@ -27,16 +28,30 @@ function mark(state,name,pos,price,now){
   return pos&&marks[name]?.mint===pos.mint?marks[name].price:null;
 }
 
+// The second and third coin of the paper book: their last prices are kept by coin. Returns what those coins are worth.
+function markMore(state,prices,now){
+  const old=state.marks?.more??{},more={};let value=0;
+  for(const p of state.paper.more??[]){
+    const price=num(prices[p.mint])&&prices[p.mint]>0?prices[p.mint]:null;
+    const m=price?{price,at:now}:old[p.mint]??(state.marks?.paper?.mint===p.mint?state.marks.paper:null);
+    if(m)more[p.mint]={price:m.price,at:m.at};
+    value+=p.qty*(m?.price??p.price);
+  }
+  if(Object.keys(more).length)(state.marks??={}).more=more;else if(state.marks)delete state.marks.more;
+  return value;
+}
 // Adds a point: once a minute while running, and at every open and close. Returns true when a point was added.
-export function record(state,{now=Date.now(),running=false,price=null,botOn=false,botUsdc=null,botPrice=null}={}){
+export function record(state,{now=Date.now(),running=false,price=null,prices={},botOn=false,botUsdc=null,botPrice=null}={}){
   const pos=state.paper.pos,last=state.history?.at(-1);
-  const known=mark(state,'paper',pos,price,now);
+  // A coin that moved up to the first place brings its own last price along.
+  const own=price??(pos&&state.marks?.paper?.mint!==pos.mint?state.marks?.more?.[pos.mint]?.price:null)??null;
+  const known=mark(state,'paper',pos,own,now),rest=markMore(state,prices,now);
   mark(state,'bot',state.bot?.pos,botPrice,now);
-  const held=key(pos)+'|'+key(state.bot?.pos),traded=held!==(state.held??'|');
+  const held=heldOf(state.paper).map(key).join(',')+'|'+key(state.bot?.pos),traded=held!==(state.held??'|');
   if(!traded&&!(running&&(!last||now-last.t>=MIN)))return false;
   state.held=held;
   // With no price seen since the buy, the last known price is the price paid.
-  const value=pos?pos.qty*(known??pos.price):0;
+  const value=(pos?pos.qty*(known??pos.price):0)+rest;
   const point={t:now,cash:round(state.paper.cash),pos:round(value),total:round(state.paper.cash+value)};
   if(botOn&&num(botUsdc))point.bot=round(botUsdc);
   state.history=thin([...(state.history??[]),point],now);
@@ -84,7 +99,7 @@ function position(pos,price,unrealized){
 // Closed trades from a book's log (long only). `cost` and `back` say what a buy paid and what a sell returned.
 function closed(log,cost,back){
   const out=[];let buy=null;
-  for(const f of log??[]){
+  for(const f of inPairs(log)){
     if(f.side==='buy'){buy=f;continue;}
     if(!buy)continue;
     out.push({coin:f.mint,side:'long',entry:buy.price,exit:f.price,net:round(back(f)-cost(buy)),reason:f.reason??null,time:f.time});
@@ -112,6 +127,8 @@ export function portfolioView(state,range='all',{now=Date.now(),owner=false}={})
     // The same estimate the desk shows for an open paper position: sold now, after slippage and fees.
     q=>q*b.pos.qty*0.99*0.9775-0.02-b.pos.cost,
     closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee),state.ai?.total??((state.ai?.log??[]).some(x=>Number.isFinite(x?.cost))?Number((state.ai.log).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0).toFixed(6)):state.ai?.spent??0))};
+  // Every coin the paper book holds (`position` is the first of them).
+  out.positions=heldOf(b).map(p=>position(p,p===b.pos?at('paper',p):state.marks?.more?.[p.mint]?.price??null,q=>q*p.qty*0.99*0.9775-0.02-p.cost));
   if(owner&&state.bot){
     const bot=state.bot;
     out.bot=view(inRange.filter(p=>num(p.bot)).map(p=>({t:p.t,total:p.bot})),bot.pos,at('bot',bot.pos),

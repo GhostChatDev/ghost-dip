@@ -1,7 +1,8 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {day,valid,eligible,RULES,lossBlocks} from './strategy.mjs';
+import {day,valid,eligible,RULES,PAPER,lossBlocks} from './strategy.mjs';
+import {heldOf,inPairs} from './held.mjs';
 import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
@@ -28,34 +29,37 @@ export function feedLine(f){
   return 'Feed live: '+f.mints+' coins watched, last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'.';
 }
 // Why the first filter fails, in plain words (same numbers as eligible() in strategy.mjs).
-function failReason(q){
+function failReason(q,r){
   if(!(q.cap>=8000&&q.cap<=15000))return 'market cap is outside $8k–15k';
   if(!Number.isInteger(q.buys)||q.buys<15)return 'only '+q.buys+' buys in 5 minutes (needs 15)';
-  if(!(q.buys>=2*q.sells))return 'sells ('+q.sells+') are more than half the buys ('+q.buys+')';
+  if(!(q.buys>=r.buyRatio*q.sells))return r.buyRatio===2?'sells ('+q.sells+') are more than half the buys ('+q.buys+')':q.buys+' buys and '+q.sells+' sells (needs '+r.buyRatio+' buys for each sell)';
   if(!(q.change>0))return 'price is not rising';
-  if(q.change>60)return 'price already rose '+Math.round(q.change)+'% (max 60%)';
+  if(r.maxRise&&q.change>r.maxRise)return 'price already rose '+Math.round(q.change)+'% (max '+r.maxRise+'%)';
   if(!(q.volume>=500))return 'volume is only $'+Math.round(q.volume||0)+' (needs $500)';
   return 'does not pass the filter';
 }
 // Counts for the desk: how many coins have a fresh (5 s) price, how many sit in $8k–15k, and why the best one was not bought.
 // `decision` = {text,at}: the bot's own last answer from step() (for example "Quote changed"), shown as it is, never guessed.
+// The paper book has its own buy rules (PAPER); a real book keeps RULES. b.rules, when given, says it outright.
+const rulesOf=b=>b.rules??(b.mode==='live'?RULES:PAPER);
 export function picks(b,rows,feed,now=Date.now(),decision=null){
+  const r=rulesOf(b),held=heldOf(b);
   const age=q=>Number.isFinite(q.priceAt)?now-q.priceAt:null;
   const isFresh=q=>age(q)!==null&&age(q)>=-1000&&age(q)<=5000;
   const range=rows.filter(q=>q.cap>=8000&&q.cap<=15000);
   // Best candidate = the coin the bot can weigh furthest: passes the filter with a fresh price, then passes the filter
   // with an old price, then the rest; ties go to the most net buys.
-  const rank=q=>eligible(q)?(isFresh(q)?3:2):1;
-  const best=[...range].sort((a,c)=>rank(c)-rank(a)||((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
+  const rank=q=>eligible(q,r)?(isFresh(q)?3:2):1;
+  const best=range.filter(q=>!held.some(p=>p.mint===q.mint)).sort((a,c)=>rank(c)-rank(a)||((c.buys||0)-(c.sells||0))-((a.buys||0)-(a.sells||0)))[0]??null;
   const tag=best?best.mint.slice(0,6)+'…: ':'',lost=lossBlocks(b,now);
   let why;
-  if(b.pos)why='holding a coin: no new buys until it is sold';
+  if(held.length>=r.hold)why='holding '+(held.length>1?held.length+' coins':'a coin')+': no new buys until '+(held.length>1?'one':'it')+' is sold';
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
   else if(!feed.up)why='feed is down: no new buys';
   else if(!(b.cash>=10))why='cash is below $10: no new buys';
   else if(b.day===day()&&!(b.daily>-2))why='daily limit reached: no new buys today';
   else if(!best)why='no coin in the $8k–15k range right now';
-  else if(!eligible(best))why=tag+failReason(best);
+  else if(!eligible(best,r))why=tag+failReason(best,r);
   else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
   else if(lost.has(best.mint))why=tag+'sold at a loss less than 60 minutes ago, so it is skipped ('+Math.ceil((lost.get(best.mint)-now)/60000)+' min left)';
   else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
@@ -73,7 +77,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
 // Closed trades, wins, losses and net after fees of one paper book (the shadow rules-only book on the desk).
 function bookStats(b){
   let cost=0,net=0,closed=0,wins=0,losses=0;
-  for(const f of b.log){
+  for(const f of inPairs(b.log)){
     if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
     const n=f.qty*f.price-f.fee-cost;net+=n;closed++;if(n>0)wins++;else if(n<0)losses++;
   }
@@ -90,7 +94,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const since=rulesBook?.since??0;
   let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
   const asked=new Map();for(const x of aiLog)if(x?.mint)asked.set(x.mint,[...(asked.get(x.mint)??[]),x]); // the AI answers of each coin, in order
-  for(const fill of b.log){
+  for(const fill of inPairs(b.log)){
     fees+=fill.fee;
     if(fill.side==='buy'){
       cost=fill.price*fill.qty+fill.fee;
@@ -109,10 +113,12 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   }
   const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
-  const open=b.pos?(q?q.price*b.pos.qty*0.99*0.9775-0.02-b.pos.cost:null):0;
+  // Every coin the book holds, each with its own move and its value if it were sold now. The first one is b.pos.
+  const positions=heldOf(b).map(p=>{const x=rows.find(x=>valid(x)&&x.mint===p.mint);return {...p,move:x?(x.price/p.price-1)*100:null,open:x?x.price*p.qty*0.99*0.9775-0.02-p.cost:null};});
+  const open=positions.some(p=>p.open===null)?null:positions.reduce((n,p)=>n+p.open,0);
   // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
   // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.
-  const start=b.cash-realized+(b.pos?b.pos.cost:0);
+  const start=b.cash-realized+positions.reduce((n,p)=>n+p.cost,0);
   const aiCost=aiLog.reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0&&!(x.at<since)?x.cost:0),0);
   // AI on = the AI has answered. Then the live book is the AI-gated one (Rules+AI) and the rules-only book is the shadow book the
   // runner keeps on the same scans and quotes. Without a shadow book (an older saved state) the desk does not guess one.
@@ -132,24 +138,24 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // The coin the bot trades: the open position, else the last coin in the journal. Only this coin is shown by default.
   const traded=b.pos?.mint??b.log.at(-1)?.mint??null;
   const held=live.find(c=>c.mint===b.pos?.mint);
-  return {cash:b.cash,position:b.pos,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,wins,losses,
+  return {cash:b.cash,position:b.pos,positions,stuck:b.stuck??null,open,realized,fees,closed,week,month,drawdown,wins,losses,
     start,books,traded,
     // Price move of the open position against its entry price, in percent (null when there is no position or no price).
     move:b.pos&&q?(q.price/b.pos.price-1)*100:null,
     spark:held?.spark?.map(x=>x.p)??[],
-    roles:aiLog.slice(-15).reverse(),rules:RULES,mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
+    roles:aiLog.slice(-15).reverse(),rules:rulesOf(b),mode:b.mode??'paper',liveGate:b.liveGate??null,agent:'Ghost Dip',model:MODEL,
     // Was the paper book real, or luck? Pure code on the paper journal: it shows only, it gates nothing.
     proof:robustLine(robust(b.log)),proofOf:robust(b.log).verdict,
     // The reviewer seat reads the paper book only. In real mode `b` is the live book, so the paper journal and the
     // paper position come from the caller (paperLog, paperPos). A real position is never judged against the paper journal.
-    ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):b.pos);return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
+    ...(()=>{const a=audit(b.mode==='live'?(b.paperLog??[]):b.log,b.mode==='live'?(b.paperPos??null):heldOf(b));return {audit:auditLine(a),auditOk:a.ok&&a.lines>0};})(),
     today:b.day===day()?b.daily:0,curve:curve.slice(-100),journal:b.log.slice(-20).reverse(),fills:b.log.length,
     aiSpent:Number.isFinite(aiMeta.spent)?aiMeta.spent:null,aiLimit:Number.isFinite(aiMeta.limit)?aiMeta.limit:null,aiWhy:typeof aiMeta.why==='string'?aiMeta.why:'',aiOn:aiMeta.on===true,
     feedText:feedLine(feed),recordText:recLine(rec),picks:pk,picksText:pk.text,live:live.slice(0,60),liveTotal:live.length,liveMints:live.map(c=>c.mint),
     // Age of the last stream message, in seconds, from the feed's own stamp. null when there is no feed: never a guess.
     feedAgeSec:feed&&Number.isFinite(feed.lastMsgAt)&&feed.lastMsgAt>0?Math.max(0,Math.round((now-feed.lastMsgAt)/1000)):null,
     zone:sortZone(live,now).slice(0,40).map(c=>({...c,followed:followed(c,traders)})),traders:traders.length,traderScan:traderScan(live),
-    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q),smart:Number.isInteger(q.smart)?q.smart:null,
+    scan:rows.map(q=>({mint:q.mint,cap:q.cap,buys:q.buys,sells:q.sells,change:q.change,volume:q.volume,filter:eligible(q,rulesOf(b)),smart:Number.isInteger(q.smart)?q.smart:null,
       priceAge:Number.isFinite(q.priceAt)?Math.max(0,now-q.priceAt):'unknown',fetchedAt:q.fetchedAt??q.at}))};
 }
 

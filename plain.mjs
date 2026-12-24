@@ -13,15 +13,15 @@ const NO_BUY=[ // what the scan answered -> the short reason (counted per day) a
   [/^Limit reached/,()=>'money or day limit reached',()=>'The money or day limit is reached: no new buys for now.']];
 const matched=t=>{for(const [re,why,say] of NO_BUY){const m=re.exec(t);if(m)return {why:why(m),say:say(m)};}return null;};
 
-export function plainStatus({running=false,message='',aiWhy='',asking=false,rules=null}={}){
+export function plainStatus({running=false,message='',aiWhy='',asking=false,rules=null,held=0}={}){
   const m=String(message??'');let t;
   if(!running)return 'Stopped. '+(!m||/^(Paused|Ready|Stopped|Scanning|Watching|Holding)/.test(m)||matched(m)?'Press the round button to start.':sentence(m));
   if(asking)return 'Running. Asking the AI about a coin.';
   const ai=aiWhy?' No buys now: '+sentence(aiWhy)+(/no key on the server/.test(aiWhy)?' A key typed on the Desk is lost at every restart: save it in Render as OPENROUTER_API_KEY.':''):'',n=/^Watching (\d+) pairs/.exec(m),no=matched(m);
-  if(n)t='Checking '+n[1]+(n[1]==='1'?' coin.':' coins.')+(ai?'':' None fit the buy rules yet.');
+  if(n)t='Checking '+n[1]+(n[1]==='1'?' coin.':' coins.')+(ai?'':' None fit the buy rules yet.')+(held&&rules?.hold>1?' It holds '+held+' of '+rules.hold+' coins.':'');
   else if(no)t=ai&&/^Review/.test(m)?'A coin passed the buy rules, but the AI could not be asked.':no.say;
-  else if(m==='Holding')t='Holding a coin.'+(rules?' It sells by itself at +'+rules.takeProfitPct+'%, at −'+rules.stopLossPct+'% or after '+Math.round(rules.timeMs/60000)+' minutes.':'');
-  else if(/^STUCK POSITION/.test(m))t='The coin it holds has no price right now, so it cannot be sold yet. New buys wait.';
+  else if(m==='Holding')t=(held>1?'Holding '+held+' coins'+(held>=rules?.hold?', no place for more':'')+'.':'Holding a coin.')+(rules?(held>1?' Each one sells':' It sells')+' by itself at +'+rules.takeProfitPct+'%, at −'+rules.stopLossPct+'% or after '+Math.round(rules.timeMs/60000)+' minutes.':'');
+  else if(/^STUCK POSITION/.test(m))t=(held>1?'A coin it holds':'The coin it holds')+' has no price right now, so it cannot be sold yet. New buys wait.';
   else if(/^Data unavailable/.test(m))t='Price data did not answer. It tries again in a few seconds.';
   else if(/^Scanning/.test(m))t='Looking for coins.';
   else if(/^Buy: /.test(m))t='It just bought a coin.';
@@ -34,8 +34,8 @@ export function rulesLine(rows,r){
   const n=x=>Number.isFinite(x)?x:0,k=x=>'$'+x/1000+'k';let left=rows.filter(q=>n(q.price)>0);
   if(!left.length)return 'Buy rules now: No coins with a price yet';
   const out=[left.length+(left.length===1?' coin':' coins')];
-  for(const [say,ok] of [['in the '+k(r.capMin)+' to '+k(r.capMax)+' size',q=>q.cap>=r.capMin&&q.cap<=r.capMax],['with 15 buys',q=>q.buys>=15],['with 2 buys for each sell',q=>q.buys>=2*q.sells],
-    ['up 60% or less',q=>q.change>0&&q.change<=60],['with $500 traded',q=>q.volume>=500]]){left=left.filter(ok);out.push(left.length+' '+say);if(!left.length)break;}
+  for(const [say,ok] of [['in the '+k(r.capMin)+' to '+k(r.capMax)+' size',q=>q.cap>=r.capMin&&q.cap<=r.capMax],['with 15 buys',q=>q.buys>=15],['with '+r.buyRatio+' buys for each sell',q=>q.buys>=r.buyRatio*q.sells],
+    [r.maxRise?'up '+r.maxRise+'% or less':'going up',q=>q.change>0&&(!r.maxRise||q.change<=r.maxRise)],['with $500 traded',q=>q.volume>=500]]){left=left.filter(ok);out.push(left.length+' '+say);if(!left.length)break;}
   return 'Buy rules now: '+out.join(' → ')+(left.length?' (the price must also be higher than on the last scan)':'');
 }
 // How often each reason stopped a buy today. `w` is one small object: {day, n:{reason: times}}.
