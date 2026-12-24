@@ -639,6 +639,7 @@ $('signout').onclick=async()=>{
 // The same button beside the private message at the top. The answer and the wallet links are in the Account card, so go there first.
 $('signtop').onclick=async()=>{$('account').scrollIntoView({block:'center'});await $('signin').onclick();if(wallet)window.scrollTo(0,0);else $('account').scrollIntoView({block:'center'});};
 $('signinwc').onclick=async()=>{
+  if(!window.GhostWC&&document.readyState!=='complete'){$('who').textContent='One moment: this page is still loading its wallet part.';await new Promise(f=>addEventListener('load',f,{once:true}));}
   const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
   if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
   try{
@@ -725,6 +726,7 @@ const swapLine=o=>'Jupiter: '+o.usdc+' USDC → '+(o.tokens==null?'your coin (yo
 $('usdcgo').onclick=async()=>{
   const go=$('usdcgo');if(go.busy)return; // one tap, one order
   // Checked first, so nothing is opened on the server without a wallet to sign it: the order would only have to be dropped.
+  if(wallet&&!window.solanaWeb3&&document.readyState!=='complete'){$('usdcmsg').textContent='This page is still loading its wallet part. Try again in a moment. Nothing was prepared.';return;}
   if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent='Sign in with a wallet first: the swap is signed in your own wallet. Nothing was prepared.';return;}
   $('usdcmsg').textContent='Asking Jupiter for a swap…';
   // me = this tap. After a drop the button serves the next one, and a late answer of this wallet does nothing.
@@ -804,15 +806,15 @@ $('usdcgo').onclick=()=>{if(signed&&!wallet){$('usdcmsg').textContent='Tap Sign 
 load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
 // Computer and iPad: each card gets a lane and stands right under the card above it. The lanes are given out when the page opens, when cards come or
 // go, and when the screen changes, so a card never jumps to another lane under your finger; if one grows, only the cards under it move.
-let laneKey='',laneOf=[],laneN=0,touched=0,evened=0;
+let laneKey='',laneOf=[],laneN=0,touched=0,evened=0,row=2,rowAt=0; // row: a grid row is 2px, at 110% zoom a hair less (measured once per zoom)
 const longer=new Map(),two=c=>['walletgraph','bookscard','portfolio'].includes(c.id)?2:1; // longer: what a card got under its text; two: cards as wide as two lanes
 function place(){
   const box=$('walletgraph').parentElement,n=+getComputedStyle(box).getPropertyValue('--lanes')||1,gap=parseFloat(getComputedStyle(box).columnGap)||0,all=[...box.children];
   const pad=(c,px)=>{if((longer.get(c)||0)!==px){longer.set(c,px);c.style.paddingBottom=px?'calc(var(--pad) + '+px+'px)':'';}};
-  if(n<2){if(laneKey)for(const c of all){c.style.gridColumnStart=c.style.gridRow='';pad(c,0);}laneKey='';return;}
+  if(n<2){if(laneN)for(const c of all){c.style.gridColumnStart=c.style.gridRow='';pad(c,0);}laneN=0;laneKey='';return;}
   if(n!==laneN){for(const c of all)c.style.gridColumnStart=c.style.gridRow='';laneN=n;laneKey='';} // a lane that is gone would squeeze its cards, and they would be measured far too tall
   const cards=all.filter(c=>c.offsetHeight),key=[n,...cards.map(c=>c.id)].join(' '),end=Array(n).fill(0),top=(at,w)=>Math.max(...end.slice(at,at+w));
-  const tall=new Map(cards.map(c=>[c,Math.ceil((c.getBoundingClientRect().height-(longer.get(c)||0)+gap)/2)]));
+  const tall=new Map(cards.map(c=>[c,Math.ceil((c.getBoundingClientRect().height-(longer.get(c)||0)+gap)/row)]));
   if(key!==laneKey){ // the wide cards first, the rest in order into the shortest lane, and the last four from tall to short so the lanes end alike
     const rest=cards.filter(c=>two(c)<2),tail=rest.splice(-4).sort((a,b)=>tall.get(b)-tall.get(a));
     laneOf=[...cards.filter(c=>two(c)>1),...rest,...tail].map(c=>{const w=two(c);let at=0;for(let i=1;i+w<=n;i++)if(top(i,w)<top(at,w))at=i;end.fill(top(at,w)+tall.get(c),at,at+w);return [c,at];});
@@ -820,14 +822,16 @@ function place(){
   const last=[];
   for(const [c,at] of laneOf){const w=two(c),t=top(at,w);c.style.gridColumnStart=at+1;c.style.gridRow=(t+1)+' / span '+tall.get(c);end.fill(t+tall.get(c),at,at+w);for(let i=at;i<at+w;i++)last[i]=c;}
   // The last card of each lane gets room under its text, so all lanes end at one height. That is no change of the text, so it does not start this again.
-  const low=Math.max(...end);for(const c of all){const at=laneOf.find(l=>l[0]===c)?.[1],ends=last.includes(c)&&last.slice(at,at+two(c)).every(l=>l===c);pad(c,ends?(low-top(at,two(c)))*2:0);}
+  const low=Math.max(...end);for(const c of all){const at=laneOf.find(l=>l[0]===c)?.[1],ends=last.includes(c)&&last.slice(at,at+two(c)).every(l=>l===c);pad(c,ends?(low-top(at,two(c)))*row:0);}
+  if(rowAt!==devicePixelRatio){const r=box.getBoundingClientRect().height/low;if(r>1.9&&r<2.1){rowAt=devicePixelRatio;if(Math.abs(r-row)>.0004){row=r;place();}}}
 }
 // Somebody types in a card or looks at the live chart: no card may go to another lane now.
-const inUse=()=>!!$('gmbox').firstChild||!!document.activeElement&&!!document.activeElement.closest('.right');
+const inUse=()=>!!$('gmbox').firstChild||!!document.activeElement&&document.activeElement.matches('.right :is(input,textarea,select)');
 // Trades come in for hours and some cards grow. When a lane got a long empty end and nobody has touched the page for 30 seconds, the lanes are
 // given out again, at most every five minutes.
 function even(){if(!laneKey||document.hidden||inUse()||Date.now()-touched<30000||Date.now()-evened<300000||Math.max(0,...longer.values())<300)return;evened=Date.now();laneKey='';place();}
-if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);addEventListener('resize',place);for(const c of $('walletgraph').parentElement.children)eye.observe(c);
+if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);let wide=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;if(!inUse())laneKey='';}place();}); // turned or made smaller: as if it was opened that way
+  for(const c of $('walletgraph').parentElement.children)eye.observe(c);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!inUse()){laneKey='';place();}});
   for(const e of ['pointermove','pointerdown','wheel','keydown','scroll'])addEventListener(e,()=>{touched=Date.now();},{passive:true,capture:true});setInterval(even,5000);}
 // A phone lets a page in the background sleep. The bot is on the server and goes on; the page asks for the newest numbers as soon as it is seen again.

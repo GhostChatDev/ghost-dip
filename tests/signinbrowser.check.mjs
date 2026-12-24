@@ -130,6 +130,16 @@ test('S12. two wallets: a "no" in the first, or no answer for a minute, moves on
     assert.deepEqual(await page.evaluate(()=>window.asked),['solana','phantom'],how);await page.context().close();
   }
 });
+test('S26. a tap before the big wallet files have arrived: the page says that it is still loading and goes on by itself; it never says that something is missing',async()=>{
+  const wc=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc:{...usdc,wc:'example-id'},portfolio:()=>({points:[]})});let go;const held=new Promise(f=>{go=f;});
+  try{
+    const page=await (await browser.newContext(IPHONE)).newPage();await page.exposeFunction('signAs',m=>me.sign(Uint8Array.from(m)));
+    await page.route('**/vendor/*.js',async r=>{await held;await r.fulfill({contentType:'text/javascript',body:r.request().url().includes('walletconnect')?`window.GhostWC={WalletConnectWalletAdapter:class{constructor(){this.publicKey=null;}async connect(){this.publicKey={toString:()=>'${me.address}'};}async disconnect(){}async signMessage(m){return Uint8Array.from(await window.signAs([...m]));}}};`:'window.solanaWeb3={};'});});
+    await page.goto(wc.url,{waitUntil:'commit'});await page.locator('#signinwc').click({timeout:8000});await said(page,/still loading/);assert.doesNotMatch(await page.locator('#who').textContent(),/not installed/);
+    await page.evaluate(()=>{wallet={publicKey:null};const b=document.getElementById('usdcgo');b.disabled=false;b.click();});await page.waitForFunction(()=>/still loading.*Nothing was prepared/.test(document.getElementById('usdcmsg').textContent),null,{timeout:4000});await page.evaluate(()=>{wallet=null;});
+    go();await said(page,/^signed in/);await page.context().close();
+  }finally{go();wc.server.close();}
+});
 test('S13. WalletConnect: after a wallet that is not the owner, the next tap asks for a wallet anew',async()=>{
   const wc=await desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc:{...usdc,wc:'example-id'},portfolio:()=>({points:[]})}),people=[other,me];
   try{
