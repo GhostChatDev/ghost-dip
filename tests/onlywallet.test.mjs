@@ -20,7 +20,7 @@ test('W1. canStart: with an owner wallet set, only that wallet starts the paper 
 
 const worker=async(t,env)=>{
   const dir=mkdtempSync(join(tmpdir(),'gd-only-'));
-  const child=spawn(process.execPath,['runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),
+  const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),
     GHOST_DATA_DIR:dir,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'off',TRADING_MODE:'paper',SOLANA_RPC_URL:'http://127.0.0.1:9',GHOST_ADMIN_KEY:LINK,...env}});
   t.after(()=>{child.kill('SIGKILL');rmSync(dir,{recursive:true,force:true});});
   let out='';
