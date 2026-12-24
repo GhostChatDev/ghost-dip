@@ -85,7 +85,7 @@ const traders=loadTraders(fs.existsSync(traderFile)?fs.readFileSync(traderFile,'
 if(traders.error)console.log('[PAPER USD] No followed wallets: '+traders.error+'.');
 else console.log('[PAPER USD] Following '+traders.list.length+' wallet(s)'+(traders.skipped?', '+traders.skipped+' entry skipped (invalid or over 20)':'')+'.');
 // Recorder (upgrade 1): every event the feed accepts and every scan is saved in ~/.ghost-pump/record/ for replay.mjs.
-// GHOST_RECORD=off turns it off. The cap is GHOST_RECORD_CAP_BYTES (default 2 GB). A write error never stops the bot.
+// GHOST_RECORD=off turns it off. The cap is GHOST_RECORD_CAP_BYTES (default 500 MB). A write error never stops the bot.
 const capEnv=Number(env.GHOST_RECORD_CAP_BYTES);
 const recorder=env.GHOST_RECORD==='off'?null:createRecorder({dir:join(dir,'record'),capBytes:Number.isFinite(capEnv)&&capEnv>0?capEnv:DEFAULT_CAP});
 bootMarker(recorder); // a crash records no Stop: every start says "stopped" until the first scan
