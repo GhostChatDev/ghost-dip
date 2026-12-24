@@ -42,7 +42,8 @@ async function decimalsOf(mint,api){
 export async function prepare({owner,mint,usd,spentToday,open},key,api=fetch){
   if(!key)return {ok:false,why:'JUPITER_API_KEY is not set on the server'};
   const why=refuse({owner,mint,usd,spentToday,open});if(why)return {ok:false,why};
-  const q=new URLSearchParams({inputMint:USDC,outputMint:mint,amount:String(Math.round(usd*1e6)),taker:owner,swapMode:'ExactIn',slippageBps:String(LIMITS.slippageBps)});
+  const q=new URLSearchParams({inputMint:USDC,outputMint:mint,amount:String(Math.round(usd*1e6)),taker:owner,swapMode:'ExactIn',slippageBps:String(LIMITS.slippageBps),
+    excludeRouters:'jupiterz,dflow,okx'}); // as the bot: a market maker's route needs a second signature that only Jupiter's own send adds
   let o;const asked=decimalsOf(mint,api); // beside the Jupiter call, so it costs no extra time
   try{const res=await api(JUP+'?'+q,{headers:{'x-api-key':key},signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error();o=await res.json();}catch{return {ok:false,why:'Jupiter is unavailable'};}
   const bad=checkOrder(o,{owner,mint,usd});if(bad)return {ok:false,why:bad};
@@ -65,5 +66,5 @@ export function receipt(tx,{owner,mint}={}){
   const usdc=held(m.preTokenBalances,owner,USDC)-held(m.postTokenBalances,owner,USDC);
   const qty=held(m.postTokenBalances,owner,mint)-held(m.preTokenBalances,owner,mint);
   if(!(usdc>0)||!(qty>0))return null;
-  return {usdc:Number(usdc.toFixed(6)),qty:Number(qty.toFixed(6)),feeLamports:Number.isFinite(m.fee)?m.fee:null};
+  return {usdc:Number(usdc.toFixed(6)),qty:Number(qty.toFixed(9)),feeLamports:Number.isFinite(m.fee)?m.fee:null};
 }

@@ -170,7 +170,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>
 </div></main>
-<footer class="sub" id="foot">Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.</footer>
+<footer class="sub" id="foot">The bot trades on paper only: simulated fills. The USDC buy card is real money, signed in your own wallet. Not financial advice.</footer>
 <section class="card" id="legal"><div class="cap">Privacy<small>Disclaimer · terms of use</small></div>
 <p class="sub">An experiment, not financial advice. You can lose all the money you trade with.</p>
 <details><summary class="btn"><span class="more">See more</span><span class="less">See less</span></summary>
@@ -264,7 +264,7 @@ function draw(s){
   $('mode').className='pill'+(real?' bad':'');
   // The header and footer must say the same as the badge: in real mode they must not promise paper only.
   $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · AI analyst researches and decides · AI risk check before every order · every decision logged';
-  $('foot').textContent=real?'REAL MODE: orders use real SOL from the server wallet (0.005 SOL a buy). Past results do not predict real ones. Not financial advice.':'Simulated fills only. No wallet, no real orders, no paid calls from this page. Not financial advice.';
+  $('foot').textContent=real?'REAL MODE: orders use real SOL from the server wallet (0.005 SOL a buy). Past results do not predict real ones. Not financial advice.':'The bot trades on paper only: simulated fills. The USDC buy card is real money, signed in your own wallet. Not financial advice.';
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
   rb.className='pill'+(real?' bad':'');
@@ -272,7 +272,9 @@ function draw(s){
   rb.setAttribute('aria-label',s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
   for(const id of ['real','aikey','aisave','ackbox'])$(id).hidden=false;
   // Is there an AI key, and does it stay? Only the owner's own login is told; the key itself never comes back to the page.
-  const from=s.aiKeyFrom;$('aikeynote').hidden=from===undefined;
+  const from=s.aiKeyFrom;
+  if(signed&&from!=='desk'&&$('who').textContent.startsWith('AI key accepted'))$('who').textContent='signed in '+short(signed); // lost in a restart, or refused
+  $('aikeynote').hidden=from===undefined;
   $('aikeynote').textContent=from===undefined?'':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':'No AI key yet. With the AI on, the bot makes no buys without one.';
   // Why this button does not go to real, in words: a phone never shows the label above.
   const g=s.liveGate,lock=real||!g?'':!g.ok?'Real trading is locked. '+(g.closes<200?'It needs 200 finished paper trades with a profit. Finished so far: '+g.closes+'.':'The paper trades must show a profit after fees and AI cost. Now: '+usd(g.net)+'.'):s.running?'Stop the bot first, then switch.':'';
@@ -424,7 +426,7 @@ function drawBot(s){
   $('botday').textContent='Today '+usdc(b.daily)+' · spent '+usdc(b.spent)+' · '+b.closed+' closed · '+b.wins+' W · '+b.losses+' L · net '+usdc(b.net)+(b.halted?' · HALTED: no new buys today':'')+(b.pos?' · open: '+short(b.pos.mint)+' cost '+usdc(b.pos.cost):'')+(b.pending?' · order waiting for the chain':'')+(b.gate?' · gate: '+b.gate.reason:'');
   $('botbooks').textContent=s.botBooks||'Books: -';
   // The bot's last answer (including "refused: ..." with the reason) is shown here, so the owner never has to guess why no order was sent.
-  $('botmsg').textContent=s.message||'-';
+  if(on)$('botmsg').textContent=s.message||'-'; // off: the message is the paper bot's
   $('botsw').textContent=on?'Bot on · switch to paper':s.running?'Bot off · stop the desk first':'Bot off · switch on';
   $('botsw').disabled=s.viewer==='public'||s.running;
   $('botkill').textContent=b.kill?'Kill switch ON · release':'Kill switch';
@@ -693,10 +695,12 @@ let wgRange='1d',wgLast=null;
 const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;if(last&&last.viewer==='public')$('wgmsg').textContent='Sign in with the wallet to see this line.';loadGraph();};return b;});
 $('wgranges').replaceChildren(...wgBtns);
 const atX=(q,pts)=>{const a=pts[0].t,span=pts[pts.length-1].t-a;return span>0?300*(q.t-a)/span:150;}; // its place in the time shown
+const NO_POINTS=$('wgempty').textContent;
 function drawGraph(p){
   wgLast=p;
   const src=(last&&last.bot&&last.bot.on&&p.bot)?p.bot:p,pts=src.points||[];
   $('wgempty').hidden=pts.length>0;
+  if(!pts.length&&p.range&&p.range!=='all')$('wgempty').textContent='No points in this time. Tap all to see the whole line.';else if(!pts.length)$('wgempty').textContent=NO_POINTS;
   if(pts.length){
     const vals=pts.map(q=>q.total),lo=Math.min(...vals),hi=Math.max(...vals),span=(hi-lo)||1;
     $('wgline').setAttribute('points',pts.map(q=>[atX(q,pts).toFixed(1),(74-(q.total-lo)/span*68).toFixed(1)].join(',')).join(' '));

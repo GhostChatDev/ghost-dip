@@ -39,7 +39,7 @@ export function checkMessage(msg,botAddress){
     i+=3; // header
     const k=cu16(msg,i);if(!k||k.n<1||k.n>64)return 'bad account list';
     i+=k.len;
-    const keys=[];let sol=0n;
+    const keys=[];let sol=0n,units=1_400_000n,price=0n; // units, price: the network's priority fee (the highest limit when none is given)
     for(let n=0;n<k.n;n++){const key=msg.subarray(i,i+32);if(key.length!==32)return 'bad account list';keys.push(b58enc(key));i+=32;}
     i+=32; // recent blockhash
     const c=cu16(msg,i);if(!c||c.n<1||c.n>20)return 'bad instruction list';
@@ -60,6 +60,9 @@ export function checkMessage(msg,botAddress){
         if(type!==0&&type!==2)return 'system instruction not allowed';
         sol+=data.readBigUInt64LE(4);
         if(sol>BigInt(MAX_SOL))return 'too much SOL leaves the wallet: not signed';
+      }else if(prog===PROGRAMS.budget){
+        if(data[0]===2)units=BigInt(data.readUInt32LE(1));
+        if(data[0]===3)price=data.readBigUInt64LE(1); // millionths of a lamport for one unit
       }else if(prog===PROGRAMS.token||prog===PROGRAMS.token22){
         if(!data.length||!TOKEN_OK.has(data[0]))return 'token instruction not allowed (transfer, approve or authority change)';
         if(data[0]===9&&keys[accts[1]]!==botAddress)return 'a token account would be closed to another wallet';
@@ -67,6 +70,7 @@ export function checkMessage(msg,botAddress){
         if(data.length>1||(data.length===1&&data[0]>1))return 'associated-token instruction not allowed';
       }
     }
+    if(units*price/1_000_000n>BigInt(MAX_SOL))return 'the network fee is too high: not signed';
     if(msg[0]&0x80){ // version 0: lookup tables follow; only the account lists inside them are read, never trusted as programs
       const t=cu16(msg,i);if(!t)return 'bad lookup tables';
       i+=t.len;

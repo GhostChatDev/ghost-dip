@@ -32,7 +32,7 @@ function files(dir){
 }
 
 export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={}){
-  let errors=0,made=false,size=null,full='',tidying=null; // size = bytes on the disk; full = the day that reached the cap by itself
+  let errors=0,made=false,size=null,full='',tidying=null,packed=''; // size = bytes on the disk; full = the day that reached the cap by itself
   const bad=()=>{errors++;};
   const measure=()=>files(dir).reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0);
   // Packs a finished day piece by piece: a big day must not have to fit in the server's memory (512 MB).
@@ -66,7 +66,12 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         const line=JSON.stringify({t,type,data})+'\n',bytes=Buffer.byteLength(line),today=dayOf(now());
         if(full===today)return;
         size??=measure();
-        if(size+bytes>capBytes){this.maintain(bytes);if(size+bytes>capBytes){full=today;return;}}
+        if(size+bytes>capBytes&&!tidying){
+          // A finished day still lies there unpacked: packing it makes room, beside the other work (tried once a day). Until that is done
+          // the folder may be a little over its limit; tidy() then deletes the oldest days.
+          if(packed!==today&&fs.readdirSync(dir).some(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)&&f.slice(0,10)<today)){packed=today;void this.tidy();}
+          else{this.maintain(bytes,false);if(size+bytes>capBytes){full=today;return;}}
+        }
         // A scan that began before midnight must not start a second file for a day that is packed already.
         const day=dayOf(t)!==today&&(tidying||fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl')))?today:dayOf(t);
         fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
