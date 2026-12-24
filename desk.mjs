@@ -8,6 +8,7 @@ import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
 import {isRange} from './portfolio.mjs';
+import {aiKeyOf} from './setup.mjs';
 import {robust,robustLine} from './robust.mjs';
 import {audit,auditLine} from './audit.mjs';
 import {deskPage} from './deskpage.mjs';
@@ -189,7 +190,7 @@ export async function desk(port,snapshot,control,opts={}){
     const wc=opts.usdc?.wc??null,pw=opts.auth?.needsPassword?{pw:true}:{},visitor={viewer:'public',wc,...pw,bot:null,botWallet:null,botBooks:null};
     if(!isAdmin)return watching()?{...watching(),wc,...pw}:visitor;
     const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
-    if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null,mySolAt:opts.mySol?.at?.()??null,...(opts.aiKeyFrom?{aiKeyFrom:opts.aiKeyFrom()}:{})};
+    if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null,mySolAt:opts.mySol?.at?.()??null,...(opts.aiKeyFrom?{aiKeyFrom:opts.aiKeyFrom()}:{}),...(opts.aiKeySaved?{aiKeySaved:opts.aiKeySaved()}:{})};
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
@@ -233,8 +234,8 @@ export async function desk(port,snapshot,control,opts={}){
       return json(200,control('show',{on:body.on})??{ok:true});
     }
     if(req.url==='/smart'){const r=control('smart',body)??{ok:true};return json(r.ok?200:400,r);} // the smart-wallet switch and its list
-    const k=typeof body.key==='string'?body.key.trim():'';
-    if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
+    const k=typeof body.key==='string'?aiKeyOf(body.key).key:'';
+    if(k.length<20||k.length>200)return json(400,{error:'That does not look like an API key.'});
     control('aikey',{key:k});
     return json(200,{ok:true});
   };

@@ -343,7 +343,7 @@ function draw(s){
   const from=s.aiKeyFrom;
   if(signed&&from!=='desk'&&$('who').textContent.startsWith('AI key accepted'))$('who').textContent='signed in '+short(signed); // lost in a restart, or refused
   $('aikeynote').hidden=from===undefined;
-  $('aikeynote').textContent=from===undefined?'':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':'No AI key yet. With the AI on, the bot makes no buys without one.';
+  $('aikeynote').textContent=from===undefined?'':from==='desk'&&s.aiKeySaved?'The AI key you typed is used now. After a restart of the server the one saved in Render is used.':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':'No AI key yet. With the AI on, the bot makes no buys without one.';
   // Why this button does not go to real, in words: a phone never shows the label above.
   const g=s.liveGate,lock=real||!g?'':!g.ok?'Real trading is locked. '+(g.closes<200?'It needs 200 finished paper trades with a profit. Finished so far: '+g.closes+'.':'The paper trades must show a profit after fees and AI cost. Now: '+usd(g.net)+'.'):s.running?'Stop the bot first, then switch.':'';
   $('modewhy').hidden=!lock;$('modewhy').textContent=lock;
@@ -407,7 +407,7 @@ function draw(s){
   const svc=[
    ['feed','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','$8k–15k · 15+ buys · '+s.rules.buyRatio+':1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai','web research first · numbers decide','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
+   ['ai',real?'web research first · numbers decide':'numbers first · web check last','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
    ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
    ['exec','paper fills with fees + slippage','orders '+(s.fills??s.journal.length)+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','journal + AI costs','fills '+(s.fills??s.journal.length)+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
@@ -522,7 +522,7 @@ function drawSetup(rows){
   if(setupSeen===now&&box.firstChild)return; // unchanged: a link keeps its focus and a tap is not lost
   setupSeen=now;
   box.replaceChildren(...rows.map(r=>{
-    const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'?'ok':r.now==='todo'?'bad':'ai'),r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
+    const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'||r.works?'ok':r.now==='todo'?'bad':'ai'),r.works?'WORKS':r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
     t.append(el('div','sub',r.say));if(r.todo)t.append(el('div',null,r.todo));
     if(r.link){const a=el('a','btn','Open the Jupiter key page');a.href=r.link;a.target='_blank';a.rel='noopener noreferrer';t.append(a);}
     d.append(t);return d;

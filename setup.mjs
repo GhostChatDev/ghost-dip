@@ -1,6 +1,12 @@
 // The Jupiter key and the "Set-up" card of the Desk. SERVER ONLY. No key is ever shown, logged, saved or sent to anyone but its own service.
 import {ownerAddress} from './auth.mjs';
 
+// The OpenRouter key as it was pasted: spaces, quotes, a line end, its own name or "Bearer" around it are copy slips. broken = what is left cannot be a key.
+export function aiKeyOf(raw){
+  const v=ownerAddress(ownerAddress(raw).replace(/^OPENROUTER_API_KEY\s*[=:]/i,'')).replace(/^Bearer\s+/i,'');
+  return {key:/^[\x21-\x7e]+$/.test(v)?v:'',broken:!!v&&!/^[\x21-\x7e]+$/.test(v)};
+}
+
 const HOST='https://api.jup.ag/',CHECK=HOST+'price/v3?ids=So11111111111111111111111111111111111111112';
 // One place for JUPITER_API_KEY. `key` = cleaned (spaces, line ends and quotes around it go), or '' when there is none that can work.
 // state(): 'unset', 'broken' (it cannot be a key), 'unknown' (not tried yet, or no answer), 'ok' or 'refused' (Jupiter said no).
@@ -45,20 +51,24 @@ const PORTAL='https://developers.jup.ag/portal';
 // botWallet: 'ok', 'unset' or 'broken'. gate = the paper gate (botGate). Real money asks for nothing before the gate is open, so no wallet
 // key lies on the server earlier than needed. real = 'usdc' or 'sol' while real money is switched on, held = a real coin or order is open.
 // noBuy = real USDC may only sell now (kill switch or daily loss limit). lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null.
-// aiStatus = OpenRouter's last no. aiUsed = the AI review is on. pw: 'ok', 'unset' or 'short' (DESK_PASSWORD).
-export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
-  const row=(id,now,name,say,todo,link)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{})});
+// aiFrom: 'server' (saved in Render), 'desk' (typed on the page), 'both' or null. aiWorks = OpenRouter has answered with this key. aiBroken = what
+// Render holds cannot be a key. aiStatus = OpenRouter's last no. aiUsed = the AI review is on. pw: 'ok', 'unset' or 'short' (DESK_PASSWORD).
+export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,aiWorks=false,aiBroken=false,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
+  const row=(id,now,name,say,todo,link,works)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{}),...(works?{works}:{})}); // works = to do, but nothing is wrong
   const key={ok:['done','Works. The bot uses it to find busy new coins and for price offers.'],
     unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, so the bot finds more coins, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
     broken:['todo','What is saved cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('JUPITER_API_KEY')],
     refused:['todo','Jupiter refused this key. The paper bot goes on without it.','Make a new key at Jupiter. '+add('JUPITER_API_KEY')],
     unknown:['wait','Saved. Jupiter has not answered yet, so it is not checked.']}[jup];
   const ai=!aiUsed?['done','The AI is off on this server: the bot trades by its rules only.']
+    :!aiFrom&&aiBroken?['todo','What is saved in Render cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('OPENROUTER_API_KEY')]
     :!aiFrom?['todo','Not set: the paper bot buys nothing without it.'+(real==='usdc'?' The real-money bot does not ask the AI.':''),add('OPENROUTER_API_KEY')]
       :aiWhy&&[401,403].includes(aiStatus)?['todo',aiWhy+'.','Make a new key at openrouter.ai. '+add('OPENROUTER_API_KEY')]
         :aiWhy&&aiStatus===402?['todo',aiWhy+'.','Add credit on openrouter.ai. The bot goes on by itself after that.']
-          :aiFrom==='desk'?['todo','Typed on this page, so it is lost at the next restart.',add('OPENROUTER_API_KEY')]
-            :aiWhy?['wait',aiWhy+'.']:['done','Saved on the server.'];
+          :aiFrom==='desk'?['todo',(aiWorks?'Your key is right and works. ':'Your key is in use. ')+(aiWhy?aiWhy+'. ':'')+'It was typed on this page, so it is lost when the server restarts.','To keep it for good: '+add('OPENROUTER_API_KEY'),aiWorks]
+            :aiWhy?['wait',aiWhy+'.']
+              :aiFrom==='both'?['done',(aiWorks?'Works. ':'')+'The key typed on this page is used now. After a restart the one saved in Render is used.']
+                :['done',(aiWorks?'Works. ':'')+'Saved on the server.'];
   const closes=gate?.closes??0,open=gate?.ok===true,passed=open&&closes>=200&&gate.net>0;
   const again=!real?'':held?' After a restart of the server, real money waits until you press Start.':' After a restart of the server, real money is off'+(running?' and the bot trades on paper.':'.'),kind=real==='sol'?'real SOL':'real USDC';
   const miss=[...(botWallet==='ok'?[]:['BOT_WALLET_SECRET ('+(botWallet==='broken'?'what is saved is not a valid key':'a new wallet only for the bot')+')']),
@@ -70,7 +80,7 @@ export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=nu
     ownerSet?row('owner','done','Your wallet','Set: only your wallet can press Start.'):row('owner','todo','Your wallet',(ownerWhy||'OWNER_WALLET is not set').replace(/\.?$/,'.'),add('OWNER_WALLET')),
     ...(pw?[pw==='ok'?row('password','done','Your password','Set: signing in needs your wallet and your password.')
       :row('password','todo','Your password',pw==='short'?'It works, but it is short.':'Not set: your wallet alone opens the desk.','Choose one of 8 or more letters and numbers that you use nowhere else. '+add('DESK_PASSWORD'))]:[]),
-    row('ai',ai[0],'AI key',ai[1],ai[2]),
+    row('ai',ai[0],'AI key',ai[1],ai[2],undefined,ai[3]),
     row('jupiter',key[0],'Jupiter key',key[1],key[2],key[2]&&PORTAL),
     passed?row('trades','done','Paper trades first',closes+' closed. The paper test is passed.')
       :row('trades','wait','Paper trades first',closes+' of 200 closed, '+usd(gate?.net??0)+' after fees and AI cost. '+(closes<200?'Every trade is saved and used to learn.':'The test also needs a profit.')),

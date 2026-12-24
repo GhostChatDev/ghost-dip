@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {b58enc} from '../auth.mjs';
 import {deskPage} from '../deskpage.mjs';
+import {aiKeyOf} from '../setup.mjs';
 import {report} from '../desk.mjs';
 import {book} from '../strategy.mjs';
 const LINK='test-admin-key-0123456789abcdef',KEY='made-up-ai-key-for-tests-0123456789'; // made up
@@ -32,6 +33,24 @@ test('K1. the real worker: no key, then the owner adds one; only the owner is to
   assert.ok(!w.out().includes(KEY));
 });
 test('K2. a key saved on the server is named as such',async t=>{const w=await worker(t,{OPENROUTER_API_KEY:KEY});const s=await w.status(w.token);assert.equal(s.aiKeyFrom,'server');assert.ok(!JSON.stringify(s).includes(KEY));});
+test('K4. the key in Render is cleaned like the other settings: spaces, quotes, a line end or its own name around it',async t=>{
+  const seen=join(tmpdir(),'gd-aikey-seen-'+process.pid+'-'+Math.random());t.after(()=>rmSync(seen,{force:true}));
+  for(const raw of ['  '+KEY+' \n','"'+KEY+'"','\u201c'+KEY+'\u201d','OPENROUTER_API_KEY='+KEY,'Bearer '+KEY,KEY+'\u200b'])assert.deepEqual(aiKeyOf(raw),{key:KEY,broken:false},JSON.stringify(raw));
+  for(const raw of ['',undefined,'  ','""'])assert.deepEqual(aiKeyOf(raw),{key:'',broken:false});for(const raw of ['two words here','schl\u00fcssel-0123456789-0123456789'])assert.deepEqual(aiKeyOf(raw),{key:'',broken:true});
+  const r=readFileSync(join(import.meta.dirname,'../runner.mjs'),'utf8');assert.equal(r.match(/env\.OPENROUTER_API_KEY/g).length,1,'read and cleaned in one place');
+  const w=await worker(t,{OPENROUTER_API_KEY:' "'+KEY+'" '});assert.equal((await w.status(w.token)).aiKeyFrom,'server');
+  const b=await worker(t,{OPENROUTER_API_KEY:'two words'});const s=await b.status(b.token);assert.equal(s.aiKeyFrom,null);assert.match(s.setup.find(x=>x.id==='ai').say,/cannot be a key/);assert.ok(!JSON.stringify(s).includes('two words'));
+});
+test('K5. a key in Render and one typed on the page: the card never says that the key is lost',async t=>{
+  const w=await worker(t,{OPENROUTER_API_KEY:KEY}),ai=async()=>(await w.status(w.token)).setup.find(x=>x.id==='ai');
+  assert.equal((await w.post('/aikey',w.token,{key:KEY})).status,200);assert.equal((await w.status(w.token)).aiKeyFrom,'server','the same key: it is simply saved');assert.equal((await ai()).now,'done');
+  assert.equal((await w.post('/aikey',w.token,{key:KEY+'-other'})).status,200);const s=await w.status(w.token);assert.equal(s.aiKeyFrom,'desk');assert.equal(s.aiKeySaved,true);assert.ok(!('aiKeySaved' in await w.status()),'strangers are not told');assert.equal((await ai()).now,'done');assert.doesNotMatch((await ai()).say,/lost/);assert.match((await ai()).say,/after a restart.*Render/i);assert.ok(!JSON.stringify(s).includes(KEY));
+});
+test('K6. a key typed with quotes, spaces or "Bearer" around it is taken as the key; one with a space inside is not',async t=>{
+  const w=await worker(t,{OPENROUTER_API_KEY:KEY});
+  for(const raw of ['"'+KEY+'"',' Bearer '+KEY+' ','OPENROUTER_API_KEY='+KEY]){assert.equal((await w.post('/aikey',w.token,{key:raw})).status,200,'accepted');assert.equal((await w.status(w.token)).aiKeyFrom,'server','the same key as the saved one');}
+  for(const raw of ['two words that are no key at all','"short"','',KEY+' '+KEY])assert.equal((await w.post('/aikey',w.token,{key:raw})).status,400,JSON.stringify(raw.length));
+});
 test('K3. the page says it in words, and wipes it when the login ends',()=>{
   const els=new Map(),node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,textContent:'',classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(){},animate(){}});
   const document={body:node(),getElementById:id=>{if(!els.has(id))els.set(id,node());return els.get(id);},createElement:node,createElementNS:node,createTextNode:node};
@@ -39,6 +58,7 @@ test('K3. the page says it in words, and wipes it when the login ends',()=>{
   const show=x=>{draw({...report(book(55),[]),running:true,message:'x',at:Date.now(),ai:0,bot:null,botWallet:null,botBooks:null,viewer:'owner',...x});return document.getElementById('aikeynote');};
   assert.match(show({aiKeyFrom:'desk'}).textContent,/key is added.*until the server restarts.*OPENROUTER_API_KEY/);
   assert.match(show({aiKeyFrom:'server'}).textContent,/saved on the server/);
+  assert.match(show({aiKeyFrom:'desk',aiKeySaved:true}).textContent,/typed.*used now.*restart.*Render/i);
   assert.match(show({aiKeyFrom:null}).textContent,/No AI key/);assert.equal(show({aiKeyFrom:null}).hidden,false);
   assert.equal(show({}).hidden,true,'the private link does not get it');
   show({aiKeyFrom:'desk'});draw({viewer:'public',wc:null});assert.equal(document.getElementById('aikeynote').hidden,true);assert.equal(document.getElementById('aikeynote').textContent,'');

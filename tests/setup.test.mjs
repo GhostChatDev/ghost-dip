@@ -114,6 +114,12 @@ test('S9. a lowered limit is called lowered: the card says "passed" only for the
     for(const w of ['unset','ok']){const r=row('real',{...x,botWallet:w});assert.match(r.say,/limit you set/);assert.match(r.say,/not passed/);}}
   assert.equal(row('trades',low(200,4,true)).now,'done');assert.match(row('trades',{gate:null}).say,/0 of 200/);
 });
+test('S15. a working AI key is never shown like a mistake: it says that it works, and one step to keep it',()=>{
+  const r=row('ai',{aiFrom:'desk',aiWorks:true});assert.equal(r.now,'todo');assert.equal(r.works,true);assert.match(r.say,/^Your key is right and works\./);assert.match(r.say,/lost/);assert.match(r.todo,/To keep it.*OPENROUTER_API_KEY/);
+  assert.ok(!row('ai',{aiFrom:'desk'}).works,'not proven yet');assert.ok(!row('ai',{aiFrom:'desk',aiWorks:true,aiWhy:'refused',aiStatus:401}).works);
+  assert.match(row('ai',{aiFrom:'server',aiWorks:true}).say,/^Works\. Saved on the server/);assert.match(row('ai',{aiFrom:'desk',aiWorks:true,aiWhy:'Daily AI limit reached: no entry today'}).say,/Daily AI limit reached/,'both things are said');
+  assert.equal(row('ai',{aiFrom:null,aiBroken:true}).now,'todo');assert.match(row('ai',{aiFrom:null,aiBroken:true}).say,/cannot be a key/);
+});
 test('S10. an AI key that is refused or has no credit is something to do, and the pill counts it; a busy AI and the day limit are not',()=>{
   const ai=o=>row('ai',o);
   for(const s of [401,403]){assert.equal(ai({aiWhy:'refused',aiStatus:s}).now,'todo');assert.match(ai({aiWhy:'refused',aiStatus:s}).todo,/OPENROUTER_API_KEY/);}
