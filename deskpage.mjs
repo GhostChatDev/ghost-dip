@@ -87,7 +87,7 @@ table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid 
 @media(min-width:641px){#smartcard .form,#chartcard .form{grid-template-columns:minmax(0,1fr) auto}}
 #booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
 @media(min-width:641px){#booktable th{width:20%}}
-#jnet{flex:none;white-space:nowrap}.jrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.jrow>.sub{grid-column:1/-1}.jrow b.ok,.lrow b.ok{color:var(--ok)}.jrow b.bad,.lrow b.bad{color:var(--bad)}.jrow .tag{width:58px}#jsum:not(:empty){margin-bottom:6px}#jrows{max-height:420px}
+#setuprows{margin-top:10px}#setuprows .row{line-height:1.5}#setuprows .row>div{text-indent:0}#setuprows .btn{margin-top:10px}#jnet{flex:none;white-space:nowrap}.jrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.jrow>.sub{grid-column:1/-1}.jrow b.ok,.lrow b.ok{color:var(--ok)}.jrow b.bad,.lrow b.bad{color:var(--bad)}.jrow .tag{width:58px}#jsum:not(:empty){margin-bottom:6px}#jrows{max-height:420px}
 .lgroup{margin-top:16px}.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(84px,auto);gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}.lgroup>.sub{padding-bottom:6px}.lrow>.sub{white-space:nowrap}.lrow b{text-align:right}#learnnote{margin-top:16px}#learntips:not(:empty){margin-top:12px}
 #botcard>.sub{margin-top:8px}#botcard .sub b,#legal b{color:var(--text)}#botlog{max-height:340px}
 footer{margin:24px 0 16px;text-align:center}
@@ -114,6 +114,19 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 .id{gap:12px}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
 .bal b{font-size:36px}
 body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>*{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
+/* Computer and iPad: the cards fill the screen. The role cards are rows on top; every other card stands in one of 2, 3 or 4 lanes, right under the
+   card above it. How many lanes is said here, the script (place) gives each card its lane. Without that script the page stays as it was. */
+@media screen and (min-width:700px){body.lanes{--lanes:2;--rest:calc(48px + (var(--lanes) - 1)*var(--gap));max-width:none}
+@supports(width:round(down,1px,1px)){body.lanes{box-sizing:border-box;width:calc(round(down,min(100%,2700px) - var(--rest),var(--lanes)*1px) + var(--rest))}} /* each lane a whole number of px wide: a card that goes to another lane keeps its exact width */
+body.lanes main,body.lanes.details main{grid-template-columns:minmax(0,1fr)}body.lanes.details #svc{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.lanes .right{grid-template-columns:repeat(var(--lanes),minmax(0,1fr));grid-auto-rows:2px;row-gap:0;align-items:start}body.lanes .right>.card{grid-column-end:span 1}body.lanes .right>:is(#walletgraph,#bookscard,#portfolio){grid-column-end:span 2}
+body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax(0,1fr);gap:12px}body.lanes .chart{min-height:0}body.lanes #usdccard .form{grid-template-columns:120px minmax(0,1fr)}body.lanes #usdccard .form>:first-child{grid-column:1/-1}}
+@media screen and (min-width:700px) and (max-width:899px){body.lanes #smartcard .form,body.lanes #chartcard .form,body.lanes #aikeybox{grid-template-columns:minmax(0,1fr)}body.lanes .form button{width:100%}}
+@media screen and (min-width:1000px){body.lanes.details #svc{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media screen and (min-width:1280px){body.lanes{--lanes:3}}
+@media screen and (min-width:1800px){body.lanes{--lanes:4}body.lanes.details #svc{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media screen and (min-width:2300px){body.lanes{--lanes:5}}
+@media print{.right>.card{grid-column:1/-1!important;grid-row:auto!important;padding-bottom:var(--pad)!important}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
@@ -137,6 +150,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
 <p class="sub" id="modewhy" hidden></p>
 <label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
+ <section class="card wide" id="setupcard" hidden><div class="flow"><span class="cap">Set-up<small>What is ready, what is missing</small></span><span class="pill" id="setuppill">-</span></div><div id="setuprows"></div></section>
  <section class="card wide" id="smartcard" hidden><div class="flow"><span class="cap">Smart wallets<small>Buy only what they buy</small></span><button type="button" role="switch" class="switch" id="smartsw" aria-checked="false" aria-label="Smart-wallet rule" disabled></button></div>
 <p class="sub" id="smartstate"></p><div id="smartlist"></div>
 <div class="form"><label class="field" for="smartadr">Wallet address<input id="smartadr" class="in" placeholder="Solana wallet address" autocomplete="off" disabled></label><div class="acts"><button type="button" id="smartadd" disabled>Follow wallet</button></div></div>
@@ -149,7 +163,7 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <div class="acts" id="gmlinks" hidden><a class="btn" id="gmopen" target="_blank" rel="noopener noreferrer">Open on GMGN</a><button type="button" id="gmclose">Close chart</button></div></section>
  <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="journalcard" hidden><div class="flow"><span class="cap">Journal<small>Every paper trade, newest first</small></span><span class="pill" id="jnet">-</span></div><div class="sub" id="jsum"></div><div class="scroll" id="jrows" tabindex="0" role="region" aria-label="Paper trades, newest first"></div></section>
- <section class="card wide" id="learncard" hidden><div class="cap">What we learned<small>From the paper trades</small></div><p class="sub" id="learnsay"></p><div id="learntips"></div><div id="learnrows"></div><p class="sub" id="learnnote"></p></section>
+ <section class="card wide" id="learncard" hidden><div class="cap">What we learned<small>From the paper trades</small></div><p class="sub" id="learnsay"></p><div id="learntips"></div><div id="learnrows"></div><p class="sub" id="learndata"></p><p class="sub" id="learnnote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><button type="button" class="pill" id="sigcoin" disabled>-</button></div><div id="signals"></div></section>
@@ -181,10 +195,10 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <p class="sub"><b>Experimental project.</b> Ghost Dip is an experiment that shows Ghost Code can build this kind of project. It is not a finished product, it comes with no promise, and it may stop or change at any time.</p>
 <p class="sub"><b>Risk.</b> Trading crypto can lose all the money you put in. Paper results and past results do not predict real ones. Bugs, fees, slippage, outages and scams (rug pulls, honeypot coins) lose money. Keys kept on a server can be stolen.</p>
 <p class="sub"><b>Not financial advice.</b> Nothing here is financial, legal or tax advice. You are the only one responsible for what you trade. Trading may be taxed or restricted where you live.</p>
-<p class="sub"><b>Privacy.</b> This browser keeps your sign-in and your public wallet address, so you stay signed in, until you press Sign out or do not open the desk for 30 days. Sign out works for all your devices at once. On a phone or computer that is not yours, always sign out. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the live chart is GMGN's own page, loaded only when you tap Show chart, so GMGN sees which coin you look at; the chain reads go to a Solana node.</p>
+<p class="sub"><b>Privacy.</b> This browser keeps your sign-in and your public wallet address, so you stay signed in, and which parts of the page you opened, until you press Sign out or do not open the desk for 30 days. Sign out works for all your devices at once. On a phone or computer that is not yours, always sign out. The server keeps your AI key in its memory only, never on disk and never sends it back to the page. It stores the coin addresses, trades, receipts and AI costs. It uses no analytics and no cookies. The wallet library and WalletConnect talk to your wallet and, if you use WalletConnect, to its relay; the swap request goes to Jupiter; the live chart is GMGN's own page, loaded only when you tap Show chart, so GMGN sees which coin you look at; the chain reads go to a Solana node.</p>
 <p class="sub"><b>Terms of use.</b> Use it at your own risk, only if it is legal where you are, and only with money you can afford to lose. No refund, no guarantee, no support promise. The owner may stop the service at any time.</p></details></section>
-<script src="/vendor/solana-web3.min.js"></script>
-<script src="/vendor/walletconnect-solana.min.js"></script>
+<script defer src="/vendor/solana-web3.min.js"></script>
+<script defer src="/vendor/walletconnect-solana.min.js"></script>
 <script>
 const RULE=${JSON.stringify(Object.fromEntries(SERVICE_RULES.map(r=>[r.id,r.rule])))};
 const $=id=>document.getElementById(id);let linkKey=location.hash.slice(1),key=linkKey,signed=''; // key = what is sent: the private link's key, or the wallet's token after sign-in
@@ -229,11 +243,12 @@ function drawPrivate(s){
   $('foot').textContent='Private desk. Not financial advice.';
   $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
-  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','journalcard','learncard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','journalcard','learncard','setupcard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
   closeChart();
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','learnnote'])$(id).textContent='';
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','learndata','learnnote','setuprows'])$(id).textContent='';
   $('started').textContent='balance hidden';
-  for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
+  for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill','setuppill'])$(id).textContent='-';
+  setupSeen='';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
   coinPill('sigcoin');coinPill('scorecoin');copyNote.textContent='';
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
@@ -334,7 +349,7 @@ function draw(s){
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   // The box says it in plain words (plain.mjs); the technical lines stand in the Bot status card.
   $('health').textContent=(s.plain||(s.running?'Running':'Stopped')+' · '+s.message)+(s.at?' Last check '+new Date(s.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\\.$/,'')+'.':'');
-  $('whynot').textContent=s.whyNot||'';$('tech').textContent=s.feedText+' '+(s.recordText||'');drawSmart(s);$('chartcard').hidden=false;
+  $('whynot').textContent=s.whyNot||'';$('tech').textContent=s.feedText+' '+(s.recordText||'');drawSmart(s);drawSetup(s.setup);$('learndata').textContent=s.practice||'';$('chartcard').hidden=false;
   if(back)loadGraph(); // just logged in: the value line was not asked for until now
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -417,8 +432,31 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('zone').replaceChildren(...(zone.length?zone.map(zrow):[el('p','sub','Nothing in the buy zone right now.')]));
 }
 $('copyall').onclick=()=>copy((last&&last.liveMints||[]).join(String.fromCharCode(10)));
-$('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
-$('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
+// What was opened on the page stays open on the next visit. Only this browser keeps it, and never a box for real money.
+const VIEW='ghostdip.view';let view={};
+try{const v=JSON.parse(localStorage.getItem(VIEW));if(v&&typeof v==='object')view=v;}catch{}
+const keepView=(k,v)=>{view[k]=v;try{localStorage.setItem(VIEW,JSON.stringify(view));}catch{}};
+const showScans=show=>{const box=$('scans');box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
+$('toggle').onclick=()=>{const show=$('scans').hidden;showScans(show);keepView('scans',show);};
+let detailsOn=false,setupSeen='';
+const showDetails=on=>{detailsOn=on;document.body.classList.toggle('details',on);$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
+$('details').onclick=()=>{const on=!detailsOn;showDetails(on);keepView('details',on);};
+if(view.scans===true)showScans(true);
+if(view.details===true)showDetails(true);
+// The Set-up card (setup.mjs): what is ready and what to tap for the rest. It never gets a key, only words about it.
+function drawSetup(rows){
+  $('setupcard').hidden=!rows;if(!rows)return;
+  const left=rows.filter(r=>r.now==='todo').length,box=$('setuprows'),now=JSON.stringify(rows);
+  $('setuppill').textContent=left?left+' to do':'ready';$('setuppill').className='pill'+(left?'':' ok');
+  if(setupSeen===now&&box.firstChild)return; // unchanged: a link keeps its focus and a tap is not lost
+  setupSeen=now;
+  box.replaceChildren(...rows.map(r=>{
+    const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'?'ok':r.now==='todo'?'bad':'ai'),r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
+    t.append(el('div','sub',r.say));if(r.todo)t.append(el('div',null,r.todo));
+    if(r.link){const a=el('a','btn','Open the Jupiter key page');a.href=r.link;a.target='_blank';a.rel='noopener noreferrer';t.append(a);}
+    d.append(t);return d;
+  }));
+}
 // The journal and what the paper trades say so far (learn.mjs). Shown only: nothing here changes a rule.
 const plusUsd=n=>(n>0?'+':'')+usd(n),count2=(n,w)=>n+' '+w+(n===1?'':'s');
 const heldFor=ms=>ms<90000?Math.round(ms/1000)+' s':Math.round(ms/60000)+' min';
@@ -498,7 +536,7 @@ $('botkill').onclick=async()=>{
 // key is never kept. A browser that stores nothing works too: then a reload signs out.
 const KEEP='ghostdip.signin';
 const kept=()=>{try{const k=JSON.parse(localStorage.getItem(KEEP));return k&&/^[0-9a-f]{64}$/.test(k.t)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k.a)?k:null;}catch{return null;}};
-const forget=()=>{try{localStorage.removeItem(KEEP);}catch{}};
+const forget=()=>{try{localStorage.removeItem(KEEP);localStorage.removeItem(VIEW);}catch{}view={};showScans(false);showDetails(false);};
 // Wipes first: what the wallet login showed must not stay on the page.
 function useLink(why){drawPrivate({viewer:'public',wc:last&&last.wc});key=linkKey;wallet=null;signed='';$('signout').hidden=true;$('who').textContent=why;$('aikey').disabled=true;$('aisave').disabled=true;}
 // The private link opened in a tab that already shows the desk: the browser does not reload the page, so read the new key here.
@@ -601,6 +639,12 @@ $('signout').onclick=async()=>{
 // The same button beside the private message at the top. The answer and the wallet links are in the Account card, so go there first.
 $('signtop').onclick=async()=>{$('account').scrollIntoView({block:'center'});await $('signin').onclick();if(wallet)window.scrollTo(0,0);else $('account').scrollIntoView({block:'center'});};
 $('signinwc').onclick=async()=>{
+  const late=()=>!window.GhostWC&&document.readyState!=='complete',was=wallet;
+  if(late()){
+    $('who').textContent='One moment: this page is still loading its wallet part.';for(let i=0;i<80&&late();i++)await new Promise(f=>setTimeout(f,250));
+    if(asking||wallet!==was)return; // signed in with another wallet meanwhile
+    if(late()){$('who').textContent='The wallet part of this page has not arrived. Reload this page and try again.';return;}
+  }
   const WC=window.GhostWC&&window.GhostWC.WalletConnectWalletAdapter;
   if(!WC){$('who').textContent='WalletConnect is not installed on this server yet.';return;}
   try{
@@ -687,6 +731,7 @@ const swapLine=o=>'Jupiter: '+o.usdc+' USDC → '+(o.tokens==null?'your coin (yo
 $('usdcgo').onclick=async()=>{
   const go=$('usdcgo');if(go.busy)return; // one tap, one order
   // Checked first, so nothing is opened on the server without a wallet to sign it: the order would only have to be dropped.
+  if(wallet&&!window.solanaWeb3&&document.readyState!=='complete'){$('usdcmsg').textContent='This page is still loading its wallet part. Try again in a moment. Nothing was prepared.';return;}
   if(!window.solanaWeb3||!wallet){$('usdcmsg').textContent='Sign in with a wallet first: the swap is signed in your own wallet. Nothing was prepared.';return;}
   $('usdcmsg').textContent='Asking Jupiter for a swap…';
   // me = this tap. After a drop the button serves the next one, and a late answer of this wallet does nothing.
@@ -723,8 +768,8 @@ async function lookUp(){
 $('usdcdrop').onclick=async()=>{const r=await post('/usdc/drop',{},key),j=await r.json();if(j.ok)$('usdcgo').busy=null;$('usdcmsg').textContent=j.ok?(j.why||'Order dropped.'):j.why;load();};
 // Total portfolio graph: GET /portfolio, paper equity for anyone logged in; the bot wallet's line for the owner in bot mode.
 // A failed fetch never blanks the last good line. Range buttons refetch; the line redraws every 30 s.
-let wgRange='1d',wgLast=null;
-const wgBtns=['1h','1d','1w','1m','all'].map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;if(last&&last.viewer==='public')$('wgmsg').textContent='Sign in with the wallet to see this line.';loadGraph();};return b;});
+const RANGES=['1h','1d','1w','1m','all'];let wgRange=RANGES.includes(view.range)?view.range:'1d',wgLast=null;
+const wgBtns=RANGES.map(r=>{const b=el('button','pill',r);b.type='button';b.dataset.range=r;b.setAttribute('aria-label','Show the last '+(r==='all'?'history':r));b.onclick=()=>{wgRange=r;keepView('range',r);if(last&&last.viewer==='public')$('wgmsg').textContent='Sign in with the wallet to see this line.';loadGraph();};return b;});
 $('wgranges').replaceChildren(...wgBtns);
 const atX=(q,pts)=>{const a=pts[0].t,span=pts[pts.length-1].t-a;return span>0?300*(q.t-a)/span:150;}; // its place in the time shown
 const NO_POINTS=$('wgempty').textContent;
@@ -764,4 +809,36 @@ const prepare=$('usdcgo').onclick;
 $('usdcgo').onclick=()=>{if(signed&&!wallet){$('usdcmsg').textContent='Tap Sign in with wallet once more: since the page was opened again it needs your wallet to sign the swap. Nothing was prepared.';return;}return prepare();};
 {const k=kept();if(k){key=k.t;signedIn(k.a);}} // shown at once, also while the server restarts; if the login ended, the first answer says so
 load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
+// Computer and iPad: each card gets a lane and stands right under the card above it. The lanes are given out when the page opens, when cards come or
+// go, and when the screen changes, so a card never jumps to another lane under your finger; if one grows, only the cards under it move.
+let laneKey='',laneOf=[],laneN=0,touched=0,evened=0,row=2,rowAt=0; // row: a grid row is 2px, at 110% zoom a hair less (measured once per zoom)
+const longer=new Map(),two=c=>['walletgraph','bookscard','portfolio'].includes(c.id)?2:1; // longer: what a card got under its text; two: cards as wide as two lanes
+function place(){
+  const box=$('walletgraph').parentElement,n=+getComputedStyle(box).getPropertyValue('--lanes')||1,gap=parseFloat(getComputedStyle(box).columnGap)||0,all=[...box.children];
+  const pad=(c,px)=>{if((longer.get(c)||0)!==px){longer.set(c,px);c.style.paddingBottom=px?'calc(var(--pad) + '+px+'px)':'';}};
+  if(n<2){if(laneN)for(const c of all){c.style.gridColumnStart=c.style.gridRow='';pad(c,0);}laneN=0;laneKey='';return;}
+  if(n!==laneN){for(const c of all)c.style.gridColumnStart=c.style.gridRow='';laneN=n;laneKey='';} // a lane that is gone would squeeze its cards, and they would be measured far too tall
+  const cards=all.filter(c=>c.offsetHeight),key=[n,...cards.map(c=>c.id)].join(' '),end=Array(n).fill(0),top=(at,w)=>Math.max(...end.slice(at,at+w));
+  const tall=new Map(cards.map(c=>[c,Math.ceil((c.getBoundingClientRect().height-(longer.get(c)||0)+gap)/row)]));
+  if(key!==laneKey){ // the wide cards first, the rest in order into the shortest lane, and the last four from tall to short so the lanes end alike
+    const rest=cards.filter(c=>two(c)<2),tail=rest.splice(-4).sort((a,b)=>tall.get(b)-tall.get(a));
+    laneOf=[...cards.filter(c=>two(c)>1),...rest,...tail].map(c=>{const w=two(c);let at=0;for(let i=1;i+w<=n;i++)if(top(i,w)<top(at,w))at=i;end.fill(top(at,w)+tall.get(c),at,at+w);return [c,at];});
+    laneKey=key;end.fill(0);}
+  const last=[];
+  for(const [c,at] of laneOf){const w=two(c),t=top(at,w);c.style.gridColumnStart=at+1;c.style.gridRow=(t+1)+' / span '+tall.get(c);end.fill(t+tall.get(c),at,at+w);for(let i=at;i<at+w;i++)last[i]=c;}
+  // The last card of each lane gets room under its text, so all lanes end at one height. That is no change of the text, so it does not start this again.
+  const low=Math.max(...end);for(const c of all){const at=laneOf.find(l=>l[0]===c)?.[1],ends=last.includes(c)&&last.slice(at,at+two(c)).every(l=>l===c);pad(c,ends?(low-top(at,two(c)))*row:0);}
+  if(rowAt!==devicePixelRatio){const r=box.getBoundingClientRect().height/low;if(r>1.9&&r<2.1){rowAt=devicePixelRatio;if(Math.abs(r-row)>.0004){row=r;place();}}}
+}
+// Somebody types in a card or looks at the live chart: no card may go to another lane now.
+const inUse=()=>!!$('gmbox').firstChild||!!document.activeElement&&document.activeElement.matches('.right :is(input,textarea,select)');
+// Trades come in for hours and some cards grow. When a lane got a long empty end and nobody has touched the page for 30 seconds, the lanes are
+// given out again, at most every five minutes.
+function even(){if(!laneKey||document.hidden||inUse()||Date.now()-touched<30000||Date.now()-evened<300000||Math.max(0,...longer.values())<300)return;evened=Date.now();laneKey='';place();}
+if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);let wide=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;if(!inUse())laneKey='';}place();}); // turned or made smaller: as if it was opened that way
+  for(const c of $('walletgraph').parentElement.children)eye.observe(c);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!inUse()){laneKey='';place();}});
+  for(const e of ['pointermove','pointerdown','wheel','keydown','scroll'])addEventListener(e,()=>{touched=Date.now();},{passive:true,capture:true});setInterval(even,5000);}
+// A phone lets a page in the background sleep. The bot is on the server and goes on; the page asks for the newest numbers as soon as it is seen again.
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadGraph();}});
 </script></html>`;

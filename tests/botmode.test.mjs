@@ -22,6 +22,8 @@ test('the owner can lower the paper gate only on the server, and only to 0-199 c
   assert.equal(botGate(g,{}).ok,false);
   assert.equal(botGate(g,{BOT_MIN_CLOSES:'5'}).ok,true);
   assert.equal(botGate(g,{BOT_MIN_CLOSES:'6'}).ok,false);
+  for(const v of [' ','\t','\n','0x5','1e1','+5','200 '])assert.equal(botGate(g,{BOT_MIN_CLOSES:v}).ok,false,JSON.stringify(v)+' is no number the owner set');
+  assert.equal(botGate(g,{BOT_MIN_CLOSES:' 5 '}).ok,true,'spaces around a real number do no harm');
   for(const v of ['200','-1','x','1.5'])assert.equal(botGate(g,{BOT_MIN_CLOSES:v}).ok,false,v);
 });
 test('the bot view shows only the bot book',()=>{

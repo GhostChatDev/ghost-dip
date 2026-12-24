@@ -73,3 +73,10 @@ test('RM4. the amount shown before signing uses the coin\'s own decimals, and no
   const line=new Function(src+'\nreturn swapLine;')();
   assert.match(line({usdc:1,tokens:.005,slippageBps:100}),/1 USDC → 0\.00500000 tokens/);assert.doesNotMatch(line({usdc:1,tokens:null,slippageBps:100}),/null|NaN|tokens/);assert.match(line({usdc:1,tokens:null,slippageBps:100}),/wallet shows how many/);
 });
+test('RM5. a Jupiter key with a line break in the middle never keeps the desk down while a real coin is held: the page comes up and says what is wrong',async t=>{
+  const w=await worker(t,botHeld,{JUPITER_API_KEY:'made-up-\nkey-123'}),s=await w.status();assert.equal(s.bot.on,true);assert.equal(s.running,false);assert.equal(s.bot.armed,false,'no new real buy with it');
+  assert.match(s.setup.find(r=>r.id==='jupiter').say,/space/);assert.match(s.setup.find(r=>r.id==='real').say,/^ON/);assert.doesNotMatch(w.out(),/made-up-|key-123/);
+});
+test('RM6. the set-up card of the running worker: real USDC on is called on',async t=>{
+  const w=await worker(t,botHeld);await w.post('/start');const s=await w.status();assert.equal(s.bot.on,true);assert.match(s.setup.find(r=>r.id==='real').say,/^ON.*USDC/);
+});

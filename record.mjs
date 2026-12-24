@@ -1,5 +1,5 @@
 // Recorder for upgrade 1. Every event the bot sees is appended to one file per UTC day in ~/.ghost-pump/record/:
-//   {"t": time we received it (ms), "type": "token"|"trade"|"sol"|"tick"|"run", "data": {...}}
+//   {"t": time we received it (ms), "type": "token"|"trade"|"kept"|"sol"|"tick"|"run", "data": {...}}
 // Old days are gzip-compressed; when the folder is over the cap the oldest days are deleted first (today is never deleted).
 // When today alone reaches the cap, nothing more is saved until tomorrow.
 // A write that fails is counted and never stops the bot. Pure file code: no network.
@@ -58,7 +58,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         await null;tidying=null;this.maintain(0,false);
       })();
     },
-    // `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
+    // Says true when the line was written. `at` = the time the event really happened, when that is earlier than now (a scan stamped at its start).
     record(type,data,at=undefined){
       try{
         if(!made){fs.mkdirSync(dir,{recursive:true,mode:0o700});made=true;}
@@ -74,7 +74,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         }
         // A scan that began before midnight must not start a second file for a day that is packed already.
         const day=dayOf(t)!==today&&(tidying||fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl')))?today:dayOf(t);
-        fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
+        fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';return true;
       }catch{bad();}
     },
     // Compress finished days, then delete the oldest days while over the cap. Never touches today's file.

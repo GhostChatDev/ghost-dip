@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import {desk,report} from '../desk.mjs';
 import {book} from '../strategy.mjs';
 import {learnView} from '../learn.mjs';
+import {setupView} from '../setup.mjs';
+import {gatherLine} from '../gather.mjs';
 
 let chromium;
 try{({chromium}=await import('playwright'));}
@@ -16,7 +18,9 @@ const books={since:t0-864e5,aiCost:0.0312,rows:['+20/-8','+30/-10','+40/-12','+8
 const jlog=Array.from({length:60},(_,i)=>{const at={cap:i%2?13500:9100,buys:31,sells:6,change:10+i,volume:4000},mint=String.fromCharCode(65+i%26).repeat(44),time=t0-(61-i)*12e5;
   return [{time,mode:'paper',side:'buy',mint,qty:100,price:.049,fee:.1,reason:'rising momentum',at},{time:time+15e4,mode:'paper',side:'sell',mint,qty:100,price:i%2?.041-i%4/1e3:.0621,fee:.13,reason:i%2?'stop':'profit'}];}).flat();
 const learn=learnView({paper:{log:[...jlog,{...jlog[0],time:t0-6e4}]},rules:{log:jlog.slice(0,8)},ai:{log:jlog.filter(f=>f.at).map(f=>({at:f.time-3e3,mint:f.mint,pass:f.mint[0]<'C',cost:.004}))},tests:{since:0,books:{}}});
-const snap=()=>({testBooks:books,learn,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+const setup=setupView({running:true,ownerSet:true,ownerWhy:'',aiFrom:'server',aiWhy:'',jup:'unset',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:3,net:-1.2,reason:'Need 200 paper closes (have 3)'}});
+const practice=gatherLine({n:1234,whole:800,day:'2020-01-01',today:5,since:1});
+const snap=()=>({testBooks:books,learn,practice,setup,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
   running:true,busy:false,message:'Scanning',plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3700,smart:{on:true,list:[{name:'A long wallet name of forty characters!!!',address:coin}],max:20},at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
@@ -230,4 +234,108 @@ test('W1. the status line ends with one dot, also where the time is written "8:0
     extra={rules:{...report(book(1),[]).rules,buyRatio:2}};await page.evaluate(()=>load());assert.match(await card(),/15\+ buys · 2:1 buy\/sell/,'real money keeps its own rule');extra={};
     await ctx.close();
   }}finally{own.server.close();}
+});
+
+test('U1. the Set-up card on a phone: every line fits, what is missing says what to tap, and the page remembers what was opened',async()=>{
+  const page=await openDesk(PHONE,{details:false}),card=page.locator('#setupcard');await card.scrollIntoViewIfNeeded();
+  assert.match(await page.locator('#setuppill').innerText(),/1 to do/i);const words=await card.innerText();
+  for(const re of [/Works in the background/,/You can close this page/,/Everything is saved/,/JUPITER_API_KEY/,/3 of 200/])assert.match(words,re);assert.doesNotMatch(words,/BOT_WALLET_SECRET|Real money/,'the shared link does not tell how far real money is');
+  const wide=await page.evaluate(()=>{const c=document.getElementById('setupcard').getBoundingClientRect();return [...document.querySelectorAll('#setupcard *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>c.right+.5||r.left<c.left-.5);}).map(e=>e.tagName+' '+e.textContent.slice(0,40));});assert.deepEqual(wide,[]);
+  assert.match(await page.locator('#learndata').innerText(),/^Practice data: 1234 coins saved, 0 today, 800 followed to the end/);
+  const a=card.locator('a.btn');assert.ok((await a.boundingBox()).height>=44);assert.match(await a.getAttribute('href'),/^https:\/\/developers\.jup\.ag\//);
+  const lefts=await page.evaluate(()=>[...document.querySelectorAll('#setuprows .row .sub')].map(e=>Math.round(e.getBoundingClientRect().left)));assert.equal(new Set(lefts).size,1,lefts.join());
+  // The letters themselves, not only their boxes: every line starts at the same place, and the words of the button stand inside it.
+  const text=await page.evaluate(()=>{const out=[],walk=document.createTreeWalker(document.getElementById('setuprows'),NodeFilter.SHOW_TEXT);
+    while(walk.nextNode()){const n=walk.currentNode,r=document.createRange();r.selectNodeContents(n);const b=n.parentElement.closest('a')?.getBoundingClientRect();
+      if(!n.parentElement.closest('.tag'))for(const q of r.getClientRects())out.push(b?(q.left>=b.left&&q.right<=b.right?'in button':'OUT of button'):Math.round(q.left));}return [...new Set(out)];});
+  assert.equal(text.length,2,text.join());assert.ok(text.includes('in button'),text.join());
+  await page.locator('#details').click();await page.reload({waitUntil:'networkidle'});assert.equal(await page.evaluate(()=>document.body.classList.contains('details')),true);
+  await page.context().close();
+});
+// A big screen is used: the cards stand in lanes, one under the other, from edge to edge, and no lane ends far above the others.
+const lanes=async()=>{
+  await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))); // what a person sees: the browser puts the cards right before it paints
+  const box=document.querySelector('.right'),B=box.getBoundingClientRect(),gap=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap')),out=[];
+  const cards=[...box.children].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {id:e.id,l:r.left,r:r.right,t:r.top,b:r.bottom};});
+  const starts=[...new Set(cards.map(c=>Math.round(c.l)))].sort((a,b)=>a-b),ends=[];
+  for(const x of starts){const lane=cards.filter(c=>c.l<x+4&&c.r>x+4).sort((a,b)=>a.t-b.t);
+    if(lane[0].t-B.top>3)out.push(lane[0].id+' starts '+Math.round(lane[0].t-B.top)+'px down');
+    lane.slice(1).forEach((c,i)=>{const d=c.t-lane[i].b-gap;if(d<-1||d>3)out.push(lane[i].id+' to '+c.id+': '+Math.round(d)+'px too far');});ends.push(lane.at(-1).b);}
+  if(starts.length>1&&Math.max(...cards.map(c=>c.r))<B.right-2)out.push('the right edge is empty');
+  const own=[...document.querySelectorAll('#svc .svc')].filter(e=>e.getClientRects().length),row=own.map(e=>e.getBoundingClientRect()),title=e=>e.querySelector('h2').getBoundingClientRect().top-e.getBoundingClientRect().top;
+  if(row.length){const y=row.at(-1).top,last=row.filter(r=>Math.abs(r.top-y)<2);if(Math.abs(last.at(-1).right-B.right)>2)out.push('the last row of the role cards is not full');if(Math.max(...row.map(r=>r.bottom))>B.top+1)out.push('the role cards stand beside the rest');
+    for(const c of own)if(Math.abs(title(c)-title(own[0]))>3)out.push('the title of '+c.dataset.k+' is not on the line of the others');}
+  // blank = the most empty room under the text of a card: the last card of a lane is made longer, so all lanes end alike.
+  const blank=Math.max(0,...cards.map(c=>{const e=document.getElementById(c.id),k=[...e.children].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect().bottom);return Math.round(c.b-Math.max(c.t,...k)-24);}));
+  return {out,blank,where:Object.fromEntries(cards.map(c=>[c.id,Math.round(c.l)])),lanes:starts.length,short:Math.round(Math.max(...ends)-Math.min(...ends)),use:(B.width+1)/innerWidth,over:document.documentElement.scrollWidth-innerWidth,cut:[...box.querySelectorAll('.card *,.svc *')].filter(e=>e.getClientRects().length&&!e.closest('.scroll,svg')&&e.getBoundingClientRect().right>e.closest('.card').getBoundingClientRect().right+1).map(e=>e.id||e.className||e.tagName)};
+};
+const SCREENS=[['iPad mini',744,1133,2],['iPad',820,1180,2],['iPad Pro',1024,1366,2],['iPad on its side',1180,820,2],['small laptop',1280,800,3],['MacBook Air',1440,790,3],['MacBook Pro',1728,1000,3],['big screen',1920,1000,4],['27 inch screen',2560,1300,5]];
+test('L1. on a computer and an iPad the desk fills the screen, with the details open and closed: no empty side, no hole between cards',async()=>{
+  for(const [name,width,height,want] of SCREENS)for(const details of [true,false]){
+    const page=await openDesk({viewport:{width,height}},{details}),r=await page.evaluate(lanes),at=name+(details?' with details ':' ')+JSON.stringify(r);
+    assert.deepEqual(r.out,[],at);assert.equal(r.lanes,want,at);assert.ok(r.use>=.92,at);assert.ok(r.over<=0,at);assert.deepEqual(r.cut,[],at);assert.ok(r.short<=3,'the lanes end at one height: '+at);await page.context().close();
+  }
+});
+test('L4. a visitor, real mode and the USDC bot fill the screen too, and the page has no errors',async()=>{
+  for(const [name,width,height,want] of SCREENS.filter((x,i)=>i%2===1)){
+    const page=await openDesk({viewport:{width,height}},{owner:false,details:false}),r=await page.evaluate(lanes);assert.deepEqual(r.out,[],name+' visitor '+JSON.stringify(r));assert.ok(r.short<=3,name+JSON.stringify(r));assert.ok(r.over<=0);await page.context().close();
+    for(const state of ['bot','real']){const errors=[],p=await openState(width,STATE[state]);p.on('pageerror',e=>errors.push(e.message));await p.evaluate(()=>window.addEventListener('error',e=>{window.oops=(window.oops??[]).concat(e.message);}));await p.setViewportSize({width:width-20,height});await p.waitForTimeout(200);
+      const q=await p.evaluate(lanes);assert.deepEqual(q.out,[],name+' '+state+' '+JSON.stringify(q));assert.ok(q.short<=3,name+' '+state+JSON.stringify(q));assert.ok(q.over<=0);assert.deepEqual([errors,await p.evaluate(()=>window.oops??[])],[[],[]]);await p.context().close();}
+  }
+});
+test('L2. a phone keeps one column in the old order; turning the iPad or making the window smaller puts the cards right again',async()=>{
+  const order=()=>[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(e=>e.id);
+  const page=await openDesk(PHONE),phone=await page.evaluate(order);assert.deepEqual(phone.slice(0,6),['walletgraph','status','account','setupcard','smartcard','chartcard']);assert.equal((await page.evaluate(lanes)).lanes,1);await page.context().close();
+  const wide=await openDesk({viewport:{width:1440,height:800}});
+  for(const [width,want] of [[820,2],[1180,2],[390,1],[1440,3]]){await wide.setViewportSize({width,height:800});await wide.waitForTimeout(150);const r=await wide.evaluate(lanes);assert.deepEqual(r.out,[],width+' '+JSON.stringify(r));assert.equal(r.lanes,want);assert.ok(r.over<=0);if(want===1)assert.deepEqual(await wide.evaluate(order),phone);}
+  await wide.context().close();
+});
+test('L3. a card that grows pushes only the cards under it, and no card changes its lane while the page is being used',async()=>{
+  const page=await openDesk({viewport:{width:1440,height:800}}),where=()=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>[e.id,Math.round(e.getBoundingClientRect().left)])));
+  await page.evaluate(lanes);const before=await where();await page.evaluate(()=>{const d=document.createElement('div');d.id='grown';d.style.height='500px';document.getElementById('smartcard').append(d);});await page.waitForTimeout(100);
+  let r=await page.evaluate(lanes);assert.deepEqual(r.out,[],JSON.stringify(r));assert.deepEqual(await where(),before);
+  await page.evaluate(()=>document.getElementById('grown').remove());await page.waitForTimeout(100);r=await page.evaluate(lanes);assert.deepEqual(r.out,[]);assert.ok(r.short<=3);await page.evaluate(()=>load());await page.waitForTimeout(100);assert.deepEqual(await where(),before);await page.context().close();
+});
+test('L5. turning the iPad, zooming in or a smaller window gives the same page as opening it at that size: no long empty card, no cards over each other',async()=>{
+  for(const [from,to,h=900,h2=900] of [[1366,1024],[1440,1152],[1920,1700],[2560,1440],[1024,1366],[744,1133,1133,744],[1133,744,744,1133],[1180,820,820,1180],[834,1194,1194,834]])for(const details of [true,false]){
+    const fresh=await openDesk({viewport:{width:to,height:h2}},{details}),want=await fresh.evaluate(lanes);await fresh.context().close();
+    const page=await openDesk({viewport:{width:from,height:h}},{details});await page.evaluate(lanes);
+    await page.evaluate(()=>{window.worst=0;const look=()=>{const r=[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());let n=0;r.forEach((a,i)=>r.slice(i+1).forEach(b=>{if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)n++;}));window.worst=Math.max(window.worst,n);requestAnimationFrame(look);};requestAnimationFrame(look);});
+    await page.setViewportSize({width:to,height:h2});await page.waitForTimeout(150);const r=await page.evaluate(lanes),at=from+' to '+to+(details?' details ':' ')+JSON.stringify([r,want]);
+    assert.deepEqual(r.out,[],at);assert.deepEqual(r.where,want.where,at);assert.ok(Math.abs(r.blank-want.blank)<=4,at);assert.equal(await page.evaluate(()=>window.worst),0,'cards over each other: '+at);await page.context().close();}
+});
+test('L6. coming back from another tab to paste a coin: the open chart and its field stay where they are; with nobody busy the lanes are given out again',async()=>{
+  const back=p=>p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  for(const width of [820,1440,1920]){const page=await openDesk({viewport:{width,height:800}});await page.evaluate(()=>{const f=document.createElement('iframe');f.style.height='700px';document.getElementById('gmbox').append(f);document.getElementById('gmbox').hidden=false;document.getElementById('gmmint').focus();});
+    const was=(await page.evaluate(lanes)).where;await back(page);assert.deepEqual((await page.evaluate(lanes)).where,was,String(width));
+    await page.evaluate(()=>{document.getElementById('gmbox').textContent='';});await back(page);assert.deepEqual((await page.evaluate(lanes)).where,was,width+' typing');await page.context().close();}
+});
+test('L7. a desk that stays open while trades come in does not get long empty cards; nothing moves while somebody uses the page',async()=>{
+  const page=await openDesk({viewport:{width:1440,height:800}});await page.evaluate(lanes);const was=await page.evaluate(()=>{const c=laneOf.filter(l=>l[1]===0&&!longer.get(l[0])).at(-1)[0],d=document.createElement('div');d.style.height='1500px';d.id='grown';c.append(d);return c.id;});
+  const r=await page.evaluate(lanes);assert.ok(r.blank>300,was+JSON.stringify(r));
+  await page.mouse.move(300,300);await page.evaluate(()=>even());assert.deepEqual((await page.evaluate(lanes)).where,r.where,'the mouse moved a moment ago');
+  await page.evaluate(()=>{touched=0;document.getElementById('gmmint').focus();even();});assert.deepEqual((await page.evaluate(lanes)).where,r.where,'typing');
+  await page.evaluate(()=>{document.activeElement.blur();document.querySelector('#wgranges button').focus();touched=0;even();});const s=await page.evaluate(lanes); // a button that was clicked once keeps the focus: that is no typing
+  assert.deepEqual(s.out,[]);assert.ok(s.blank<r.blank-200,JSON.stringify([r.blank,s.blank]));
+  await page.evaluate(()=>{document.getElementById('grown').remove();touched=0;});await page.evaluate(lanes);await page.evaluate(()=>even());assert.deepEqual((await page.evaluate(lanes)).where,s.where,'not again within five minutes');await page.context().close();
+});
+test('L10. zoomed in or out the space between the cards stays the same, also under a long card',async()=>{
+  for(const zoom of [.67,.9,1.1,1.25]){const b=await chromium.launch({args:['--force-device-scale-factor='+zoom]});
+    try{const page=await (await b.newContext({viewport:null})).newPage();await page.goto(url+'#'+KEY,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));
+      const r=await page.evaluate(async()=>{const d=document.createElement('div');d.style.height='1700px';document.getElementById('smartcard').append(d);await new Promise(f=>setTimeout(f,300));
+        const c=[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>[e.id,e.getBoundingClientRect()]);let least=1e9,who='';for(const [i,a] of c)for(const [j,b] of c){const g=b.top-a.bottom;if(i!==j&&g>-2&&g<60&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&g<least){least=g;who=i+' > '+j;}}
+        return {least,who,dpr:devicePixelRatio,lanes:document.body.classList.contains('lanes')&&innerWidth,gap:parseFloat(getComputedStyle(document.querySelector('.right')).columnGap)};});
+      assert.ok(Math.abs(r.dpr-zoom)<.01&&r.lanes>=700,JSON.stringify(r));assert.ok(r.least>=r.gap-1.5&&r.least<=r.gap+4,zoom+' '+JSON.stringify(r));}finally{await b.close();}}
+});
+test('L8. printed or saved as a PDF from a wide screen the cards stand under each other, each as wide as the paper',async()=>{
+  for(const width of [820,1366,1440]){const page=await openDesk({viewport:{width,height:900}});await page.evaluate(lanes);await page.emulateMedia({media:'print'});await page.setViewportSize({width:760,height:1000});
+    const r=await page.evaluate(()=>{const B=document.querySelector('.right').getBoundingClientRect(),c=[...document.querySelectorAll('.right>section')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top);return {narrow:c.filter(x=>x.width<B.width-1).length,over:c.filter((x,i)=>i&&x.top<c[i-1].bottom-1).length,n:c.length};});
+    assert.ok(r.n>8);assert.deepEqual([r.narrow,r.over],[0,0],width+JSON.stringify(r));await page.context().close();}
+});
+test('L9. the page gives out its lanes without one notice of the browser about sizes that go round in circles, and before the big wallet scripts are there',async()=>{
+  for(const width of [820,1280,1300,1333,1440,1511,1920,2560]){const page=await (await browser.newContext({viewport:{width,height:800}})).newPage();await page.addInitScript(()=>{window.oops=[];window.addEventListener('error',e=>window.oops.push(e.message));});
+    await page.goto(url+'#'+KEY,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));await page.locator('#details').click();await page.waitForTimeout(100);await page.setViewportSize({width:width-20,height:800});await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(()=>window.oops),[],String(width));await page.context().close();}
+  const page=await (await browser.newContext({viewport:{width:1440,height:800}})).newPage();let free;const gate=new Promise(f=>{free=f;});await page.route('**/vendor/*',async r=>{await gate;await r.continue();});await page.goto(url+'#'+KEY,{waitUntil:'commit'});
+  await page.waitForFunction(()=>document.body?.classList.contains('lanes'),null,{timeout:4000});free();await page.context().close();
 });

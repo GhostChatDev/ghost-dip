@@ -6,13 +6,13 @@
 //   4. the person ticked that they read the risks (RISKS.md).
 // Switching back to paper is always allowed, except while a real order or position is open: then the bot stays on
 // (it only manages the exit) so the desk never shows paper numbers over real money.
+// The owner's own number (BOT_MIN_CLOSES), or null when it is not set or not usable.
+// Only digits count: a box in Render that holds just a space must never read as 0 and open the gate.
+export function botMin(env={}){const raw=String(env.BOT_MIN_CLOSES??'').trim();return /^\d{1,3}$/.test(raw)&&Number(raw)<=199?Number(raw):null;}
 export function botGate(g,env={}){
   // The paper gate asks for 200 closed paper trades with a profit after fees. The owner may lower the number on their own
   // server with BOT_MIN_CLOSES (0 to 199) for a small live test; then a profit is not required. Nobody can lower it from the page.
-  const raw=env.BOT_MIN_CLOSES;
-  if(raw===undefined||raw==='')return g;
-  const min=Number(raw);
-  if(!Number.isInteger(min)||min<0||min>199)return g;
+  const min=botMin(env);if(min===null)return g;
   const ok=(g?.closes??0)>=min;
   return {...g,ok,reason:ok?'ok (the owner lowered the gate to '+min+' paper closes)':'Need '+min+' paper closes (have '+(g?.closes??0)+')'};
 }

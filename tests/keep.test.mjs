@@ -1,0 +1,86 @@
+// What the owner set stays: Stop, the counts of the day and the opened parts of the page. And the bot works with nobody on the page.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {book,day} from '../strategy.mjs';
+import {deskPage} from '../deskpage.mjs';
+import {report} from '../desk.mjs';
+import {readEvents} from '../record.mjs';
+
+const LINK='test-admin-key-0123456789abcdef',sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const newDir=(t,state={})=>{const dir=mkdtempSync(join(tmpdir(),'gd-keep-'));writeFileSync(join(dir,'state.json'),JSON.stringify({paper:book(100),live:book(0),ai:{spent:0,pending:null,log:[]},...state}));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;};
+// One life of the server on a folder that stays, as a disk on Render does. No network: every call fails.
+async function server(t,dir,env={}){
+  const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{if(process.env.NET==="empty")return {ok:true,status:200,json:async()=>[]};throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),
+    env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_AUTOSTART:'on',GHOST_AI:'off',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_LOCK_FILE:join(dir,'l.lock'),GHOST_DATA_DIR:dir,PORT:'0',SCAN_MS:'2000',GHOST_ADMIN_KEY:LINK,...env}});
+  let out='';for(const s of [child.stdout,child.stderr])s.on('data',d=>{out+=d;});t.after(()=>child.kill('SIGKILL'));
+  const until=async(what,ms=9000)=>{for(const end=Date.now()+ms;Date.now()<end;await sleep(30))if(await what())return;throw Error('it never came: '+what+'\n'+out);};
+  await until(()=>/Hosted desk on port \d+/.test(out));const base='http://127.0.0.1:'+/Hosted desk on port (\d+)/.exec(out)[1];
+  const post=p=>fetch(base+p,{method:'POST',headers:{authorization:'Bearer '+LINK}}).then(r=>r.json());
+  return {post,until,out:()=>out,saved:()=>JSON.parse(readFileSync(join(dir,'state.json'),'utf8')),end:(sig='SIGTERM')=>new Promise(r=>{child.on('exit',()=>{rmSync(join(dir,'l.lock'),{force:true});r();});child.kill(sig);})}; // a new container starts without the old lock
+}
+
+for(const sig of ['SIGTERM','SIGKILL'])test('K1. Stop stays pressed after a restart ('+sig+'), and Start brings the bot back for the next restarts too',async t=>{
+  const dir=newDir(t);let s=await server(t,dir);assert.equal((await s.post('/status')).running,true,'it starts by itself');
+  await s.post('/stop');await s.end(sig);
+  s=await server(t,dir);let now=await s.post('/status');assert.equal(now.running,false,'the owner stopped it: a restart does not start it');assert.match(now.plain,/^Stopped.*round button/);
+  await s.until(async()=>!(await s.post('/status')).busy);await s.post('/start');assert.equal((await s.post('/status')).running,true);await s.end(sig);
+  s=await server(t,dir);assert.equal((await s.post('/status')).running,true,'a restart while it runs is not a Stop');
+});
+test('K2. the reasons for "Why no buy today" are still there after a restart; yesterday\'s are not',async t=>{
+  let s=await server(t,newDir(t,{why:{day:day(),n:{'creator unknown':7}}}));assert.match((await s.post('/status')).whyNot,/creator unknown 7×/);
+  s=await server(t,newDir(t,{why:{day:'2020-01-01',n:{'creator unknown':7}}}));assert.doesNotMatch((await s.post('/status')).whyNot,/7×/);
+  s=await server(t,newDir(t,{why:'broken'}));assert.match((await s.post('/status')).whyNot,/no coin got that far yet/);
+});
+test('K3. the bot goes on scanning with nobody on the page',async t=>{
+  const dir=newDir(t);await server(t,dir,{GHOST_RECORD:'on',NET:'empty'}); // from here on nothing is asked: no page is open
+  const scans=()=>{try{return readEvents(join(dir,'record')).filter(e=>e.type==='tick').length;}catch{return 0;}};
+  await sleep(1000);const was=scans();await sleep(6500);assert.ok(scans()>=was+3,was+' -> '+scans());
+});
+
+// The page's own script against a small made-up browser that keeps its storage between two visits.
+function visit(store={},{broken=false}={}){
+  const els=new Map(),heard={},calls=[];
+  const node=id=>{const c=new Set();return {id,hidden:id==='scans',textContent:'',value:'',dataset:{},style:{setProperty(){}},disabled:false,checked:false,className:'',children:[],
+    classList:{toggle:(k,on=!c.has(k))=>(on?c.add(k):c.delete(k),on),add:k=>c.add(k),remove:k=>c.delete(k),contains:k=>c.has(k)},attrs:{},setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return this.attrs[k]??null;},
+    append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},querySelectorAll:()=>[],closest(){return this;},addEventListener(){},remove(){},select(){},scrollIntoView(){},focus(){}};};
+  const $=id=>els.get(id)??els.set(id,node(id)).get(id),body=node('body');
+  const document={getElementById:$,createElement:node,createElementNS:(_,t)=>node(t),createTextNode:x=>x,body,documentElement:node('html'),hidden:false,addEventListener:(e,f)=>{heard[e]=f;}};
+  const no=()=>{throw Error('storage is off');},localStorage=broken?{getItem:no,setItem:no,removeItem:no}:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+  const fetch=async u=>{calls.push(String(u));throw Error('no server in this test');};
+  const script=/<script>\n([\s\S]*)<\/script>/.exec(deskPage)[1],window={addEventListener:(e,f)=>{heard[e]=f;}};
+  const fns=new Function('document','window','localStorage','fetch','location','navigator','setInterval','setTimeout',script+';return {draw,forget};')(document,window,localStorage,fetch,{hash:'',origin:'http://x',href:'http://x/'},{userAgent:''},()=>0,()=>0);
+  return {$,body,heard,calls,store,document,...fns};
+}
+test('K4. what was opened on the page is open again on the next visit',()=>{
+  const a=visit();assert.equal(a.body.classList.contains('details'),false);assert.equal(a.$('scans').hidden,true);
+  a.$('details').onclick();a.$('toggle').onclick();a.$('wgranges').children.flat().find(b=>b.dataset.range==='1w').onclick();
+  const b=visit(a.store);assert.equal(b.body.classList.contains('details'),true);assert.match(b.$('details').textContent,/Hide/);assert.equal(b.$('scans').hidden,false);assert.match(b.$('toggle').textContent,/Hide/);
+  assert.ok(b.calls.some(u=>u==='/portfolio?range=1w'),b.calls.join());
+  b.$('details').onclick();b.$('toggle').onclick();const c=visit(b.store);assert.equal(c.body.classList.contains('details'),false);assert.equal(c.$('scans').hidden,true);
+});
+test('K5. a browser that stores nothing, or stores rubbish, still opens the page',()=>{
+  assert.equal(visit({},{broken:true}).body.classList.contains('details'),false);
+  for(const x of ['{','null','7','"x"','{"range":"<b>","details":1}']){const p=visit({'ghostdip.view':x});assert.ok(p.calls.some(u=>u==='/portfolio?range=1d'),x);}
+});
+test('K6. coming back to the page asks the server at once; leaving it asks nothing',()=>{
+  const p=visit(),n=()=>p.calls.filter(u=>u==='/status').length,was=n();
+  p.document.hidden=true;p.heard.visibilitychange();assert.equal(n(),was);
+  p.document.hidden=false;p.heard.visibilitychange();assert.equal(n(),was+1);
+});
+test('K7. the risk boxes for real money are never remembered',()=>{
+  const p=visit();p.$('ack').checked=true;p.$('botack').checked=true;p.$('details').onclick();assert.doesNotMatch(JSON.stringify(p.store),/ack/i);
+  assert.equal(visit(p.store).$('botack').checked,false);
+});
+const OWNER={...report(book(100),[]),viewer:'owner',running:true,message:'Scanning',at:Date.now(),ai:0,bot:null};
+test('K8. Sign out leaves nothing of the owner in the page or in the browser: not the set-up lines, not what was opened',()=>{
+  const p=visit();p.$('details').onclick();assert.match(p.store['ghostdip.view']??'',/details/);
+  p.draw({...OWNER,setup:[{id:'trades',now:'done',name:'Paper trades first',say:'212 closed. The paper test is passed.'}]});assert.match(p.$('setuppill').textContent,/ready/);
+  p.forget();p.draw({viewer:'public',wc:null});
+  assert.equal(p.store['ghostdip.view'],undefined);assert.equal(p.body.classList.contains('details'),false);assert.equal(p.$('scans').hidden,true);
+  assert.doesNotMatch(p.$('setuppill').textContent,/ready|to do/);assert.doesNotMatch(JSON.stringify(p.$('setuprows').dataset),/212/);
+  p.draw({...OWNER,setup:[{id:'trades',now:'done',name:'Paper trades first',say:'213 closed.'}]});assert.ok(p.$('setuprows').children.length,'and it is drawn again at the next sign-in');
+});

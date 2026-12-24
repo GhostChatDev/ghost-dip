@@ -5,7 +5,8 @@ import {createInterface} from 'node:readline';
 import {heldOf,heldMints} from './held.mjs';
 import {RULES,PAPER,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
-import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps} from './net.mjs';
+import {createRadar,radarLine} from './radar.mjs';
+import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps,creatorTokens} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
 import {armed,funds,send,settle} from './wallet.mjs';
 import {loadTraders,smartApprove,smartStart,smartEdit,smartList,smartRule,MAX_TRADERS} from './zone.mjs';
@@ -13,14 +14,16 @@ import {plainStatus,countWhy,whyLine,rulesLine} from './plain.mjs';
 import {createRecorder,DEFAULT_CAP} from './record.mjs';
 import {nextMode,viewBook,portfolio} from './mode.mjs';
 import {createAuth,ownerAddress,ownerProblem} from './auth.mjs';
+import {jupiter,setupView,keyCheckDue} from './setup.mjs';
+import {createGather,gatherLine} from './gather.mjs';
 import {ownerSol} from './ownersol.mjs';
 import {fresh as usdcFresh,openView} from './usdcdesk.mjs';
 import {LIMITS as USDC_LIMITS} from './usdc.mjs';
-import {tapFeed,scanBoth,bootMarker,exitFromTrade,sellPass,inBackground,addNew,quotesFor,shadowBook} from './engine.mjs';
+import {tapFeed,scanBoth,bootMarker,exitFromTrade,sellPass,inBackground,addNew,quotesFor as jupiterQuotes,shadowBook} from './engine.mjs';
 import {botBook,freshBot} from './usdcbot.mjs';
 import {loadBotKey} from './botkey.mjs';
 import {botCycle} from './botrun.mjs';
-import {nextBot,botGate,botView,canStart} from './botmode.mjs';
+import {nextBot,botGate,botMin,botView,canStart} from './botmode.mjs';
 import {learnView} from './learn.mjs';
 import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
@@ -62,12 +65,14 @@ state.usdc=usdcFresh(state.usdc??{});
 // The bot wallet's key comes from BOT_WALLET_SECRET only; it is never saved, logged or sent to the page.
 state.bot=freshBot(state.bot??botBook());
 const botKey=loadBotKey(env.BOT_WALLET_SECRET);
+const jup=jupiter({raw:env.JUPITER_API_KEY}); // the Jupiter key, cleaned like the wallet address (setup.mjs). The real-money parts get jup.key
+const quotesFor=feed=>jupiterQuotes(feed,jup.fetch); // the paper bot's price offers
 const ownerWallet=ownerAddress(env.OWNER_WALLET); // the one place that reads the setting: sign-in, the USDC card and the bot use this
 // The owner stays signed in for 30 days after the last visit, also after a restart. signin.json holds no usable login (see auth.mjs).
 const signFile=join(dir,'signin.json');
 const auth=createAuth({owner:ownerWallet,sessionMs:30*864e5,renew:true,keep:{load:()=>JSON.parse(fs.readFileSync(signFile,'utf8')),
   save:o=>{fs.writeFileSync(signFile+'.new',JSON.stringify(o),{mode:0o600,flush:true});fs.renameSync(signFile+'.new',signFile);},drop:()=>fs.rmSync(signFile,{force:true})}});
-const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!env.JUPITER_API_KEY&&!!ownerWallet;
+const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!jup.key&&!!ownerWallet;
 let botOn=false,botFundsLast=null;
 // Set once the worker's prices exist (below): every save then records the value history.
 let observe=()=>false;
@@ -93,7 +98,10 @@ state.smart=smartStart(state.smart,traders.list);
 const capEnv=Number(env.GHOST_RECORD_CAP_BYTES);
 const recorder=env.GHOST_RECORD==='off'?null:createRecorder({dir:join(dir,'record'),capBytes:Number.isFinite(capEnv)&&capEnv>0?capEnv:DEFAULT_CAP});
 bootMarker(recorder); // a crash records no Stop: every start says "stopped" until the first scan
-void recorder?.tidy();const maintainTimer=recorder?setInterval(()=>void recorder.tidy(),3600000):null;
+// Practice data for learning (gather.mjs): one line for each coin that came near the buy rules, in its own folder with its own limit, so it
+// stays when the recording above drops its oldest days.
+const lessons=recorder?createRecorder({dir:join(dir,'lessons'),capBytes:1e8}):null;
+void recorder?.tidy();void lessons?.tidy();const maintainTimer=recorder?setInterval(()=>{void recorder.tidy();void lessons.tidy();},3600000):null;
 const terminal=dashboard?null:createInterface({input:process.stdin,output:process.stdout});
 let server, sample=[], at=null, message='Ready — paper only';
 let live=false, paid=false, running=false, busy=false, confirming=false, closing=false;
@@ -114,11 +122,13 @@ function status(){
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
 }
 // Stop forgets the last printed answer, so the first scan after Start updates the status line again.
-let runSince=null;const whyNot={}; // since when it runs; what stopped the buys today
+let runSince=null; // since when it runs
+if(typeof state.why?.n!=='object'||!state.why.n)state.why={};
+const whyNot=state.why; // what stopped the buys today, kept over a restart
 const recordRun=on=>{runSince=on?Date.now():null;return recorder?.record('run',{running:on});}; // replay must know when the bot was stopped
 function stop(){const was=running;running=false;confirming=false;lastDecision=null;lastSaid=null;if(was)recordRun(false);}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.
-let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null;
+let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null,gather=null,gatherTimer=null,jupTimer=null,radar=null,radarTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
@@ -134,11 +144,18 @@ async function onTrade(mint){
 function ensureFeed(){
   if(feed||live||env.GHOST_FEED==='off')return;
   feed=createFeed();feed.capSubs(()=>botOn?12:WATCH); // real money keeps the 12 watches it was built with
-  if(recorder)tapFeed(feed,(type,data)=>recorder.record(type,data));
+  if(recorder){
+    gather=createGather({feed,save:x=>lessons.record('lesson',x)===true,count:state.gather??={},on:()=>!live&&!botOn,watched:()=>feedLink?.watching()});
+    tapFeed(feed,(type,data)=>{recorder.record(type,data);if(type==='trade')gather.trade(data);});
+    gatherTimer=setInterval(()=>gather.sweep(),5000);
+  }
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
-  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
-  feedLink=startFeed(feed,{onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
+  feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
+  feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
+  // The coin finder (radar.mjs): paper only, and it lets the price offers for a buy go first.
+  radar=createRadar({feed,api:jup.fetch,chain:creatorTokens,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000||jup.recent()>=(jup.state()==='ok'?5:2)});
+  radarTimer=setInterval(()=>void radar.round().then(ok=>{if(ok)feedLink.sync();}).catch(()=>{}),1000);
   let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
   let repairing=false;const last=new Map();
   repairTimer=setInterval(()=>{if(repairing||!running||live||botOn)return;repairing=true;void repairGaps(feed,{last}).then(m=>m&&feed.quote(m)?.priceAt>Date.now()-12000&&onTrade(m)).catch(()=>{}).finally(()=>{repairing=false;});},1000);
@@ -181,7 +198,7 @@ async function botTick(){
     if(feed){feed.addDex(rows);rows=mergeRows(feed.quotes(),rows);feedLink.sync();}
     sample=rows;at=Date.now();
     const refresh=async mint=>(feed?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
-    const r=await botCycle({b,key:botKey,jupKey:env.JUPITER_API_KEY,rows,approve:async()=>true,refresh,
+    const r=await botCycle({b,key:botKey,jupKey:jup.key,rows,approve:async()=>true,refresh,
       running:()=>running&&botOn&&!closing,save,feedUp:!!feed?.status().up});
     if(r.funds!==undefined&&r.funds!==null){botFundsLast=r.funds;addWalletPoint(b,r.funds);}
     if(r.stop)stop();
@@ -253,10 +270,12 @@ async function tick(){
       // scanPaper (engine.mjs) is what replay runs too. It records the scan with the time its inputs were taken, with the
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
-      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
+      const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};if(verdict.why==='creator unknown')radar?.urge(verdict.mint);};
+      // The last look before a buy: Jupiter says if the creator still holds the coin; when it cannot say, every trade is checked on the chain.
+      const confirm=async mint=>{const k=await radar?.look(mint);return k===true||k!==false&&await confirmTrades(feed,mint);};
       result=await scanBoth({rec:recorder,b,rules:PAPER,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -282,7 +301,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(gatherTimer);clearInterval(jupTimer);clearInterval(radarTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -297,7 +316,8 @@ if(dashboard){
   }
   // A real bot position or order was saved: the bot stays on so the owner can manage the exit. It needs the server to be armed.
   if(state.bot.pos||state.bot.pending){
-    if(!botArmed)throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
+    // A Jupiter key with a slip in it (jup.key is empty then) must not keep the page down: the owner has to see the coin and what is wrong.
+    if(!(botArmed||env.TRADING_MODE==='live'&&botKey&&ownerWallet&&jup.state()==='broken'))throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
     botOn=true;console.log('[BOT USDC] A real bot position or order was open when the server stopped. Bot mode is on, not running: press Start to manage it.');
   }
   if(live||botOn)say('A real coin or order is still held from before the restart, and nothing watches it now. Press Start so that it can be sold by its rules.');
@@ -315,12 +335,16 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(radar?.text()?' · '+radar.text():'')),
+    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),aiFrom:userKey?'desk':env.OPENROUTER_API_KEY?'server':null,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
+      real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
+      botWallet:botKey?'ok':String(env.BOT_WALLET_SECRET??'').trim()?'broken':'unset',tradingLive:env.TRADING_MODE==='live',gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}
-    if(cmd==='stop'){stop();say('Paused. No liquidation.');}
+    // Stop is remembered: a restart of the server does not start what the owner stopped (GHOST_AUTOSTART below).
+    if(cmd==='stop'){stop();state.stopped=true;save();say('Paused. No liquidation.');}
     else if(cmd==='aikey'&&typeof extra?.key==='string'){
       // Hosted: an accepted key is always kept. The gate still refuses while the limit is reached or a call is unanswered.
       if(hosted){userKey=extra.key;paid=true;if(busy)newKey=true;else aiRetry(state.ai,{boot:true});save();say('Your AI key is on (kept in memory only, daily limit $'+state.ai.limit+').'+(aiRoom(state.ai)<0.01?' Today\'s limit is reached: the AI goes on tomorrow.':''));}
@@ -332,7 +356,7 @@ if(dashboard){
       // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).
       const m=canStart({bot:botOn,owner:extra?.owner===true,walletOnly:hosted&&auth.hasOwner});
       if(!m.ok){say(m.say);}
-      else {running=true;recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
+      else {running=true;state.stopped=false;save();recordRun(true);say(live?'Scanning (REAL SOL)':'Scanning');void tick();}
     }
     // Bot switch, kill switch. desk.mjs lets these through only for the owner's wallet session (extra.owner===true).
     else if(cmd==='bot'&&!closing&&!busy&&!running){
@@ -354,18 +378,21 @@ if(dashboard){
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,aiKeyFrom:()=>userKey?'desk':env.OPENROUTER_API_KEY?'server':null,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
     portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
-    usdc:{owner:ownerWallet,jupiterKey:env.JUPITER_API_KEY,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
+    usdc:{owner:ownerWallet,jupiterKey:jup.key,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,
       // usdcFresh first: after midnight, and when an unsigned order is too old, the page must not wait for a click to show it.
-      view:()=>{usdcFresh(state.usdc);return {owner:!!ownerWallet,jupiter:!!env.JUPITER_API_KEY,limits:USDC_LIMITS,spent:state.usdc.spent,
+      view:()=>{usdcFresh(state.usdc);return {owner:!!ownerWallet,jupiter:!!jup.key,limits:USDC_LIMITS,spent:state.usdc.spent,
         open:openView(state.usdc.open),last:state.usdc.last??null,
         log:state.usdc.log.slice(-20).reverse()};}}});
   server=local.server;
+  let mins=0;const askJup=()=>{if(keyCheckDue({state:jup.state(),mins,live:env.TRADING_MODE==='live',running}))void jup.check();};
+  askJup();jupTimer=setInterval(()=>{mins+=5;askJup();},300000);
   if(hosted){
     if(!auth.hasOwner)console.log('[PAPER USD] No wallet can sign in: '+ownerProblem(ownerWallet));
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to see the desk and to '+(auth.hasOwner?'stop. Only the owner wallet can start.':'start or stop.'):'GHOST_ADMIN_KEY missing or under 24 characters: the private link is off'+(ownerWallet?', only the owner wallet can open the desk.':' and OWNER_WALLET is not set, so nobody can open the desk.')));
     // GHOST_AUTOSTART=on: start scanning by itself after a restart (hosts restart servers), so the paper count keeps going.
     // Paper only: real money waits for the owner's own Start.
-    if(env.GHOST_AUTOSTART==='on'&&!running&&!live&&!botOn){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
+    if(env.GHOST_AUTOSTART==='on'&&state.stopped===true&&!live&&!botOn)say('Stopped before the restart.');
+    else if(env.GHOST_AUTOSTART==='on'&&!running&&!live&&!botOn){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
   }
   else if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
   else {

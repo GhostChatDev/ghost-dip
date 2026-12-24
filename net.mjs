@@ -2,7 +2,7 @@
 //  - PumpPortal wss://pumpportal.fun/api/data  subscribeNewToken (free)
 //  - Solana public RPC websocket logsSubscribe (one subscription per watched coin) + getTransaction
 // subscribeTokenTrade / subscribeAccountTrade on PumpPortal are metered and need a key and a funded wallet: NOT used.
-import {backoff,parseNewToken,parseTrade} from './feed.mjs';
+import {backoff,parseNewToken,parseTrade,PRIO_CAP} from './feed.mjs';
 import {parseLogs,PUMP_ID} from './pumplogs.mjs';
 // Trades are read from the logsNotification itself (pumplogs.mjs): the feed never calls getTransaction, so the 429 refusals are gone.
 
@@ -145,6 +145,17 @@ const noTrade=logs=>Array.isArray(logs)&&logs.length>0&&logs.every(l=>typeof l==
 // single trade missed at the start made a coin "creator unknown" for good. One coin a round, the same coin at most every 5 s and 4 times in
 // all, and a pause of 10 s after a refusal or no answer (that is not counted as a try). At most 20 transactions in 10 s: the free server allows
 // 40, and the check before a buy needs the rest. last = the memory between the rounds. Returns the coin it worked on, or null.
+// How many tokens of the coin the creator's wallet holds now, read from the chain. null = no answer. For the coin finder, when Jupiter does not answer.
+export async function creatorTokens(mint,creator,{fetchFn=fetch,http=URLS.rpcHttp}={}){
+  if(!creator)return null;
+  try{
+    const r=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(4000),
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[creator,{mint},{encoding:'jsonParsed',commitment:'confirmed'}]})});
+    const list=r.ok?(await r.json())?.result?.value:null;if(!Array.isArray(list))return null;
+    const sum=list.reduce((n,x)=>{const a=x?.account?.data?.parsed?.info?.tokenAmount;return n+(typeof a?.uiAmountString==='string'&&a.uiAmountString?Number(a.uiAmountString):typeof a?.uiAmount==='number'?a.uiAmount:NaN);},0);
+    return Number.isFinite(sum)?sum:null;
+  }catch{return null;}
+}
 export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
   const now=Date.now();
   const reads=last.reads=(last.reads??[]).filter(x=>now-x<10000);
@@ -165,8 +176,12 @@ export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
 // Starts both links. Returns {watch(held) , stop()}. watch() keeps logsSubscribe in step with feed.subs().
 // held = the coin of the trading book: it takes the first of the watch slots. also = coins of the other paper books: they are watched on
 // top of those slots, so they never push out a coin the bot looks at, and each book keeps a live price to sell at.
-export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,wait,rand}={}){
-  const subs=new Map();let rpc=null,next=1;
+// extra() = coins worth watching on top (practice data, gather.mjs). They come last, at most EXTRA of them, and they never cost the bot a place of its
+// own: when the server refuses a watch, they go first. A followed coin that rose out of the buy range trades a lot, so it would win one of the
+// bot's own places by itself: it stands on an extra place instead.
+const EXTRA=10;
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],urls=URLS,WS,wait,rand}={}){
+  const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set(),above=new Set(),cut=0; // cut = the first request sent after the extra places were given up
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
   const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,onState:(up,why)=>feed.setLink('portal',up,why),
@@ -181,7 +196,9 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
   function sync(){
     feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
-    const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held())]); // held coins first: a server may refuse the last ones
+    const wish=room?extra():[],mine=[held(),...also()],over=new Set(wish.filter(m=>!mine.includes(m)&&feed.quote(m)?.cap>PRIO_CAP.max*(above.has(m)?.7:1)).slice(0,room));above=over; // .7: a coin that moves around the limit does not change places each time
+    const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held(),over)]); // held coins first: a server may refuse the last ones
+    more=new Set([...over,...wish].filter(m=>!want.has(m)).slice(0,room));for(const m of more)want.add(m);
     for(const [m,s] of subs){
       if(want.has(m))continue;
       if(s.subId!=null){rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[s.subId]});bySub.delete(s.subId);}
@@ -194,13 +211,20 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
     }
   }
   rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
-    onOpen:()=>{feed.limitSubs?.(null);sync();},
+    onOpen:()=>{feed.limitSubs?.(null);room=EXTRA;cut=0;sync();},
     onMessage:raw=>{
       const m=JSON.parse(raw);
       if(m.id!=null&&reqs.has(m.id)){
         const mint=reqs.get(m.id);reqs.delete(m.id);
-        if(Number.isInteger(m.result)){const s=subs.get(mint);if(s){s.subId=m.result;bySub.set(m.result,mint);}}
-        else{subs.delete(mint);if(m.error)feed.limitSubs?.(bySub.size-also().length);}
+        if(Number.isInteger(m.result)){
+          const s=subs.get(mint);
+          if(s&&s.subId==null){s.subId=m.result;bySub.set(m.result,mint);}
+          else rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[m.result]}); // the coin lost its place before the server answered: close the watch, or they pile up
+        }
+        else{
+          if(subs.get(mint)?.subId==null)subs.delete(mint); // it may have a watch from an earlier question
+          if(m.error){if(more.size){room=0;cut=next;sync();}else if(m.id>=cut)feed.limitSubs?.(bySub.size-also().length);} // the other refusals of the same batch say nothing about the bot's own places
+        }
         return;
       }
       if(m.method!=='logsNotification')return;
@@ -216,7 +240,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],urls=URLS,WS,w
         else feed.refuse?.('duplicate or out of range');
       }
     }});
-  return {sync,stop(){portal.close();rpc.close();}};
+  return {sync,watching:()=>new Set(bySub.values()),stop(){portal.close();rpc.close();}}; // watching = the coins the server said yes to
 }
 
 // SOL price in USD from DEX Screener (free). The feed cannot turn SOL prices into dollars without it.
