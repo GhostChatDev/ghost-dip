@@ -183,7 +183,7 @@ export async function desk(port,snapshot,control,opts={}){
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
-    return {...snap,...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),zone:(snap.zone??[]).map(c=>({...c,followed:[]})),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
+    return {...snap,...(snap.setup?{setup:snap.setup.filter(r=>r.id!=='real')}:{}),...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),zone:(snap.zone??[]).map(c=>({...c,followed:[]})),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
       // With the bot on, the message, the scan rows and the last answer are about its real position.
       ...(snap.bot?.on?{message:botOn,plain:botOn,whyNot:'',scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
