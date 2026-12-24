@@ -560,9 +560,14 @@ $('signinwc').onclick=async()=>{
   if(!asking&&wallet!==wcAdapter)try{await wcAdapter.disconnect();}catch{}
 };
 $('aisave').onclick=async()=>{
-  const r=await post('/aikey',{key:$('aikey').value},key);
-  $('aikey').value='';
-  $('who').textContent=r.ok?'AI key accepted (kept in server memory only)':'AI key refused';
+  // Says what was wrong, never the key itself. The box is emptied each time, so a key does not stay on the screen.
+  const k=$('aikey').value.trim();$('aikey').value='';
+  if(!k){$('who').textContent='The box is empty: paste your OpenRouter key into it first. Nothing was changed.';return;}
+  let r=null;try{r=await post('/aikey',{key:k},key);}catch{}
+  $('who').textContent=r&&r.ok?'AI key accepted (kept in server memory only)':
+    r&&r.status===400?'That is not a complete key: it has '+k.length+' characters'+(k.split(' ').length>1?' and a space inside':'')+'. An OpenRouter key is one long word that starts with sk-or-. Copy it again. Nothing was changed.':
+    r&&r.status===403?'Your sign-in has ended: sign in with the wallet again, then add the key. Nothing was changed.':
+    'No answer from the server. Wait a moment and try again.';
   load();
 };
 // USDC buy. The page only asks; the swap is signed in your own wallet and counts only from the chain's receipt.
