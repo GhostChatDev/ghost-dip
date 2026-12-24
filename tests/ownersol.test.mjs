@@ -28,26 +28,29 @@ test('B2. a node that fails or answers nonsense never becomes a number, and an o
   const {ownerSol}=await load();let now=1e12,answer=()=>reply({result:{value:5e9}});
   const read=ownerSol(A,{now:()=>now,api:async()=>answer()});read();await settle();assert.equal(read(),5);
   answer=()=>{throw Error('down');};now+=60000;read();await settle();assert.equal(read(),5,'one missed read keeps the last one');
-  now+=600000;read();await settle();assert.equal(read(),null);
-  for(const v of [-1,1.5,'5',null,undefined]){answer=()=>reply({result:{value:v}});now+=60000;read();await settle();assert.equal(read(),null,String(v));}
+  now+=600000;read();await settle();assert.equal(read(),false,'the owner is told that the read failed');
+  for(const v of [-1,1.5,'5',null,undefined]){answer=()=>reply({result:{value:v}});now+=60000;read();await settle();assert.equal(read(),false,String(v));}
+  answer=()=>reply({result:{value:7e9}});now+=60000;read();await settle();assert.equal(read(),7,'it comes back by itself');
   const none=ownerSol('',{api:async()=>assert.fail('no address, no question')});assert.equal(none(),null);
 });
 test('B3. what is wrong with the setting is said in plain words, and the value itself is never in it',()=>{
   assert.equal(auth.ownerProblem(A),null);
   for(const [v,re] of [['',/empty or not saved/],['0x'+'ab'.repeat(20),/Ethereum/],[A.slice(0,4)+'...'+A.slice(-4),/shortened/],['OWNER_WALLET='+A,/only the address/],
-    ['K'.repeat(88),/88 characters.*private key.*delete it/],['one two three four five six seven eight nine ten eleven twelve',/recovery phrase.*delete it/],[A.slice(0,20),/20 characters.*32 to 44/]]){
-    const why=auth.ownerProblem(v);assert.match(why,re);if(v)assert.ok(!why.includes(v)&&!why.includes(v.slice(0,12))||/^OWNER_WALLET/.test(v)&&!why.includes(A));
+    ['K'.repeat(88),/88 characters.*private key.*delete it/],['one two three four five six seven eight nine ten eleven twelve',/recovery phrase.*delete it/],[A.slice(0,20),/20 characters.*32 to 44/],
+    ['0x'+'ab'.repeat(32),/private key.*delete it/],['OWNER_WALLET='+'K'.repeat(88),/private key.*delete it/],['PHRASE=one two three four five six seven eight nine ten eleven twelve',/recovery phrase.*delete it/],
+    [Buffer.alloc(32,7).toString('base64'),/private key.*delete it/],['my wallet',/^(?!.*(too many|private key)).*9 characters/],['ghost.sol',/^(?!.*shortened).*9 characters/],[A+'.',/^(?!.*shortened).*characters/]]){
+    const why=auth.ownerProblem(v);assert.match(why,re);for(const secret of [A,'K'.repeat(12),'ab'.repeat(6),'one two',...(v&&!v.startsWith('OWNER')?[v]:[])])assert.ok(!why.includes(secret),why);
   }
 });
 const open=async(t,opts={})=>{
-  const a=createAuth({owner:A}),d=await desk(0,()=>({...report(book(55),[]),running:true,message:'x',at:Date.now(),ai:0,bot:null}),()=>{},{hosted:true,adminKey:LINK,auth:a,mySol:()=>1.5,ownerWhy:'the reason',...opts});
+  const a=createAuth({owner:A}),d=await desk(0,()=>({...report(book(55),[]),running:true,message:'x',at:Date.now(),ai:0,bot:null}),()=>{},{hosted:true,adminKey:LINK,auth:a,mySol:()=>1.5,ownerWhy:'the reason',ownerShort:'Abcd…wxyz',...opts});
   t.after(()=>d.server.close());const c=a.challenge(),token=a.login({address:A,nonce:c.nonce,signature:b58enc(sign(null,Buffer.from(c.message),pair.privateKey))});
   return {token,status:async tok=>(await fetch('http://127.0.0.1:'+d.server.address().port+'/status',{method:'POST',headers:tok?{authorization:'Bearer '+tok}:{}})).json()};
 };
 test('B4. only the wallet session gets the balance; the private link gets the reason; a visitor gets neither',async t=>{
   const {token,status}=await open(t),mine=await status(token),link=await status(LINK),no=await status();
   assert.equal(mine.mySol,1.5);assert.ok(!('mySol' in link));assert.equal(link.ownerWhy,'the reason');
-  assert.ok(!('mySol' in no)&&!('ownerWhy' in no));
+  assert.equal(link.ownerShort,'Abcd…wxyz');assert.ok(!('mySol' in no)&&!('ownerWhy' in no)&&!('ownerShort' in no));
 });
 const page=()=>{
   const els=new Map(),node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,textContent:'',classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(){},animate(){}});
@@ -65,17 +68,19 @@ test('B5. the page shows the balance beside the sign-in, says it is real, and wi
   p.draw({mySol:1.23456});p.draw({viewer:'public',wc:null});assert.equal(line().hidden,true);assert.doesNotMatch(line().textContent,/1\.23/);
   p.draw({ownerWhy:'OWNER_WALLET is empty'});assert.equal(line().hidden,false);assert.match(line().textContent,/OWNER_WALLET is empty/);
   p.draw({ownerWhy:null});assert.equal(line().hidden,true);
+  p.draw({mySol:false});assert.match(line().textContent,/could not be read/);assert.doesNotMatch(line().textContent,/\d/);
+  p.draw({ownerWhy:null,ownerShort:'Abcd…wxyz'});assert.equal(line().hidden,false);assert.match(line().textContent,/Only the wallet Abcd…wxyz can press Start/);
 });
 test('B6. the real worker tells the private link and its own log why no wallet can sign in, and never the value',async t=>{
   await Promise.all([[undefined,/empty or not saved/],['0x'+'ab'.repeat(20),/Ethereum/],[A,null]].map(async([v,re])=>{
     const dir=mkdtempSync(join(tmpdir(),'gd-sol-'));
-    const child=spawn(process.execPath,['runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),GHOST_DATA_DIR:dir,PORT:'0',
+    const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),GHOST_DATA_DIR:dir,PORT:'0',
       GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'off',TRADING_MODE:'paper',GHOST_ADMIN_KEY:LINK,...(v?{OWNER_WALLET:v}:{})}});
     t.after(()=>{child.kill('SIGKILL');rmSync(dir,{recursive:true,force:true});});let out='';
     const port=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('no desk: '+out)),10000);
       child.stdout.on('data',d=>{out+=d;const m=out.match(/Hosted desk on port (\d+)/);if(m){clearTimeout(timer);resolve(m[1]);}});child.on('exit',()=>reject(Error('ended: '+out)));});
     const text=await (await fetch('http://127.0.0.1:'+port+'/status',{method:'POST',headers:{authorization:'Bearer '+LINK}})).text(),why=JSON.parse(text).ownerWhy;
-    if(re){assert.match(why,re);assert.match(out,re);}else{assert.equal(why,null);assert.doesNotMatch(out,/No wallet can sign in/);}
-    if(v)assert.ok(!text.includes(v)&&!out.includes(v));
+    if(re){assert.match(why,re);assert.match(out,re);}else{assert.equal(why,null);assert.doesNotMatch(out,/No wallet can sign in/);assert.equal(JSON.parse(text).ownerShort,A.slice(0,4)+'…'+A.slice(-4));assert.doesNotMatch(out,/start or stop/);}
+    if(re)assert.equal(JSON.parse(text).ownerShort,null);if(v)assert.ok(!text.includes(v)&&!out.includes(v));
   }));
 });

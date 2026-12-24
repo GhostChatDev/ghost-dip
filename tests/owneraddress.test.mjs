@@ -24,7 +24,7 @@ test('O2. what is no single address stays refused: it is never guessed',()=>{
 // The real worker, as on Render, on paper. No key of any service is given to it.
 const worker=async(t,owner)=>{
   const dir=mkdtempSync(join(tmpdir(),'gd-owner-'));
-  const child=spawn(process.execPath,['runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),
+  const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'test.lock'),
     GHOST_DATA_DIR:dir,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'off',TRADING_MODE:'paper',SOLANA_RPC_URL:'http://127.0.0.1:9',OWNER_WALLET:owner}});
   t.after(()=>{child.kill('SIGKILL');rmSync(dir,{recursive:true,force:true});});
   let out='';

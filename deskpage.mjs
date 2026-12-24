@@ -278,8 +278,8 @@ function draw(s){
   $('spark').setAttribute('points',sc.map((v,i)=>[120*i/Math.max(1,sc.length-1),24-22*(v-slo)/srange].join(',')).join(' '));
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
   // The owner's own wallet: real SOL, only shown. On the private link: why no wallet can sign in, if so.
-  const sol=s.mySol,mine=sol!==undefined;$('mywallet').hidden=!mine&&!s.ownerWhy;
-  $('mywallet').textContent=!mine?s.ownerWhy||'':sol===null?'Your wallet: asking the chain for your SOL balance.':'Your wallet: '+(sol===0?'0':sol<0.0001?'under 0.0001':sol.toFixed(4))+' SOL · real money. The paper bot does not use it.';
+  const sol=s.mySol,mine=sol!==undefined;$('mywallet').hidden=!mine&&!s.ownerWhy&&!s.ownerShort;
+  $('mywallet').textContent=!mine?s.ownerWhy||(s.ownerShort?'Only the wallet '+s.ownerShort+' can press Start. Not yours? Correct OWNER_WALLET in Render.':''):sol===false?'Your wallet balance could not be read: the Solana network did not answer. The desk tries again every minute.':sol===null?'Your wallet: asking the chain for your SOL balance.':'Your wallet: '+(sol===0?'0':sol<0.0001?'under 0.0001':sol.toFixed(4))+' SOL · real money. The paper bot does not use it.';
   $('signinwc').hidden=!last.wc;drawUsdc(s.usdc);drawBot(s);
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');

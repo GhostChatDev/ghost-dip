@@ -180,7 +180,7 @@ export async function desk(port,snapshot,control,opts={}){
       // With the bot on, the message, the scan rows and the last answer are about its real position.
       ...(snap.bot?.on?{message:botOn,scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
-      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null}; // why no wallet can sign in, if so
+      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null,ownerShort:opts.ownerShort??null}; // why no wallet can sign in, or which one can
   };
   // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
   const readJson=req=>new Promise(done=>{
