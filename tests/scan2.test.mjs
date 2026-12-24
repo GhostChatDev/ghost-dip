@@ -29,15 +29,15 @@ test('N1. twelve quiet DEX Screener coins do not take the watch slots kept for n
   for(let i=0;i<5;i++)f.addToken({mint:coin(100+i),curve,creator:dev,reserve:1e9,sig:'b'+i});
   const s=f.subs();assert.equal(s.length,FEED.maxSubs);assert.equal(s.filter(m=>[0,1,2,3,4].some(i=>m===coin(100+i))).length,3,'a quarter of the slots');
 });
-test('N2. a new launch that starts to trade keeps its slot beside twelve trading coins that can never pass the safety check',()=>{
+test('N2. a new launch that starts to trade keeps its slot beside twelve trading coins that can never pass the safety check',()=>{for(let late=0;late<=12;late++){ // `late` of the twelve traded 5 ms before the others: which of them get a slot must not matter
   const f=createFeed(),mine=coin(200);f.setSolUsd(100);
   f.addToken({mint:mine,curve,creator:dev,reserve:1e9,sig:'born'});trade(f,mine,{n:1,age:30000,sol:.01});
-  f.addDex(Array.from({length:12},(_,i)=>dexCoin(i+1)));for(let i=1;i<=12;i++)trade(f,coin(i),{age:2000}); // newer trades, in the zone, creator unknown
+  f.addDex(Array.from({length:12},(_,i)=>dexCoin(i+1)));for(let i=1;i<=12;i++)trade(f,coin(i),{age:i<=late?2005:2000}); // newer trades, in the zone, creator unknown
   for(let i=0;i<5;i++)f.addToken({mint:coin(100+i),curve,creator:dev,reserve:1e9,sig:'c'+i});
   assert.equal(f.safetyOf(mine).creatorSold,false,'this one can be bought');assert.equal(f.safetyOf(coin(1)).creatorSold,null,'these cannot');
-  const s=f.subs();assert.ok(s.includes(mine));assert.equal(s.length,12);assert.ok(s.includes(coin(1))||s.includes(coin(12)),'the others get what is left');
+  const s=f.subs();assert.ok(s.includes(mine));assert.equal(s.length,12);assert.equal(Array.from({length:12},(_,i)=>coin(i+1)).filter(m=>s.includes(m)).length,8,'the others get what is left: all but this one and the three discovery slots');
   f.ingest({sig:'sold',mint:mine,wallet:dev,side:'sell',sol:.01,tokens:1e5,price:1e-7,time:Date.now(),reserve:1e9});assert.ok(!f.subs().includes(mine),'its creator sold: no longer first');
-});
+}});
 test('N3. a coin the AI was asked about rests, also after five times yes when it was not bought; a bought one and a failed call do not',async()=>{
   const ai={log:[]},resting=new Map(),answer=(mint,pass)=>async q=>{ai.log.push({mint,role:'risk',pass});return pass;};
   let g=S.restGate(answer('A',true),ai,resting);assert.equal(await g.approve({mint:'A'}),true);g.done(null);assert.ok(resting.get('A')>Date.now()+170000);
