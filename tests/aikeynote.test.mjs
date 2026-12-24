@@ -1,0 +1,45 @@
+// The owner sees whether the Desk has an AI key and whether it stays after a restart. The key itself is never sent, saved or logged.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,rmSync,readdirSync,readFileSync,statSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {generateKeyPairSync,sign} from 'node:crypto';
+import {b58enc} from '../auth.mjs';
+import {deskPage} from '../deskpage.mjs';
+import {report} from '../desk.mjs';
+import {book} from '../strategy.mjs';
+const LINK='test-admin-key-0123456789abcdef',KEY='made-up-ai-key-for-tests-0123456789'; // made up
+const pair=generateKeyPairSync('ed25519'),address=b58enc(pair.publicKey.export({format:'der',type:'spki'}).subarray(-32));
+const worker=async(t,env={})=>{
+  const dir=mkdtempSync(join(tmpdir(),'gd-aikey-'));
+  const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),
+    env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(tmpdir(),'gd-aikey-'+process.pid+'-'+Math.random()+'.lock'),GHOST_DATA_DIR:dir,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AI:'on',TRADING_MODE:'paper',GHOST_ADMIN_KEY:LINK,OWNER_WALLET:address,...env}});
+  t.after(()=>{child.kill('SIGKILL');rmSync(dir,{recursive:true,force:true});});let out='';
+  const port=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('no desk: '+out)),10000),read=d=>{out+=d;const m=out.match(/Hosted desk on port (\d+)/);if(m){clearTimeout(timer);resolve(m[1]);}};
+    child.stdout.on('data',read);child.stderr.on('data',read);child.on('exit',()=>reject(Error('ended: '+out)));});
+  const post=(path,token,body)=>fetch('http://127.0.0.1:'+port+path,{method:'POST',headers:token?{authorization:'Bearer '+token}:{},body:body&&JSON.stringify(body)});
+  const c=await (await post('/auth/challenge')).json(),{token}=await (await post('/auth/login',null,{address,nonce:c.nonce,signature:b58enc(sign(null,Buffer.from(c.message),pair.privateKey))})).json();
+  return {post,token,dir,out:()=>out,status:async tok=>(await post('/status',tok)).json()};
+};
+test('K1. the real worker: no key, then the owner adds one; only the owner is told, and the key is nowhere to be read',async t=>{
+  const w=await worker(t);assert.equal((await w.status(w.token)).aiKeyFrom,null);
+  assert.equal((await w.post('/aikey',w.token,{key:KEY})).status,200);
+  const text=await (await w.post('/status',w.token)).text();assert.equal(JSON.parse(text).aiKeyFrom,'desk');assert.ok(!text.includes(KEY));
+  assert.ok(!('aiKeyFrom' in await w.status(LINK))&&!('aiKeyFrom' in await w.status()));
+  for(const f of readdirSync(w.dir,{recursive:true}))if(statSync(join(w.dir,f)).isFile())assert.ok(!readFileSync(join(w.dir,f),'utf8').includes(KEY),f);
+  assert.ok(!w.out().includes(KEY));
+});
+test('K2. a key saved on the server is named as such',async t=>{const w=await worker(t,{OPENROUTER_API_KEY:KEY});const s=await w.status(w.token);assert.equal(s.aiKeyFrom,'server');assert.ok(!JSON.stringify(s).includes(KEY));});
+test('K3. the page says it in words, and wipes it when the login ends',()=>{
+  const els=new Map(),node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,textContent:'',classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(){},animate(){}});
+  const document={body:node(),getElementById:id=>{if(!els.has(id))els.set(id,node());return els.get(id);},createElement:node,createElementNS:node,createTextNode:node};
+  const {draw}=new Function('document','fetch','location','setInterval',deskPage.slice(deskPage.lastIndexOf('<script>')+8,deskPage.lastIndexOf('</script>'))+';return {draw};')(document,async()=>({ok:false}),{hash:''},()=>0);
+  const show=x=>{draw({...report(book(55),[]),running:true,message:'x',at:Date.now(),ai:0,bot:null,botWallet:null,botBooks:null,viewer:'owner',...x});return document.getElementById('aikeynote');};
+  assert.match(show({aiKeyFrom:'desk'}).textContent,/key is added.*until the server restarts.*OPENROUTER_API_KEY/);
+  assert.match(show({aiKeyFrom:'server'}).textContent,/saved on the server/);
+  assert.match(show({aiKeyFrom:null}).textContent,/No AI key/);assert.equal(show({aiKeyFrom:null}).hidden,false);
+  assert.equal(show({}).hidden,true,'the private link does not get it');
+  show({aiKeyFrom:'desk'});draw({viewer:'public',wc:null});assert.equal(document.getElementById('aikeynote').hidden,true);assert.equal(document.getElementById('aikeynote').textContent,'');
+});

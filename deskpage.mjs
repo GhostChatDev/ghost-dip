@@ -128,7 +128,9 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <p class="sub" id="mywallet" hidden></p>
 <div class="acts" id="walletapps" hidden><a class="btn" id="inphantom" rel="noopener noreferrer">Open in Phantom</a><a class="btn" id="insolflare" rel="noopener noreferrer">Open in Solflare</a></div>
 <div id="aikeybox"><input type="password" class="in" id="aikey" placeholder="your OpenRouter key" autocomplete="off" aria-label="Your OpenRouter API key" disabled><button type="button" class="pill" id="aisave" disabled>Use my AI key</button></div>
+<p class="sub" id="aikeynote" hidden></p>
 <div class="acts mode"><span class="sub">Trading mode</span><button type="button" class="pill" id="real" aria-label="Switch between paper and real" disabled>Paper</button></div>
+<p class="sub" id="modewhy" hidden></p>
 <label class="tick" id="ackbox" for="ack"><input type="checkbox" id="ack"><span>I read the risks and accept REAL SOL (I can lose all of it; not financial advice)</span></label></section>
  <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
@@ -191,8 +193,8 @@ function drawPrivate(s){
   $('foot').textContent='Private desk. Not financial advice.';
   $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
-  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','wgempty','usdcdrop','mywallet'])$(id).hidden=true;
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet'])$(id).textContent='';
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','wgempty','usdcdrop','mywallet','modewhy','aikeynote'])$(id).hidden=true;
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote'])$(id).textContent='';
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','sigcoin','scorecoin','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
@@ -235,6 +237,12 @@ function draw(s){
   rb.disabled=s.running||watchOnly;
   rb.setAttribute('aria-label',s.running?'Stop first, then switch mode':'Switch between paper and real. Real needs the risk box ticked.');
   for(const id of ['real','aikey','aisave','ackbox'])$(id).hidden=false;
+  // Is there an AI key, and does it stay? Only the owner's own login is told; the key itself never comes back to the page.
+  const from=s.aiKeyFrom;$('aikeynote').hidden=from===undefined;
+  $('aikeynote').textContent=from===undefined?'':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':'No AI key yet. With the AI on, the bot makes no buys without one.';
+  // Why this button does not go to real, in words: a phone never shows the label above.
+  const g=s.liveGate,lock=real||!g?'':!g.ok?'Real trading is locked. '+(g.closes<200?'It needs 200 finished paper trades with a profit. Finished so far: '+g.closes+'.':'The paper trades must show a profit after fees and AI cost. Now: '+usd(g.net)+'.'):s.running?'Stop the bot first, then switch.':'';
+  $('modewhy').hidden=!lock;$('modewhy').textContent=lock;
   if(s.agent)$('agent').textContent='Ghost Dip · AI analyst · key stays on the server · '+(s.liveGate&&s.liveGate.ok?'live gate open':'live gate locked');
   // The proof line: does the paper book survive data it never saw? Shows only; it blocks nothing.
   $('proof').textContent=s.proof||'Proof: -';
@@ -280,7 +288,7 @@ function draw(s){
   $('spark').setAttribute('stroke',botLine&&sc[sc.length-1]<sc[0]?'#FF3B6B':'#2DE0A5');
   // The owner's own wallet: real SOL, only shown. On the private link: why no wallet can sign in, if so.
   const sol=s.mySol,mine=sol!==undefined;$('mywallet').hidden=!mine&&!s.ownerWhy&&!s.ownerShort;
-  $('mywallet').textContent=!mine?s.ownerWhy||(s.ownerShort?'Only the wallet '+s.ownerShort+' can press Start. Not yours? Correct OWNER_WALLET in Render.':''):sol===false?'Your wallet balance could not be read: the Solana network did not answer. The desk tries again every minute.':sol===null?'Your wallet: asking the chain for your SOL balance.':'Your wallet: '+(sol===0?'0':sol<0.0001?'under 0.0001':sol.toFixed(4))+' SOL · real money. The paper bot does not use it.';
+  $('mywallet').textContent=!mine?s.ownerWhy||(s.ownerShort?'Only the wallet '+s.ownerShort+' can press Start. Not yours? Correct OWNER_WALLET in Render.':''):sol===false?'Your wallet balance could not be read: the Solana network did not answer. The desk keeps trying.':sol===null?'Your wallet: asking the chain for your SOL balance.':'Your wallet: '+(sol===0?'0':sol<0.0001?'under 0.0001':sol.toFixed(4))+' SOL'+(s.mySolAt?' · checked '+new Date(s.mySolAt).toLocaleTimeString():'')+' · real money. The paper bot does not use it.';
   $('signinwc').hidden=!last.wc;drawUsdc(s.usdc);drawBot(s);
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   $('health').textContent=(s.running?'Running':'Stopped')+' · '+s.message+' · Last scan: '+(s.at?new Date(s.at).toLocaleTimeString():'none')+' · '+s.feedText+' '+(s.recordText||'');

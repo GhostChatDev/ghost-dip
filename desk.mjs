@@ -172,7 +172,7 @@ export async function desk(port,snapshot,control,opts={}){
     const wc=opts.usdc?.wc??null,visitor={viewer:'public',wc,bot:null,botWallet:null,botBooks:null};
     if(!isAdmin)return visitor;
     const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
-    if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null};
+    if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null,mySolAt:opts.mySol?.at?.()??null,...(opts.aiKeyFrom?{aiKeyFrom:opts.aiKeyFrom()}:{})};
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
