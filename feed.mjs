@@ -147,6 +147,8 @@ export function createFeed({max=FEED}={}){
       sigs.add(t.sig);rem(sigs,max.maxSigs);
       const s=slot(t.mint);
       if(t.side==='sell'&&t.wallet===s.creator){s.creatorSold=true;const b=births.get(t.mint);if(b)b.sold=true;}
+      const b=births.get(t.mint);
+      if(b&&t.side==='buy'&&t.wallet===b.creator&&b.bought>=0&&t.sig.split(':')[0]!==b.born&&t.time>(b.toldAt??0)){b.most=(b.most??b.bought)+t.tokens;b.mostAt=t.time;} // the creator bought more (setKept)
       link1(s,t);
       (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
@@ -161,14 +163,21 @@ export function createFeed({max=FEED}={}){
     claim(sig){if(noticed.has(sig))return false;noticed.add(sig);rem(noticed,max.maxSigs);return true;},
     has(sig){return noticed.has(sig)||sigs.has(sig);},
     births:()=>births,
-    // How many tokens the creator holds now, from Jupiter (radar.mjs). Compared with what they bought in the launch transaction it says if they sold, also
-    // when the live link missed trades. tokens null = no number: right for a creator who bought nothing, "sold" once the coin is 20 s old, else not known.
-    // asOf = when Jupiter last updated the coin; older than an earlier answer, or 20 s older than the last trade seen, is no proof. Returns true, false or null.
-    setKept({mint,creator,tokens,at,asOf=at}){
-      const b=births.get(mint),now=Date.now(),s=mints.get(mint);
-      if(!b||creator!==b.creator||!(b.bought>=0)||!(at<=now)||asOf<(b.kept?.asOf??0))return b?.kept?.ok??null;
-      const ok=(s?.lastTrade??0)-asOf>20000?null:b.bought===0?true:Number.isFinite(tokens)?tokens>=b.bought*0.99:tokens===null&&at-b.at>20000?false:null;
-      b.kept={ok,at,asOf};return ok;
+    // How many tokens the creator holds now, from Jupiter (radar.mjs). Compared with the MOST they were ever seen to hold (the launch buy, each buy of
+    // theirs on the live link, each answer) it says if they sold, also when the live link missed trades. tokens null = no number: right for a creator who
+    // never held any, "sold" once the coin is 20 s old, else not known. asOf = when Jupiter last updated the coin: older than an earlier answer, or 5 s
+    // older than the last trade seen (last), is no proof, and less than the most from before the newest buy says nothing. Returns true, false or null.
+    setKept({mint,creator,tokens,at,asOf=at,last=mints.get(mint)?.lastTrade??0,most=0}){
+      const b=births.get(mint),now=Date.now(),has=Number.isFinite(tokens);
+      if(b?.kept?.at>now)b.kept=null; // the server's clock was set back
+      if(!b||creator!==b.creator||!(b.bought>=0)||!(at<=now))return b?.kept?.ok??null;
+      const top=Math.max(b.most??b.bought,most,has?tokens:0);
+      if(top>(b.most??b.bought))b.mostAt=asOf;
+      b.most=top;if(has)b.toldAt=Math.max(b.toldAt??0,asOf);
+      if(asOf<(b.kept?.asOf??0)){if(b.kept.ok&&top*0.99>(b.kept.tokens??0))b.kept.ok=false;return b.kept.ok;} // an older copy: it can only tell that they once held more
+      const less=asOf<(b.mostAt??0)?null:false;
+      const ok=last-asOf>5000?null:top===0?true:has?tokens>=top*0.99||less:tokens===null&&at-b.at>20000?less:null;
+      b.kept={ok,at,asOf,tokens};return ok;
     },
     // Busy coins that come near the buy range: they get a place on the live watch first, for 30 s unless they are marked again.
     setHot(list){const now=Date.now();for(const m of list)if(address(m))slot(m).hot=now;},
@@ -214,7 +223,7 @@ export function createFeed({max=FEED}={}){
     subs(held=null,skip=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:
       // the newest coins fill those, so new launches never push out a coin that is being traded.
-      const n=Math.min(slots,most()),now=Date.now(),reserve=Math.floor(n/4);
+      const n=Math.min(slots,most()),now=Date.now(),reserve=Math.floor(n/4),paper=most()>12; // 12 = real money (capSubs): its order stays as it always was
       const all=[...mints.values()].filter(s=>s.mint!==held&&!skip?.has(s.mint));
       // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
       const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));
@@ -224,8 +233,8 @@ export function createFeed({max=FEED}={}){
       // A hot coin has its first buys in the second of its launch, before its watch can start. So a coin in its first three minutes keeps its place
       // while it trades: the missing trades can still be read, or Jupiter knows what the creator holds.
       const proof=s=>{const k=births.get(s.mint)?.kept;return k&&now-k.at<KEPT_MS?k.ok:null;};
-      const whole=s=>address(s.creator)&&s.creatorSold!==true&&proof(s)!==false&&(proof(s)===true||!!s.head&&(s.linked>0?!s.loose.length||now-s.holeAt<5000:now-s.created<180000&&now-s.lastTrade<15000));
-      const heat=new Map(all.map(s=>[s,Math.min(5,s.trades.reduce((n,x)=>n+(x.side==='buy'&&now-x.time<20000?1:0),0))])); // five buys in 20 s is busy
+      const whole=s=>address(s.creator)&&s.creatorSold!==true&&proof(s)!==false&&(proof(s)===true||!!s.head&&(s.linked>0?!s.loose.length||now-s.holeAt<5000:paper&&now-s.created<180000&&now-s.lastTrade<15000));
+      const heat=new Map(all.map(s=>[s,!paper?0:Math.min(5,s.trades.reduce((n,x)=>n+(x.side==='buy'&&now-x.time<20000?1:0),0))])); // five buys in 20 s is busy
       const active=all.filter(s=>now-s.lastTrade<120000||isHot(s,now)).sort((a,b)=>(isHot(b,now)?1:0)-(isHot(a,now)?1:0)||(whole(b)-whole(a))||(zone.has(b.mint)-zone.has(a.mint))||heat.get(b)-heat.get(a)||b.lastTrade-a.lastTrade);
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
       const fresh=all.filter(s=>now-s.lastTrade>=120000&&!isHot(s,now)).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||

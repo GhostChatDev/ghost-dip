@@ -28,17 +28,23 @@ export function tapFeed(feed,emit){
     }
     return addToken.call(feed,t);
   };
-  // The proof about the creator: only of coins with a price, when the answer changes, else every 15 s.
-  const lastKept=new Map();
+  // The proof about the creator: only of coins with a price, when the answer changes, else every 15 s. It often comes before the first trade: then it is
+  // written right after that trade. last and most are what the feed knew at that moment, so a replay gives the same answer.
+  const lastKept=new Map(),early=new Map();
+  const put=(map,k,v)=>{map.delete(k);map.set(k,v);if(map.size>2000)map.delete(map.keys().next().value);};
   if(setKept)feed.setKept=k=>{
-    const ok=setKept.call(feed,k),was=lastKept.get(k.mint);
-    if(ok!==null&&(was?.ok!==ok||k.at-was.at>=15000)&&feed.quote(k.mint)){lastKept.set(k.mint,{ok,at:k.at});if(lastKept.size>2000)lastKept.delete(lastKept.keys().next().value);emit('kept',{mint:k.mint,creator:k.creator,tokens:k.tokens,at:k.at,asOf:k.asOf??k.at});}
+    const last=feed.trades(k.mint).at(-1)?.time??0,ok=setKept.call(feed,k),was=lastKept.get(k.mint);
+    if(ok!==null&&(was?.ok!==ok||k.at-was.at>=15000)){
+      const e={mint:k.mint,creator:k.creator,tokens:k.tokens,at:k.at,asOf:k.asOf??k.at,last,most:feed.births().get(k.mint)?.most??0};
+      if(feed.quote(k.mint)){early.delete(k.mint);put(lastKept,k.mint,{ok,at:k.at});emit('kept',e);}else put(early,k.mint,{ok,e});
+    }
     return ok;
   };
   feed.setSolUsd=v=>{if(Number.isFinite(v)&&v>0)emit('sol',v);return setSolUsd.call(feed,v);};
   feed.ingest=t=>{
     const ok=ingest.call(feed,t);
-    if(ok){const {sig,mint,wallet,side,sol,tokens,price,time,reserve}=t;emit('trade',{sig,mint,wallet,side,sol,tokens,price,time,reserve});}
+    if(ok){const {sig,mint,wallet,side,sol,tokens,price,time,reserve}=t;emit('trade',{sig,mint,wallet,side,sol,tokens,price,time,reserve});
+      const x=early.get(mint);if(x&&feed.quote(mint)){early.delete(mint);put(lastKept,mint,{ok:x.ok,at:x.e.at});emit('kept',x.e);}}
     return ok;
   };
   return feed;

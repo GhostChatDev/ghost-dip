@@ -154,7 +154,7 @@ function ensureFeed(){
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
   // The coin finder (radar.mjs): paper only, and it lets the price offers for a buy go first.
-  radar=createRadar({feed,api:jup.fetch,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000});
+  radar=createRadar({feed,api:jup.fetch,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000||jup.recent()>=(jup.state()==='ok'?5:2)});
   radarTimer=setInterval(()=>void radar.round().then(ok=>{if(ok)feedLink.sync();}).catch(()=>{}),1000);
   let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
   let repairing=false;const last=new Map();

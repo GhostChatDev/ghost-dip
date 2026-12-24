@@ -211,7 +211,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],u
           else rpc.send({jsonrpc:'2.0',id:next++,method:'logsUnsubscribe',params:[m.result]}); // the coin lost its place before the server answered: close the watch, or they pile up
         }
         else{
-          subs.delete(mint);
+          if(subs.get(mint)?.subId==null)subs.delete(mint); // it may have a watch from an earlier question
           if(m.error){if(more.size){room=0;cut=next;sync();}else if(m.id>=cut)feed.limitSubs?.(bySub.size-also().length);} // the other refusals of the same batch say nothing about the bot's own places
         }
         return;

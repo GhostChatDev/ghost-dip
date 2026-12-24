@@ -16,7 +16,7 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
   const tally=k=>{const d=new Date(now()).toISOString().slice(0,10);if(count.day!==d)Object.assign(count,{day:d,seen:0,near:0,ok:0});count[k]++;};
   // How overdue a coin is: a busy one and one in its first minute each time (a hot coin is in the buy range after 10 to 40 s), a new one every 10 s, one
   // that has grown every 20 s, the others every 45 s for ten minutes.
-  const due=(c,age,t)=>{const wait=c?.busy?1:age<60000?GAP_MS:age<180000?10000:c?.cap>=3500?20000:age<600000?45000:0;return wait?(t-(c?.at??-1e7))/wait:0;};
+  const due=(c,age,t)=>{const wait=c?.busy?1:age<60000?GAP_MS:age<180000?10000:c?.cap>=3500?20000:age<600000?45000:0;const since=t-(c?.at??-1e7);return wait?(since<0?1e7:since)/wait:0;};
   async function ask(mints){
     last=now();let rows=null,status=0;
     try{const r=await api(ASK+mints.join(','),{redirect:'error',signal:AbortSignal.timeout(8000)});status=r.status;if(r.ok)rows=await r.json();}catch{/* no answer */}
@@ -43,7 +43,7 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
     urge(mint){urged.add(mint);},
     // One question about up to 100 coins, when it is time for one. true = asked and answered.
     async round(){
-      const t=now();
+      const t=now();if(t<last){last=-Infinity;rest=0;} // the server's clock was set back
       if(busy||!on()||quiet()||t<rest||t-last<(urged.size?URGE_MS:GAP_MS))return false;
       const list=[],births=feed.births();for(const m of seen.keys())if(!births.has(m))seen.delete(m);
       for(const [mint,b] of births){const age=t-b.at;if(age>OLD_MS){seen.delete(mint);continue;}const d=due(seen.get(mint),age,t);if(d>=1||urged.has(mint))list.push([mint,urged.has(mint)?Infinity:seen.get(mint)?.busy?1e9:d]);}
@@ -55,11 +55,18 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
         feed.setHot(hot());return true;
       }finally{busy=false;}
     },
-    // The last look before a buy. true = the creator holds what they bought at the launch, false = not any more, null = nobody can say.
+    // The last look before a buy. true = the creator holds all they ever had, false = not any more, null = nobody can say (then the chain is asked).
+    // Only an answer of the last 3 s counts. Jupiter has more than one server: an answer older than one we had is asked again, once.
     async look(mint){
-      const t=now(),was=feed.births().get(mint);if(!was)return null;
-      if(!(was.kept&&t-was.kept.at<3000)){const rows=await ask([mint]);if(!rows)return null;read(rows,t);}
-      return was.kept&&now()-was.kept.at<10000?was.kept.ok:null;
+      const was=feed.births().get(mint);if(!was)return null;
+      const since=t=>was.kept&&was.kept.at>=t&&was.kept.at<=now();
+      if(since(now()-2999))return was.kept.ok;
+      for(let i=0;i<2;i++){
+        const t=now(),rows=await ask([mint]);if(!rows)return null;
+        read(rows,t);if(since(t))return was.kept.ok;
+        if(!rows.some(x=>x?.id===mint))return null;
+      }
+      return null;
     },
     text:()=>!on()||!why?'':why==='busy'?'Jupiter gets too many questions from this server right now, so fewer coins can be checked. Your own free JUPITER_API_KEY in Render solves it':'Jupiter does not answer right now, so fewer coins can be checked. It asks again by itself'
   };

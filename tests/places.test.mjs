@@ -44,3 +44,14 @@ test('N5. between coins that are equal in all else the one with the most buys in
   now=1.8e12;Date.now=()=>now;left.clear();const f=createFeed();f.capSubs(()=>WATCH);f.setSolUsd(150);for(let i=1;i<=30;i++)f.addToken(coin(i));
   for(let k=0;k<12;k++)buy(f,1,k);now+=3000;for(let i=2;i<=30;i++){buy(f,i,0);now+=10;}assert.ok(f.subs().includes(id(1)));
 });
+test('N6. a coin that comes back before the server answered, and whose second request is refused, leaves no watch open',async t=>{
+  Late.all=[];left.clear();const f=createFeed();let on=true;f.capSubs(()=>WATCH);const real=f.subs.bind(f);f.subs=(...a)=>on?real(...a):[];f.addToken(coin(1));
+  const link=startFeed(f,{WS:Late});t.after(()=>link.stop());await nap(10);const rpc=Late.all.find(s=>!s.url.includes('pump'));const send=rpc.send.bind(rpc);let refuse=false;
+  rpc.send=s=>{const m=JSON.parse(s);if(refuse&&m.method==='logsSubscribe'){setTimeout(()=>rpc.onmessage({data:JSON.stringify({id:m.id,error:{message:'no'}})}),45);return;}send(s);};
+  await nap(50);f.addToken(coin(2));link.sync();await nap(2);on=false;link.sync();on=true;refuse=true;link.sync();await nap(70);refuse=false;link.sync();await nap(60);link.sync();await nap(40);
+  assert.equal(link.watching().size,2);assert.equal(rpc.open.size,2,'the server holds '+rpc.open.size+' watches');
+});
+test('N7. real money keeps its order: with its 12 watches the coin that traded last goes first, as before',()=>{
+  const go=most=>{now=1.8e12;Date.now=()=>now;left.clear();const f=createFeed();f.capSubs(()=>most);f.setSolUsd(150);for(let i=1;i<=30;i++)f.addToken(coin(i));for(let k=0;k<12;k++)buy(f,1,k);now+=3000;for(let i=2;i<=30;i++){buy(f,i,0);now+=10;}return f.subs();};
+  assert.ok(go(WATCH).includes(id(1)));const real=go(12);assert.ok(!real.includes(id(1)));assert.equal(real[0],id(30));
+});
