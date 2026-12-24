@@ -803,7 +803,6 @@ function seedDemo() {
     else if (kind === 'div' && h) dividend(sym, h.qty * price * v, t + 3600e3);
   }
   S.alerts.push({id: S.nextId++, sym: 'NVDA', op: 'above', price: +(A.NVDA.price * 1.03).toFixed(2), t: now, done: 0});
-  S.alerts.push({id: S.nextId++, sym: 'BTC', op: 'below', price: Math.round(A.BTC.price * .95), t: now, done: 0});
   S.notifs = [];
   notify('Welcome to Ghost Invest', 'A demo portfolio was loaded. Reset it any time in Settings.', 'info', true);
   SER = null; save();
@@ -1371,7 +1370,7 @@ $('oQuick').addEventListener('click', e => {
   if (SIDE === 'buy') q = Math.max(0, (buyingPower() - S.settings.commission) * f) / (px * (1 + S.settings.slip / 100));
   else { const h = S.holdings[a.s]; q = h ? (h.qty - reservedQty(a.s)) * f : 0; }
   q = Math.floor(q * 1e6) / 1e6;
-  $('oQty').value = mode === 'usd' ? (q * px).toFixed(2) : String(q);
+  $('oQty').value = mode === 'usd' ? (Math.floor(q * px * 100) / 100).toFixed(2) : String(q);
   updateTicket();
 });
 $('orderForm').addEventListener('submit', e => {

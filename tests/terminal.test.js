@@ -106,6 +106,20 @@ const root = path.join(__dirname, '..');
     await page.waitForFunction(() => window.GhostInvest && GhostInvest.state);
     check(await page.evaluate(() => GhostInvest.state.name === 'Tester' && GhostInvest.state.holdings.MSFT && GhostInvest.state.holdings.MSFT.qty === 3), 'account survives a reload');
 
+    // Max in dollars must never ask for a cent more than there is
+    const over = await page.evaluate(() => {
+      const $ = id => document.getElementById(id), max = [...document.querySelectorAll('#oQuick [data-frac]')].find(b => b.dataset.frac === '1'), bad = [], pick = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'usd'));
+      const was = pick.value, sym = $('trSym').value;
+      for (const s of Object.keys(GhostInvest.state.holdings).concat(['MSFT', 'NVDA', 'BTC', 'ETH'])) {
+        $('trSym').value = s; $('trSym').dispatchEvent(new Event('change', {bubbles: true}));
+        pick.value = 'shares'; if (!pick.value) pick.selectedIndex = [...pick.options].findIndex(o => o.value !== 'usd'); pick.dispatchEvent(new Event('change', {bubbles: true})); max.click(); const q = Number($('oQty').value), px = GhostInvest.A[s].price;
+        pick.value = 'usd'; pick.dispatchEvent(new Event('change', {bubbles: true})); max.click(); if (Number($('oQty').value) > q * px + 1e-9) bad.push(s);
+      }
+      pick.value = was; pick.dispatchEvent(new Event('change', {bubbles: true})); $('trSym').value = sym; $('trSym').dispatchEvent(new Event('change', {bubbles: true})); return bad;
+    });
+    check(over.length === 0, 'Max in dollars is never more than you have ' + over);
+    check(await page.evaluate(() => !GhostInvest.state.alerts.some(a => a.sym === 'BTC')), 'the demo sets no alert on a made-up BTC price');
+
     // command palette
     await page.keyboard.press('Control+k');
     check(await page.isVisible('#palette'), 'Ctrl+K opens search');

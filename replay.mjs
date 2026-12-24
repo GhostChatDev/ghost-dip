@@ -11,7 +11,7 @@ const arg=(a,name)=>{const i=a.indexOf('--'+name);return i>=0?a[i+1]:undefined;}
 const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s));
 
 // Returns {code,text}. Pure apart from reading files, so a test can call it.
-export async function main(argv,{dir=join(homedir(),'.ghost-pump','record')}={}){
+export async function main(argv,{dir=join(process.env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump'),'record')}={}){
   const from=arg(argv,'from'),to=arg(argv,'to'),rulesFile=arg(argv,'rules'),cash=Number(arg(argv,'cash')??55);
   const folder=arg(argv,'dir')??dir;
   if(!isDay(from)||!isDay(to)||from>to)return {code:2,text:'Usage: node replay.mjs --from YYYY-MM-DD --to YYYY-MM-DD [--rules file.json] [--cash 55]\nBoth days are required and --from must not be after --to.'};

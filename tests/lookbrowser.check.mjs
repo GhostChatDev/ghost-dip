@@ -13,7 +13,7 @@ const KEY='test-admin-key-0123456789abcdef',coin='C'.repeat(44),t0=Date.now();
 const books={since:t0-864e5,aiCost:0.0312,rows:['+20/-8','+30/-10','+40/-12','+80/-20'].map((name,i)=>({name,main:!i,closed:128*(i+1),wins:51*i,net:1.5-i,netAfterAi:[12.05,3.1,-4.25,-101.4][i],drop:2.5*i}))};
 const snap=()=>({testBooks:books,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
-  running:true,busy:false,message:'Scanning',at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
+  running:true,busy:false,message:'Scanning',plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3700,smart:{on:true,list:[{name:'A long wallet name of forty characters!!!',address:coin}],max:20},at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
 const PHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true},WIDE={viewport:{width:1280,height:800}};
 const usdc={owner:null,wc:null,view:()=>({owner:true,jupiter:true,limits:{perTrade:1,perDay:5,slippageBps:100},spent:0,open:null,log:[]})};
@@ -37,6 +37,15 @@ test('Z1. no text field on the desk makes a phone zoom in, and a person can stil
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).touchAction),'manipulation','a double tap on a button does not zoom');
   assert.doesNotMatch(await page.locator('meta[name=viewport]').getAttribute('content'),/user-scalable|maximum-scale/);
   await page.context().close();
+});
+test('P1. the privacy text is folded away: the risk stays in sight, one tap shows the rest and one hides it again',async()=>{
+  for(const owner of [true,false]){
+    const page=await openDesk(PHONE,{owner,details:false}),b=page.locator('#legal summary'),words=()=>page.locator('#legal').innerText();
+    assert.match(await words(),/Privacy[\s\S]*not financial advice[\s\S]*lose all/i);assert.doesNotMatch(await words(),/Terms of use\.|WalletConnect/);
+    assert.ok((await b.boundingBox()).height>=44);assert.match(await b.innerText(),/see more/i);await b.tap();
+    for(const re of [/Experimental project\./,/Privacy\./,/WalletConnect/,/Terms of use\./])assert.match(await words(),re);
+    assert.match(await b.innerText(),/see less/i);await page.evaluate(()=>load());assert.match(await b.innerText(),/see less/i,'it stays open while the page refreshes');await b.tap();assert.match(await b.innerText(),/see more/i);await page.context().close();
+  }
 });
 test('Z2. the same on every page of the small website',async()=>{
   for(const file of ['desk-link.html','launch.html','terminal.html','pumpbot.html']){

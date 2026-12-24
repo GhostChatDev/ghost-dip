@@ -220,3 +220,42 @@ test('S23. on your own computer the private link still opens the desk after the 
   await page.addInitScript(()=>{if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('ghostdip.signin',JSON.stringify({t:'0'.repeat(64),a:'1'.repeat(43)}));}});
   await page.goto(d.url,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'),null,{timeout:8000});assert.equal(await stored(page),'{}');await ctx.close();
 });
+
+// The Smart wallets card and the Live chart card, with the real server and a control that keeps a real list.
+const W='4Nd1mYwJ1Qw7h3Cz9pXfVtK2sBgRkLmN8uEyTaHcDvZx',BUYER='7Xb2nZxK2Rw8j4Dz1qYgWuL3tChSmMnP9vFzUbJdEwAy';
+// The hosted desk stands behind https; this one does not, so the request is sent on with the address a real one has.
+const smartHttps=(page,d)=>page.route('**/smart',async r=>{const a=await fetch(r.request().url(),{method:'POST',body:r.request().postData(),headers:{authorization:r.request().headers().authorization,origin:'https://'+new URL(d.url).host}});await r.fulfill({status:a.status,contentType:'application/json',body:await a.text()});});
+const smartDesk=async t=>{
+  const {smartEdit}=await import('../zone.mjs'),state={on:false,list:[]};
+  const d=await desk(0,()=>({...snap(),plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3725,smart:{...state,max:20},traderScan:{wallets:1,fomo:[],pump:[{wallet:BUYER,sol:3.2,coins:1}]}}),
+    (cmd,x)=>cmd==='smart'?smartEdit(state,x):undefined,{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address}),usdc,portfolio:()=>({points:[]})});
+  t.after(()=>d.server.close());return {d,state};
+};
+test('S24. the smart-wallet switch: refused without a wallet, then add, on, remove; the box on top speaks plain words',async t=>{
+  const {d,state}=await smartDesk(t),page=await open(ANDROID,{at:'phantom',site:d,before:p=>smartHttps(p,d)});await said(page,/^signed in/);
+  await page.waitForFunction(()=>/Checking 14 coins/.test(document.getElementById('health').textContent));
+  assert.match(await page.locator('#health').textContent(),/^Running\. Checking 14 coins\. None fit the buy rules yet\. Last check \d+:\d\d/);assert.match(await page.locator('#state').textContent(),/01:02:/,'the time it runs comes from the server');
+  assert.match(await page.locator('#whynot').textContent(),/creator unknown/);
+  const msg=re=>page.waitForFunction(r=>new RegExp(r,'i').test(document.getElementById('smartmsg').textContent),re,{timeout:4000}),sw=page.locator('#smartsw');
+  const box=await sw.boundingBox();assert.ok(box.width>=44&&box.height>=44);
+  await sw.tap();await msg('add a wallet');assert.equal(await sw.getAttribute('aria-checked'),'false');
+  await page.locator('#smartadr').fill('nonsense');await page.locator('#smartadd').tap();await msg('not a Solana wallet');assert.equal(await page.locator('#smartadr').inputValue(),'nonsense','kept, to correct it');
+  await page.locator('#smartadr').fill(W);await page.locator('#smartadd').tap();await msg('wallet added');
+  await sw.tap();await msg('^on:');assert.equal(await sw.getAttribute('aria-checked'),'true');assert.equal(state.on,true);
+  await page.locator('#smartfind').tap();await page.locator('#smartpick button').tap();await msg('wallet added');assert.equal(state.list.length,2);
+  for(let i=0;i<2;i++){await page.locator('#smartlist button').first().tap();await msg('removed');await page.waitForFunction(n=>document.querySelectorAll('#smartlist button').length===n,1-i);}
+  assert.equal(state.on,false);assert.equal(await sw.getAttribute('aria-checked'),'false');
+  await page.locator('#signout').tap();await said(page,/signed out/i);assert.equal(await page.locator('#smartcard').isVisible(),false,'a visitor does not see it');await page.context().close();
+  const link=await open(ANDROID,{site:d,hash:'#'+KEY,tap:false});assert.equal(await link.locator('#smartsw').isDisabled(),true,'the shared link can only look');await link.context().close();
+});
+test('S25. the live chart: a pasted coin or link opens GMGN in a closed frame, only after a tap',async t=>{
+  const {d}=await smartDesk(t),page=await open(ANDROID,{at:'phantom',site:d,before:p=>p.route('https://www.gmgn.cc/**',r=>r.fulfill({contentType:'text/html',body:'<h1>chart</h1><script>try{top.document.title="x"}catch(e){document.title="shut"}</script>'}))});
+  await said(page,/^signed in/);const asked=[];page.on('request',r=>{if(r.url().includes('gmgn'))asked.push(r.url());});
+  await page.locator('#gmmint').fill('hello');await page.locator('#gmgo').tap();assert.match(await page.locator('#gmmsg').textContent(),/not a Solana coin/);assert.equal(asked.length,0);
+  await page.locator('#gmmint').fill(' https://gmgn.ai/sol/token/'+W+' ');await page.locator('#gmgo').tap();await page.frameLocator('#gmbox iframe').locator('h1').waitFor({timeout:4000});
+  assert.deepEqual(asked,['https://www.gmgn.cc/kline/sol/'+W+'?theme=light&interval=1']);assert.equal(await page.locator('#gmmint').inputValue(),W);
+  assert.equal(await page.locator('#gmopen').getAttribute('href'),'https://gmgn.ai/sol/token/'+W);assert.match(await page.title(),/^Ghost Dip Desk/);
+  await page.evaluate(()=>load());assert.equal(await page.locator('#gmbox iframe').count(),1,'it stays while the page refreshes');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.locator('#gmclose').tap();assert.equal(await page.locator('#gmbox iframe').count(),0);
+  await page.locator('#gmgo').tap();await page.locator('#signout').tap();await said(page,/signed out/i);assert.equal(await page.locator('#gmbox iframe').count(),0,'signing out closes it');await page.context().close();
+});

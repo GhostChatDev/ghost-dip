@@ -9,11 +9,16 @@ export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:3
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
 export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Math.min(n,10)*(0.5+rand())));
 
+// "Name (SYMBOL)" as its maker typed it: untrusted text, on one line and cut short. Only the AI's web research reads it.
+export function coinName(name,symbol){
+  const clean=(x,n)=>typeof x==='string'?x.replace(/[\p{C}\s]+/gu,' ').trim().slice(0,n).trim():'',a=clean(name,40),b=clean(symbol,14);
+  return a?a+(b&&b!==a?' ('+b+')':''):b||undefined;
+}
 // PumpPortal subscribeNewToken message (free stream). Anything else is ignored.
 export function parseNewToken(m){
   if(!m||m.txType!=='create'||!address(m.mint))return null;
-  const curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
-  return {mint:m.mint,curve:address(curve)?curve:null,...(typeof m.signature==='string'?{sig:m.signature}:{}), // sig = the launch transaction
+  const name=coinName(m.name,m.symbol),curve=m.bondingCurveKey??m.bondingCurve; // PumpPortal sends bondingCurveKey
+  return {mint:m.mint,curve:address(curve)?curve:null,...(typeof m.signature==='string'?{sig:m.signature}:{}),...(name?{name}:{}), // sig = the launch transaction
     creator:address(m.traderPublicKey)?m.traderPublicKey:null,
     reserve:m.vTokensInBondingCurve>0?m.vTokensInBondingCurve:null}; // tokens left right after the launch buy
 }
@@ -97,7 +102,7 @@ export function createFeed({max=FEED}={}){
   const recent=(t,ms,now=Date.now())=>t.filter(x=>now-x.time<=ms);
   return {
     addToken(t){
-      const s=slot(t.mint);s.curve=t.curve??s.curve;s.born=t.sig??s.born;
+      const s=slot(t.mint);s.curve=t.curve??s.curve;s.born=t.sig??s.born;s.name=t.name??s.name;
       if(address(t.creator)&&s.creator!==t.creator){
         s.creator=t.creator;s.creatorSold=s.trades.some(x=>x.side==='sell'&&x.wallet===s.creator);
       }
@@ -114,7 +119,7 @@ export function createFeed({max=FEED}={}){
       const near=r=>r.cap>=8000&&r.cap<=15000?1:0;
       ok.sort((a,b)=>near(b)-near(a)||((b.buys||0)-(b.sells||0))-((a.buys||0)-(a.sells||0)));
       const take=ok.slice(0,max.maxSubs);
-      for(const r of take)this.addToken({mint:r.mint,prio:true});
+      for(const r of take)this.addToken({mint:r.mint,prio:true,...(r.name?{name:r.name}:{})});
       return take.length;
     },
     ingest(t){
@@ -169,7 +174,7 @@ export function createFeed({max=FEED}={}){
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
       const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
         (isPrio(b,now)?b.prio-a.prio:b.created-a.created));
-      const out=held&&mints.has(held)?[held]:[];
+      const out=held?[held]:[]; // also right after a restart, when nothing is known about it yet
       out.push(...active.slice(0,Math.max(0,n-out.length-reserve)).map(s=>s.mint));
       out.push(...fresh.slice(0,Math.max(0,n-out.length)).map(s=>s.mint));
       out.push(...active.map(s=>s.mint).filter(m=>!out.includes(m)));
@@ -185,12 +190,13 @@ export function createFeed({max=FEED}={}){
       const tail=[...t].sort((a,b)=>a.time-b.time).slice(-3).map(x=>x.price).sort((a,b)=>a-b),mid=tail[Math.floor(tail.length/2)];
       const price=mid*solUsd;
       const buys=t.filter(x=>x.side==='buy'),sells=t.length-buys.length;
-      return {mint:m,price,native:mid,cap:price*max.supply,at:now,fetchedAt:now,priceAt:last.time,dex:'pumpfun',source:'feed',
+      return {mint:m,price,native:mid,cap:price*max.supply,at:now,fetchedAt:now,priceAt:last.time,dex:'pumpfun',source:'feed',...(s.name?{name:s.name}:{}),
         buys:buys.length,sells,volume:t.reduce((a,x)=>a+x.sol,0)*solUsd,change:(mid/t[0].price-1)*100,liq:0};
     },
     quotes(now=Date.now()){return [...mints.keys()].map(m=>this.quote(m,now)).filter(Boolean);},
     // Remember what DEX Screener answered about paid orders. Only 'yes' and 'no' are stored; a failed check stays unknown.
-    setPaid(mint,status){if(mint&&['yes','no','unknown'].includes(status))paid.set(mint,{status,at:Date.now()});},
+    setPaid(mint,status){if(mint&&['yes','no','unknown'].includes(status)){paid.delete(mint);paid.set(mint,{status,at:Date.now()});while(paid.size>2000)paid.delete(paid.keys().next().value);}},
+    paidCount:()=>paid.size,
     // Every coin in memory, newest trade first: full address, who is buying, and the creator. Never shortened.
     // topShare = the biggest single buyer's share of the buying; creatorSold null = creator unknown (never "no").
     coins(now=Date.now()){

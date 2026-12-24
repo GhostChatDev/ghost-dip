@@ -50,7 +50,9 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         if(full===today)return;
         size??=measure();
         if(size+bytes>capBytes){this.maintain(bytes);if(size+bytes>capBytes){full=today;return;}}
-        fs.appendFileSync(join(dir,dayOf(t)+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
+        // A scan that began before midnight must not start a second file for a day that is packed already.
+        const day=dayOf(t)!==today&&fs.existsSync(join(dir,dayOf(t)+'.jsonl.gz'))&&!fs.existsSync(join(dir,dayOf(t)+'.jsonl'))?today:dayOf(t);
+        fs.appendFileSync(join(dir,day+'.jsonl'),line,{mode:0o600});size+=bytes;full='';
       }catch{bad();}
     },
     // Compress finished days, then delete the oldest days while over the cap. Never touches today's file.

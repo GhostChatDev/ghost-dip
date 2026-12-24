@@ -1,7 +1,7 @@
 // ONE decision path for the live paper run (runner.mjs) and for replay (replay.mjs).
 // Both call decide() and exitFromTrade() below, so a replay can never use different rules from the live run.
 // Nothing here reads the network or the real clock directly: the time comes from Date.now(), which replay moves with installClock().
-import {book,step,exitOnTrade,jupQuote,copyBuy,RULES} from './strategy.mjs';
+import {book,step,exitOnTrade,jupQuote,copyBuy,valid,writeOff,RULES} from './strategy.mjs';
 import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 import {safety} from './safety.mjs';
@@ -41,7 +41,7 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null,skipped=null}){
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null,skipped=null,resting=null}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   // skipped (optional Set): the coins this scan must not buy. scanBoth passes its own set, so the rules-only book skips the same coins.
   const safetyChecks=[],refused=skipped??new Set(),firstLook=b.seen;
@@ -59,7 +59,13 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     if(!paperSafety||!confirm||await confirm(mint))return true;
     chainRefused=true;refused.add(mint);record(mint);return false;
   };
+  // resting (optional): mint => why this coin gets no turn now (the AI just said no, or no followed wallet bought it), else null. It is
+  // skipped without a paid call and the next coin is tried. Kept apart
+  // from `refused`: the rules-only book has no AI and may still buy them.
+  const rested=new Map();let next=false;
   const asked=async q=>{
+    const rest=paperSafety?resting?.(q.mint):null;
+    if(rest){rested.set(q.mint,rest);next=true;return false;}
     if(!await firstSight(q.mint))return false;
     const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);
     return ok;
@@ -68,14 +74,14 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
   // from the paid review, or a refusal that comes after the review, still ends the scan.
   let result;
   for(;;){
-    chainRefused=false;
+    chainRefused=false;next=false;
     b.seen=firstLook; // a refused coin must not use up the scan's first look at prices
     result=await decide({b,feed,dex:d,feedUp,approve:asked,running,canBuy,rules,quotes,paperSafety,
       confirm:paperSafety&&confirm?confirmed:null,
       onSafety:verdict=>{safetyChecks.push(verdict);onSafety?.(verdict);},
-      skip:refused,skipWhy:'creator unknown',
+      skip:{has:m=>refused.has(m)||rested.has(m)},skipWhy:m=>rested.get(m)??'creator unknown',
       refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
-    if(result!=='Review blocked entry'||!chainRefused)break;
+    if(result!=='Review blocked entry'||!(chainRefused||next))break;
   }
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
   // The live loop passes its AI log: every answer the paid review wrote during THIS scan is recorded, one row per coin, with
@@ -91,7 +97,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     ai=[...by.values()];
   }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
-  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks,skipped:[...refused]}:{}),...(recorded?{ai:recorded}:{})},start);
+  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks,skipped:[...refused,...rested.keys()]}:{}),...(recorded?{ai:recorded}:{})},start);
   return result;
 }
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
@@ -135,13 +141,23 @@ export function installClock(start){
 // at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
 export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null,skipWhy=null,confirm=null}){
   const d=keepDex(dex,b.pos?.mint);
-  const all=rows??rowsFor(feed,d);
+  // With our own link down, the feed's last price is old whatever its stamp says: no sale is booked at it.
+  const all=(rows??rowsFor(feed,d)).filter(q=>feedUp||q.source!=='feed'||Date.now()-q.priceAt<=12000);
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
   const check=paperSafety?mint=>{
-    const verdict=skip?.has(mint)?{ok:false,why:skipWhy??'refused in the recorded scan'}:safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
+    const verdict=skip?.has(mint)?{ok:false,why:(typeof skipWhy==='function'?skipWhy(mint):skipWhy)??'refused in the recorded scan'}:safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
   }:null;
-  return step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{}),
+  // A held coin without any price: `last` = the last scan that saw it so, because time without scans does not count.
+  const now=Date.now(),stuck=b.pos&&b.stuck?.mint===b.pos.mint?b.stuck:null;
+  if(stuck){
+    if(now-(stuck.last??now)>120000)stuck.since=now;
+    stuck.last=now;
+    if(running()&&feedUp&&now-stuck.since>1800000&&now-b.pos.time>rules.timeMs&&!all.some(q=>q.mint===b.pos.mint&&valid(q)))return writeOff(b,rules);
+  }
+  const answer=await step(b,all,approve,look,running,null,canBuy,{...entryOpts(false,{up:!!feedUp}),rules,...(quotes?{quotes}:{}),
     paperSafety:check,confirm,paperExit:paperSafety?creatorExit(feed):null});
+  if(b.stuck)b.stuck.last=now;
+  return answer;
 }
 // The quote function for the live paper loop: Jupiter quotes priced with the feed's SOL/USD. No SOL price, no quote.
 export const quotesFor=(feed,api=fetch)=>(q,usd)=>{

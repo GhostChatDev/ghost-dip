@@ -37,11 +37,20 @@ export function record(state,{now=Date.now(),running=false,price=null,botOn=fals
 function thin(list,now){
   const from=now-2*DAY;
   const kept=list.filter((p,i)=>p.t>=from||!(list[i+1]?.t<from&&Math.floor(list[i+1].t/HOUR)===Math.floor(p.t/HOUR)));
-  return kept.slice(-MAX_POINTS);
+  return kept.length>MAX_POINTS?[kept[0],...kept.slice(1-MAX_POINTS)]:kept; // the first point stays: "all" starts there
 }
 
-// At most `max` points, evenly spread, the first and the last always kept.
-const sample=(list,max)=>list.length<=max?list:Array.from({length:max},(_,i)=>list[Math.round(i*(list.length-1)/(max-1))]);
+// At most `max` points, evenly spread over the time, the first and the last always kept.
+function sample(list,max){
+  if(list.length<=max)return list;
+  const from=list[0].t,step=(list.at(-1).t-from)/(max-1),out=[list[0]];let i=0;
+  for(let k=1;k<max;k++){
+    const at=from+k*step;while(i<list.length-1&&Math.abs(list[i+1].t-at)<=Math.abs(list[i].t-at))i++;
+    if(out.at(-1)!==list[i])out.push(list[i]);
+  }
+  if(out.at(-1)!==list.at(-1))out.push(list.at(-1));
+  return out;
+}
 
 // The numbers of one line. High, low and drawdown use every point, not just the ones sent to the page.
 function line(all){
