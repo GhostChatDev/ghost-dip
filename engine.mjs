@@ -2,6 +2,7 @@
 // Both call decide() and exitFromTrade() below, so a replay can never use different rules from the live run.
 // Nothing here reads the network or the real clock directly: the time comes from Date.now(), which replay moves with installClock().
 import {book,step,exitOnTrade,jupQuote,copyBuy,valid,writeOff,RULES} from './strategy.mjs';
+import {heldOf,heldMints,seat,inPairs} from './held.mjs';
 import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 import {safety} from './safety.mjs';
@@ -10,7 +11,8 @@ const creatorExit=feed=>mint=>feed?.safetyOf(mint)?.creatorSold===true?'creator 
 
 // DEX Screener rows are kept only when they can matter: in the $6k-15k range (the feed's priority range) or the held coin.
 // The same filter runs when recording and when deciding, so live and replay see the same rows.
-export const keepDex=(rows,held=null)=>(rows||[]).filter(r=>r&&(r.mint===held||(r.cap>=6000&&r.cap<=15000)));
+// held = the coin held, or the list of them.
+export const keepDex=(rows,held=null)=>(rows||[]).filter(r=>r&&((Array.isArray(held)?held.includes(r.mint):r.mint===held)||(r.cap>=6000&&r.cap<=15000)));
 export const rowsFor=(feed,dex)=>feed?mergeRows(feed.quotes(),dex):dex;
 
 // Wrap a feed so every accepted event is also handed to emit(type,data). The feed itself is not changed in what it does.
@@ -42,7 +44,7 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
 export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null,skipped=null,resting=null,kept=null,dexOk=true}){
-  const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
+  const start=Date.now(),d=keepDex(dex,heldMints(b)),blocked=[],logFrom=aiLog?.length??0;
   // skipped (optional Set): the coins this scan must not buy. scanBoth passes its own set, so the rules-only book skips the same coins.
   const safetyChecks=[],refused=skipped??new Set(),firstLook=b.seen;
   const record=mint=>{const v={mint,ok:false,why:'creator unknown'};safetyChecks.push(v);onSafety?.(v);};
@@ -73,16 +75,17 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
   };
   // A coin the chain refuses at first sight is skipped and the next coin is tried (the same rule replay follows). A block
   // from the paid review, or a refusal that comes after the review, still ends the scan.
-  let result;
-  for(;;){
+  const many=rules.hold>1||!!b.more?.length,buyer=many?seat(b):b;
+  let result=many?await sellFirst({b,feed,dex:d,feedUp,dexOk,running,rules,paperSafety,onSafety}):null;
+  while(result===null){
     chainRefused=false;next=false;
     b.seen=firstLook; // a refused coin must not use up the scan's first look at prices
-    result=await decide({b,feed,dex:d,feedUp,dexOk,approve:asked,running,canBuy,rules,quotes,paperSafety,
+    const text=await decide({b:buyer,not:many?heldMints(b):null,feed,dex:d,feedUp,dexOk,approve:asked,running,canBuy,rules,quotes,paperSafety,
       confirm:paperSafety&&confirm?confirmed:null,
       onSafety:verdict=>{if(rested.has(verdict.mint))return;safetyChecks.push(verdict);onSafety?.(verdict);},
       skip:{has:m=>refused.has(m)||rested.has(m)},skipWhy:m=>rested.get(m)??'creator unknown',
       refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
-    if(result!=='Review blocked entry'||!(chainRefused||next))break;
+    if(text!=='Review blocked entry'||!(chainRefused||next))result=text;
   }
   // Recorded AI answers for this scan only (no key, no network). Absent means the old tick shape.
   // The live loop passes its AI log: every answer the paid review wrote during THIS scan is recorded, one row per coin, with
@@ -100,7 +103,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
   }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
   if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks,skipped:[...refused],rested:[...rested.keys()]}:{}),...(recorded?{ai:recorded}:{}),...(dexOk?{}:{dexOk:false}),
-    ...(paperSafety&&said&&b.pos?.mint!==said?{notBought:[said]}:{})},start); // yes, but the price moved meanwhile: replay does not buy here either
+    ...(paperSafety&&said&&!heldMints(b).includes(said)?{notBought:[said]}:{}),...ruleNote(rules)},start); // yes, but the price moved meanwhile: replay does not buy here either
   return result;
 }
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
@@ -111,18 +114,18 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
 // paper book bought, each free one makes the same buy. They never pick a coin, so they add no AI call and no quote.
 // heldRows = backup prices (DEX Screener) of the coins the other books hold. The paper book never sees them.
 export async function scanBoth({shadow=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
-  const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=scan.b.pos;
-  for(const {book:t,rules} of tests)if(t.pos)
-    try{await decide({b:t,feed:scan.feed,dex:also,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running,canBuy:false,rules,paperSafety:scan.paperSafety});}catch{}
+  const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=heldOf(scan.b),rules=scan.rules??RULES;
+  for(const {book:t,rules:own} of tests)
+    try{await sellFirst({b:t,feed:scan.feed,dex:also,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running,rules:own,paperSafety:scan.paperSafety});}catch{}
   const got=new Map(),skipped=new Set();
   const quotes=qf?(q,usd)=>{const r=qf(q,usd);got.set(q.mint+':'+usd,r);return r;}:null;
   const result=await scanPaper({...scan,quotes,skipped});
-  if(scan.b.pos&&scan.b.pos!==before)for(const {book:t,lossUsd} of tests)try{copyBuy(t,scan.b.pos,lossUsd);}catch{}
+  for(const pos of heldOf(scan.b))if(!before.includes(pos))for(const {book:t,lossUsd,rules:own} of tests)try{copyBuy(t,pos,lossUsd,own);}catch{}
   if(shadow){
     try{
-      const d=keepDex(shadow.pos?also:scan.dex??[],shadow.pos?.mint??null);
+      const own=heldMints(shadow),d=keepDex(own.length?also:scan.dex??[],own);
       const shared=qf?async(q,usd)=>{const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
-      await decide({b:shadow,feed:scan.feed,dex:d,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
+      await scanBook({b:shadow,rules,feed:scan.feed,dex:d,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running:scan.running??(()=>true),canBuy:scan.canBuy??true,quotes:shared,paperSafety:scan.paperSafety,
         confirm:scan.paperSafety?scan.confirm:null,skip:skipped,skipWhy:'creator unknown',
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
@@ -142,10 +145,10 @@ export function installClock(start){
 // One scan decision (paper). Same code the live paper loop runs every few seconds.
 // `quotes` (optional, live paper): async (row,usd) => {buy:{price},sell:{price}} or null. With it, a buy needs both quotes and fills
 // at the quoted buy price. Replay passes none: it never uses the network and recordings hold no quotes, so replay fills stay the old ones.
-export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null,skipWhy=null,confirm=null,dexOk=true}){
+export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>true,refresh=null,running=()=>true,rules=RULES,canBuy=true,quotes=null,paperSafety=false,onSafety=null,skip=null,skipWhy=null,confirm=null,dexOk=true,not=null}){
   const d=keepDex(dex,b.pos?.mint);
   // With our own link down, the feed's last price is old whatever its stamp says: no sale is booked at it.
-  const all=(rows??rowsFor(feed,d)).filter(q=>feedUp||q.source!=='feed'||Date.now()-q.priceAt<=12000);
+  const all=(rows??rowsFor(feed,d)).filter(q=>feedUp||q.source!=='feed'||Date.now()-q.priceAt<=12000).filter(q=>!not?.includes(q.mint));
   const look=refresh??(async mint=>(feed?feed.quote(mint):null)??d.find(r=>r.mint===mint));
   const check=paperSafety?mint=>{
     const verdict=skip?.has(mint)?{ok:false,why:(typeof skipWhy==='function'?skipWhy(mint):skipWhy)??'refused in the recorded scan'}:safety(feed?.safetyOf(mint));onSafety?.({mint,...verdict});return verdict;
@@ -163,6 +166,26 @@ export async function decide({b,feed,dex=[],rows=null,feedUp,approve=async()=>tr
   if(b.stuck)b.stuck.last=now;
   return answer;
 }
+// A book that may hold several coins: first each held coin is judged on its own, by the same code. Returns what the scan ends with (a sale,
+// or no free place), or null when it may go on and look for a coin to buy.
+async function sellFirst({b,rules=RULES,...scan}){
+  let sold=null,stuck=null;
+  for(const mint of heldMints(b)){
+    const said=await decide({...scan,b:seat(b,mint),rules,canBuy:false});
+    if(said.startsWith('Sell'))sold??=said;else if(said.startsWith('STUCK'))stuck??=said;
+  }
+  return sold??(heldOf(b).length>=rules.hold?stuck??'Holding':null);
+}
+// One scan of one book: the sales, then at most one buy of a coin it does not hold yet.
+async function scanBook({b,rules=RULES,...scan}){
+  if(!(rules.hold>1||b.more?.length))return decide({...scan,b,rules});
+  const {approve,quotes,confirm,...sale}=scan;
+  return await sellFirst({...sale,b,rules})??decide({...scan,b:seat(b),rules,not:heldMints(b)});
+}
+// The entry rules a scan was made with are saved when they are not RULES, so a recording is replayed with the rules of its own day.
+const ENTRY=['maxRise','buyRatio','hold'];
+const ruleNote=r=>ENTRY.some(k=>r[k]!==RULES[k])?{rules:Object.fromEntries(ENTRY.map(k=>[k,r[k]]))}:{};
+const notedRules=d=>Object.fromEntries(ENTRY.filter(k=>Number.isFinite(d?.rules?.[k])&&d.rules[k]>=0).map(k=>[k,d.rules[k]]));
 // The quote function for the live paper loop: Jupiter quotes priced with the feed's SOL/USD. No SOL price, no quote.
 export const quotesFor=(feed,api=fetch)=>(q,usd)=>{
   const solUsd=feed?.status?.().solUsd;
@@ -170,9 +193,9 @@ export const quotesFor=(feed,api=fetch)=>(q,usd)=>{
 };
 // Called on every trade of the held coin. Returns the exit reason it sold for, else null.
 export async function exitFromTrade(b,feed,mint,running=()=>true,rules=RULES,paperSafety=false){
-  if(b.pos?.mint!==mint)return null;
+  if(!heldMints(b).includes(mint))return null;
   const q=feed.quote(mint);
-  return q?exitOnTrade(b,q,running,rules,paperSafety?creatorExit(feed):null):null;
+  return q?exitOnTrade(seat(b,mint),q,running,rules,paperSafety?creatorExit(feed):null):null;
 }
 
 // Rule sets for replay. Only the named settings in RULES may be changed; anything else is refused, never guessed.
@@ -189,8 +212,8 @@ export function loadRules(text,name='default'){
   for(const [n,s] of Object.entries(sets))for(const [k,v] of Object.entries(s)){
     if(!RULE_KEYS.includes(k))return {sets:{},error:'unknown rule "'+k+'" in set "'+n+'". Allowed: '+RULE_KEYS.join(', ')};
     if(typeof v!=='number'||!Number.isFinite(v)||v<0)return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be a number, 0 or more'};
-    if(v===0&&['stake','stakePct','exitCap','timeMs','profitUsd','takeProfitPct','stopLossPct'].includes(k))return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be above 0'};
-    if((k==='stopPct'||k==='stopLossPct')&&v>=100||k==='stakePct'&&v>1)return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
+    if(v===0&&['stake','stakePct','exitCap','timeMs','profitUsd','takeProfitPct','stopLossPct','buyRatio'].includes(k))return {sets:{},error:'rule "'+k+'" in set "'+n+'" must be above 0'};
+    if((k==='stopPct'||k==='stopLossPct')&&v>=100||k==='stakePct'&&v>1||k==='hold'&&!(Number.isInteger(v)&&v>=1&&v<=3))return {sets:{},error:'rule "'+k+'" in set "'+n+'" is out of range'};
   }
   return {sets,error:null};
 }
@@ -210,7 +233,7 @@ export function replayRun(events,opts={}){
 // The rules-only shadow book of the desk: it starts from the paper book's own cash (plus an open position's cost), so the two books
 // begin with the same money, and it remembers when it began.
 export function shadowBook(paper,since=Date.now()){
-  const start=paper.cash+(paper.pos?.cost??0),s=book(start);
+  const start=paper.cash+heldOf(paper).reduce((n,p)=>n+p.cost,0),s=book(start);
   s.since=since;s.startCash=start;
   return s;
 }
@@ -256,7 +279,7 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
             const skip=skipOf(d,name,books);
             const late=new Set([...(checks??[]).filter(x=>!x.ok&&first.get(x.mint)).map(x=>x.mint),...(!(books&&name==='Rules')&&Array.isArray(d.notBought)?d.notBought:[])]);
             const approve=async q=>!late.has(q.mint)&&gate(q);
-            await decide({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules,running:()=>running,approve,paperSafety,skip});
+            await scanBook({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules:{...rules,...notedRules(d),...sets[name]},running:()=>running,approve,paperSafety,skip});
           }
         }catch{errors++;} // an order that fails (for example a zero stake) is counted, never a crash
       }
@@ -333,11 +356,11 @@ export function formatReplay(out){
   const line=(label,s,aiUnknown=false)=>{
     const r=report(s.book,[]);
     let cost=0,wins=0;
-    for(const f of s.book.log){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
+    for(const f of inPairs(s.book.log)){if(f.side==='buy')cost=f.price*f.qty+f.fee;else if(f.qty*f.price-f.fee-cost>0)wins++;}
     const ai=s.aiCost??0;
     return label+' closed trades: '+r.closed+' · wins: '+wins+' · net after fees: '+usd(r.realized)+
       ' · AI cost: '+(aiUnknown?'not recorded':usdCost(ai))+' · net after fees and AI cost: '+(aiUnknown?'not recorded':usdCost(r.realized-ai))+' · fees: '+usd(r.fees)+
-      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.position.mint:'')+' · orders that failed: '+(s.errors??0);
+      ' · worst drawdown: '+usd(-r.drawdown)+' · cash: '+usd(r.cash)+(r.position?' · still holding '+r.positions.map(p=>p.mint).join(', '):'')+' · orders that failed: '+(s.errors??0);
   };
   // Named rule sets stay, so an old replay that asks for "today" and "early" still prints them.
   // The two books sit under them, on the same tape: rules only, and rules plus the recorded AI answer.

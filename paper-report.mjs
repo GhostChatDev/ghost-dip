@@ -3,6 +3,7 @@
 // Paper only: rows that are not paper (the real SOL book and the USDC bot book) are ignored and counted, never mixed in.
 // Pure code: no network, no wallet, no key, and it never writes anything. It prints no coin address, no wallet and no signature.
 // A broken line is reported as a problem; nothing is guessed and nothing is repaired.
+import {PAPER} from './strategy.mjs';
 import fs from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -19,7 +20,7 @@ const usd=n=>(n<0?'-$':'+$')+Math.abs(n).toFixed(2);
 export function paperReport(log){
   const rows=Array.isArray(log)?log:[];
   const total=blank(),byReason=new Map(),byDay=new Map(),problems=[];
-  let open=null,ignored=0;
+  const buys=new Map();let ignored=0; // coin -> its open buy; the paper book holds up to PAPER.hold coins
   rows.forEach((f,i)=>{
     const line=i+1;
     if(f?.mode!=='paper'){ignored++;return;} // the real SOL book and the USDC bot book are not paper
@@ -31,31 +32,32 @@ export function paperReport(log){
         :!num(f?.price)||!(f.price>0)?'price is not a positive number'
         :!num(f?.fee)?'fee is not a number of 0 or more'
         :'the coin (mint) is missing';
-      problems.push(`line ${line}: not a full journal line (${bad})`);open=null;return;
+      problems.push(`line ${line}: not a full journal line (${bad})`);buys.clear();return;
     }
     if(f.side==='buy'){
-      if(open){problems.push(`line ${line}: a buy while a position is already open`);return;}
-      open={mint:f.mint,qty:f.qty,cost:f.qty*f.price+f.fee,fee:f.fee};return;
+      if(buys.has(f.mint)||buys.size>=PAPER.hold){problems.push(`line ${line}: a buy while a position is already open`);return;}
+      buys.set(f.mint,{mint:f.mint,qty:f.qty,cost:f.qty*f.price+f.fee,fee:f.fee});return;
     }
     if(f.side!=='sell'){problems.push(`line ${line}: side is not buy or sell`);return;}
-    if(!open){problems.push(`line ${line}: a sell with no open buy`);return;}
+    if(!buys.size){problems.push(`line ${line}: a sell with no open buy`);return;}
     // A close is the whole position of the same coin (strategy.mjs paper(): a sell is always b.pos.qty of b.pos.mint).
     // A sell of another coin, or of another size, is not that close: it is reported and the open buy is dropped, never netted.
-    if(f.mint!==open.mint){problems.push(`line ${line}: the sell is for a different coin than the open buy`);open=null;return;}
-    if(f.qty!==open.qty){problems.push(`line ${line}: the sell size does not match the open buy`);open=null;return;}
+    const open=buys.get(f.mint);
+    if(!open){problems.push(`line ${line}: the sell is for a different coin than the open buy`);buys.clear();return;}
+    if(f.qty!==open.qty){problems.push(`line ${line}: the sell size does not match the open buy`);buys.delete(f.mint);return;}
     const net=f.qty*f.price-f.fee-open.cost,reason=typeof f.reason==='string'&&f.reason?f.reason:'(no reason)',day=dayOf(f.time);
     add(total,net,open.fee+f.fee);
     if(!byReason.has(reason))byReason.set(reason,blank());
     add(byReason.get(reason),net,open.fee+f.fee);
     if(!byDay.has(day))byDay.set(day,blank());
     add(byDay.get(day),net,open.fee+f.fee);
-    open=null;
+    buys.delete(f.mint);
   });
   return {
     total:round(total),
     byReason:[...byReason].map(([reason,g])=>({reason,...round(g)})).sort((a,b)=>b.closes-a.closes||a.reason.localeCompare(b.reason)),
     byDay:[...byDay].map(([day,g])=>({day,...round(g)})).sort((a,b)=>a.day.localeCompare(b.day)),
-    ignored,open:!!open,problems
+    ignored,open:buys.size>0,problems
   };
 }
 

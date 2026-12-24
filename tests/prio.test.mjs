@@ -109,6 +109,10 @@ test('P8. the desk says why the best candidate was not bought',()=>{
   assert.match(why([dexRow(coin(1),9000,{priceAt:now-500})],{up:false,portal:{up:false,why:'x'},rpc:{up:true}}),/feed is down/i);
   assert.match(why([dexRow(coin(1),9000,{priceAt:now-500})],null),/feed is off/i);
   const held=book(55);held.pos={mint:coin(7),time:now,qty:1,price:1,cost:5};
-  assert.match(why([dexRow(coin(1),9000,{priceAt:now-500})],up,held),/holding a coin/i);
+  // The paper book holds up to three coins (the owner's rule), a real book one.
+  assert.match(why([dexRow(coin(1),9000,{priceAt:now-500})],up,{...held,mode:'live'}),/holding a coin: no new buys/i);
+  assert.doesNotMatch(why([dexRow(coin(1),9000,{priceAt:now-500})],up,held),/no new buys/i);
+  held.more=[8,9].map(n=>({...held.pos,mint:coin(n)}));
+  assert.match(why([dexRow(coin(1),9000,{priceAt:now-500})],up,held),/holding 3 coins: no new buys/i);
   assert.equal(report(book(55),[dexRow(coin(1),9000,{priceAt:now-500})],up).picks.mint,coin(1));
 });

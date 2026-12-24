@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
-import {RULES,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
+import {heldOf,heldMints} from './held.mjs';
+import {RULES,PAPER,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
@@ -105,7 +106,7 @@ const say=value=>{
 function status(){
   const b=live?state.live:state.paper;
   const g=liveGate(state.paper,aiTotal(state.ai));
-  say({running,balance:live?balance??'not refreshed':b.cash,position:b.pos?.mint??'none',
+  say({running,balance:live?balance??'not refreshed':b.cash,position:heldMints(b).join(', ')||'none',
     pending:b.pending?.signature??(b.pending?'check wallet':'none'),daily:b.day===day()?b.daily:0,
     halted:!!b.halted,ai:paid&&!state.ai.off?'paid review':'rules only',aiUSD:state.ai.spent,aiLimit:state.ai.limit,aiWhy:aiState(state.ai,aiKey()).why,unknownCharge:!!state.ai.pending,
     paperCloses:g.closes,paperNetAfterFeesAndAI:Number(g.net.toFixed(4)),liveUnlocked:g.ok,
@@ -121,10 +122,10 @@ let feed=null,feedLink=null,solTimer=null,repairTimer=null,paidTimer=null;
 async function onTrade(mint){
   const b=state.paper;
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
-  if(state.rules?.pos?.mint===mint){try{if(await exitFromTrade(state.rules,feed,mint,()=>running,undefined,true))save();}catch{}}
+  if(heldMints(state.rules).includes(mint)){try{if(await exitFromTrade(state.rules,feed,mint,()=>running,PAPER,true))save();}catch{}}
   if(await exitTests(tests,feed,mint,()=>running))save();
-  if(b.pos?.mint!==mint)return;
-  try{const why=await exitFromTrade(b,feed,mint,()=>running,undefined,true);if(why){
+  if(!heldMints(b).includes(mint))return;
+  try{const why=await exitFromTrade(b,feed,mint,()=>running,PAPER,true);if(why){
     yes.delete(mint); // bought and sold: the AI's yes is used up
     if(why==='creator sold')lastSafety={mint,ok:false,why,at:Date.now()};
     save();say('Sell on trade: '+why);
@@ -153,7 +154,7 @@ const backupTimer=setInterval(()=>{if(running)void backupPrices(others(),feed,he
 // Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
 // Rows from the last scan are used when the feed has no price for the held coin.
 const lastPrice=pos=>pos?(feed?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
-observe=()=>record(state,{running,price:lastPrice(state.paper.pos),botOn,botUsdc:botFundsLast?.usdc??null,botPrice:lastPrice(state.bot.pos)});
+observe=()=>record(state,{running,price:lastPrice(state.paper.pos),prices:Object.fromEntries((state.paper.more??[]).map(p=>[p.mint,lastPrice(p)])),botOn,botUsdc:botFundsLast?.usdc??null,botPrice:lastPrice(state.bot.pos)});
 const historyTimer=setInterval(()=>{if(observe())save();},5000);
 // The owner's own OpenRouter key, set from the desk after wallet sign-in. Kept in memory only, never saved or shown.
 let userKey=null;
@@ -211,7 +212,8 @@ async function tick(){
     }
     if(!live)ensureFeed();
     let rows=[],dexOk=true;
-    try{rows=await scan(b.pos?[b.pos.mint]:[],fetch,!!b.pos);}catch(e){if(live||!feed)throw e;dexOk=false;} // DEX Screener is the backup for prices
+    // A held coin needs its price. While the paper book has a free place, new coins are asked for as well.
+    try{const more=!live&&b.pos&&heldOf(b).length<PAPER.hold?scan().catch(()=>[]):[];rows=await scan(heldMints(b),fetch,!!b.pos);rows=mergeRows(rows,await more);}catch(e){if(live||!feed)throw e;dexOk=false;} // DEX Screener is the backup for prices
     const dexOnly=rows; // what DEX Screener said, before the feed quotes are merged in
     if(feed&&!live){
       // DEX Screener coins priced $6k-15k join the feed with priority, so they get watch slots and fresh prices.
@@ -241,7 +243,7 @@ async function tick(){
       // held coin's DEX row kept and the coins a review blocked. Stop and Start are recorded as run events.
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes.
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
-      result=await scanBoth({rec:recorder,b,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
+      result=await scanBoth({rec:recorder,b,rules:PAPER,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
         resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm:mint=>confirmTrades(feed,mint),quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
     }
@@ -260,7 +262,7 @@ async function tick(){
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
-  } finally {asked?.done(b.pos?.mint??b.pending?.mint??null);busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
+  } finally {asked?.done([...heldMints(b),b.pending?.mint]);busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);
@@ -300,10 +302,10 @@ if(dashboard){
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:state.paper.pos},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:RULES}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,RULES)),
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}
   }),(cmd,extra)=>{
     if(cmd==='smart'){const r=smartEdit(state.smart,extra);if(r.ok)save();return r;}

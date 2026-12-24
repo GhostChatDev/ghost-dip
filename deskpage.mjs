@@ -154,14 +154,14 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><button type="button" class="pill" id="sigcoin" disabled>-</button></div><div id="signals"></div></section>
  <section class="card" id="pscore"><div class="flow"><span class="cap">Entry rules<small>Score</small></span><button type="button" class="pill" id="scorecoin" disabled>-</button></div><div class="ring" id="ring"><div><b id="score">-</b><small class="sub">entry score</small></div></div><div class="pill ok" id="verdict">-</div><div class="sub" id="decide">-</div></section>
- <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk<small>Position</small></span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div></section>
+ <section class="card wide" id="ppos"><div class="flow"><span class="cap">Execution + risk<small>Position</small></span><span class="sub">paper fills · fees + slippage</span></div><div class="pos"><div class="chart" id="chart"></div><div><h2 id="poscoin">-</h2><span class="pill ok" id="pospill">NO POSITION</span><table id="pos"></table><div class="move" id="move">-</div></div></div><div id="heldrows"></div></section>
  <section class="card wide" id="portfolio" hidden><div class="flow"><span class="cap">Live portfolio<small>Receipts on chain</small></span><span class="pill" id="pfnet">-</span></div><svg id="pfchart" viewBox="0 0 300 80" role="img" aria-label="Real profit in SOL, closed trade by closed trade" preserveAspectRatio="none"><polyline id="pfline" fill="none" stroke="#2DE0A5" stroke-width="2"/></svg><div class="sub" id="pfrisk">-</div><div class="scroll" id="pfrec"></div></section>
  <section class="card wide" id="usdccard"><div class="flow"><span class="cap">USDC buy<small>You sign in your own wallet</small></span><span class="pill" id="usdcpill">-</span></div>
 <div class="sub">The server never holds a private key. It asks Jupiter for a swap from USDC into the coin, you sign it in your wallet, and the buy counts only when the chain shows your USDC going into that coin. Limits: <span id="usdclimits">-</span>. You can lose all of it. Not financial advice.</div>
 <div class="form"><label class="field" for="usdcmint">Coin address<input id="usdcmint" class="in" placeholder="Solana coin address" autocomplete="off" aria-label="Solana coin address"></label><label class="field" for="usdcusd">USDC<input id="usdcusd" class="in" type="number" min="0.1" max="1" step="0.1" value="1" aria-label="USDC amount"></label><div class="acts"><button type="button" id="usdcgo">Prepare swap</button><button type="button" id="usdcdrop" hidden>Drop order</button></div></div>
 <div class="sub" id="usdcmsg" aria-live="polite" style="margin-top:8px">-</div><div class="scroll" id="usdclog"></div></section>
  <section class="card wide" id="botcard"><div class="flow"><span class="cap">Bot · REAL USDC<small>Its own server wallet</small></span><span class="pill" id="botpill">-</span></div>
-<div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It uses the same entry and exit rules as the paper desk. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
+<div class="sub"><b>This trades real money by itself.</b> The bot has its own wallet on the server, separate from your wallet and from the paper book. It sells by the same rules as the paper desk, but its buy rules are stricter: 2 buys for each sell, a rise of 60% at most, one coin at a time. You can lose all of it. Fund that wallet with only what you can afford to lose. It can be switched on only when the server has TRADING_MODE=live, you are signed in with the owner wallet, the paper gate is open, and you tick the box. Not financial advice.</div>
 <div class="sub" id="botlimits">-</div><div class="sub" id="botfunds">-</div><div class="sub" id="botday">-</div><div class="sub" id="botbooks">Books: -</div>
 <label class="tick" for="botack" style="margin-top:12px"><input type="checkbox" id="botack"><span>I read the risks and accept REAL USDC (I can lose all of it; not financial advice)</span></label>
 <div class="acts" style="margin-top:12px"><button type="button" id="botsw" aria-label="Switch the bot on or off">Bot off</button><button type="button" id="botkill" aria-label="Kill switch: stop all new bot buys">Kill switch</button></div>
@@ -239,7 +239,7 @@ function drawPrivate(s){
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
-  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','smartlist','smartpick','jrows','learnrows','learntips'])$(id).replaceChildren();
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','heldrows','smartlist','smartpick','jrows','learnrows','learntips'])$(id).replaceChildren();
   for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
   $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;$('signtop').hidden=false;
   $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
@@ -363,8 +363,8 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('signals').replaceChildren(...(t?[
    ['Market cap $8k–15k',cl(100-Math.abs((t.cap-11500)/3500)*50)],
    ['Buys in 5 min (15+)',cl(t.buys/60*100)],
-   ['Buy/sell ratio (2:1+)',cl(t.sells>0?t.buys/t.sells/4*100:t.buys/4*100)],
-   ['5-min price change',cl(t.change/60*100)],
+   ['Buy/sell ratio ('+s.rules.buyRatio+':1+)',cl(t.sells>0?t.buys/t.sells/(2*s.rules.buyRatio)*100:t.buys/4*100)],
+   ['5-min price change',cl(t.change/(s.rules.maxRise||60)*100)],
    ['5-min volume ($500+)',cl(t.volume/5000*100)],
    ['Passes entry rules',t.filter?100:0]]:[]).map(([l,v])=>bar(l,v,100)));
   $('ring').style.setProperty('--v',t?score(t):0);$('score').textContent=t?String(score(t)):'-';
@@ -380,6 +380,8 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   const rows=p?[['size',usd(p.cost)+' · '+(p.qty>=1e6?(p.qty/1e6).toFixed(2)+'M':p.qty.toPrecision(3))+' units'],['entry','$'+p.price.toPrecision(4)],['buy quote',p.quotes?'$'+p.quotes.buy.price.toPrecision(4)+(p.quotes.buy.router?' · '+p.quotes.buy.router:''):'-'],['sell quote',p.quotes?'$'+p.quotes.sell.price.toPrecision(4)+(p.quotes.sell.router?' · '+p.quotes.sell.router:''):'-'],['stop','−'+s.rules.stopLossPct+'% · before entry'],['take profit','+'+s.rules.takeProfitPct+'% over entry']]:[['size','-'],['entry','-'],['buy quote','-'],['sell quote','-'],['stop','−'+s.rules.stopLossPct+'%'],['take profit','+'+s.rules.takeProfitPct+'%']];
   $('pos').replaceChildren(...rows.map(([k,v])=>{const tr=el('tr');tr.append(el('td','sub',k),el('td','num',v));return tr;}));
   $('move').textContent=p&&s.move!=null?pct(s.move):'-';$('move').className='move'+(!p||s.move==null?' none':s.move>0?' up':'');
+  // The second and third coin it holds, one line each.
+  $('heldrows').replaceChildren(...(s.positions||[]).slice(1).map(x=>{const r=el('div','row jrow'),b=el('div');b.append(el('span','tag ai','OPEN'),el('b',x.move==null?null:x.move>0?'ok':'bad',x.move==null?'no price now':pct(x.move)));r.append(b,copyBtn(x.mint),el('div','sub',short(x.mint)+' · '+usd(x.cost)+' in'));return r;}));
   const chart=$('chart');chart.replaceChildren();
   const sp=s.spark||[];
   if(sp.length>=2){
@@ -434,7 +436,7 @@ function drawLearn(l){
   const item=(name,cls,head,mint,text)=>{const r=el('div','row jrow'),b=el('div');b.append(el('span','tag '+cls,name),el('b',cls==='ai'?null:cls,head));const cp=copyBtn(mint);cp.dataset.coin=mint;r.append(b,cp,el('div','sub',short(mint)+' · '+text));return r;};
   const rows=j.rows.map(t=>item(t.net>0?'WIN':t.net<0?'LOSS':'EVEN',t.net>0?'ok':t.net<0?'bad':'ai',plusUsd(t.net)+' ('+(t.pct>0?'+':'')+t.pct.toFixed(1)+'%)',t.mint,
     when(t.in)+' · '+usd(t.cost)+' in'+size(t.cap)+' · held '+heldFor(t.held)+' · sold: '+t.why+(t.ai?' · AI: '+t.ai.yes+' yes'+(t.ai.no?', '+t.ai.no+' no':''):'')));
-  if(j.open)rows.unshift(item('OPEN','ai',usd(j.open.cost)+' in',j.open.mint,'bought '+when(j.open.in)+size(j.open.cap)));
+  for(const o of j.opens)rows.unshift(item('OPEN','ai',usd(o.cost)+' in',o.mint,'bought '+when(o.in)+size(o.cap)));
   $('jrows').replaceChildren(...(rows.length?rows:[el('p','sub','No finished paper trade yet. Each one is written here by itself and stays saved after a restart.')]));
   $('learnsay').textContent=k.say;
   $('learntips').replaceChildren(...k.tips.map(t=>{const r=el('div','row');r.append(el('span','tag ai',t.sure?'IDEA':'EARLY'),document.createTextNode(t.text));return r;}));

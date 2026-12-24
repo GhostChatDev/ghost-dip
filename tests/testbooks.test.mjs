@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {book,RULES,liveGate,copyBuy} from '../strategy.mjs';
+import {book,PAPER,liveGate,copyBuy} from '../strategy.mjs';
 import {scanBoth,shadowBook,installClock} from '../engine.mjs';
 import {createFeed} from '../feed.mjs';
 import {startFeed} from '../net.mjs';
@@ -37,7 +37,7 @@ const sold=b=>b.log.filter(f=>f.side==='sell').map(f=>f.reason);
 test('T1. the settings: three extra books, a $10 daily loss each, every other rule the same, and nothing can change them',()=>{
   assert.deepEqual(TEST_BOOKS.map(t=>[t.name,t.rules.takeProfitPct,t.rules.stopLossPct]),[['+30/-10',30,10],['+40/-12',40,12],['+80/-20',80,20]]);
   for(const {rules} of TEST_BOOKS){
-    assert.deepEqual({...rules,takeProfitPct:20,stopLossPct:8},{...RULES});
+    assert.deepEqual({...rules,takeProfitPct:20,stopLossPct:8},{...PAPER}); // the paper bot's own rules
     assert.equal(rules.exitCap,35000);assert.equal(rules.timeMs,600000);
     assert.throws(()=>{rules.takeProfitPct=1;},TypeError);
   }

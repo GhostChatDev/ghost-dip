@@ -3,6 +3,7 @@
 // last 30% that were never looked at. A score below the bar means luck cannot be ruled out, so no live money.
 // "If it is not logged, it did not happen": a close without its full journal line is counted and refused.
 
+import {inPairs} from './held.mjs';
 export const SPLIT=0.7;      // the first 70% of the closes is the part we looked at while tuning
 export const BAR=3.0;        // the luck bar: a score under 3.0 could come from luck alone
 export const MIN_HOLDOUT=30; // fewer held-out closes than this proves nothing either way
@@ -15,7 +16,7 @@ const cents=x=>Math.round(x*100);
 function closesOf(log){
   const out=[];
   let missing=0, broken=0, open=null;
-  for(const f of Array.isArray(log)?log:[]){
+  for(const f of inPairs(log)){
     if(f?.mode!=='paper')continue;
     const good=Number.isFinite(f.time)&&Number.isFinite(f.qty)&&f.qty>0&&Number.isFinite(f.price)&&f.price>0&&Number.isFinite(f.fee)&&f.fee>=0;
     if(f.side==='buy'){

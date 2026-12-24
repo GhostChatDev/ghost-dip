@@ -1,3 +1,4 @@
+import {heldMints,seat,inPairs} from './held.mjs';
 import {ROLES,pipeline,aiRoom,aiLimitOf,aiToday,aiState,aiTotal} from './roles.mjs';
 const endpoint='https://api.dexscreener.com';
 export const address=s=>typeof s==='string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
@@ -8,7 +9,10 @@ export const day=()=>new Date(Date.now()).toISOString().slice(0,10); // Date.now
 // takeProfitPct: sell when the price is 20% over the entry price (fees still come off). stopLossPct: sell when the price is 8% under
 // the entry price (strict: checked on every trade and every scan, before the time rule). One stop: 8%.
 // stopPct 12 stays in RULES only so old replay rule files keep loading; it never decides an exit.
-export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,stopLossPct:8};
+export const RULES={capMin:8000,capMax:15000,exitCap:35000,profitUsd:50,stopPct:12,timeMs:600000,stake:5,stakePct:0.1,takeProfitPct:20,stopLossPct:8,maxRise:60,buyRatio:2,hold:1};
+// The paper bot's own rules (the owner's choice): any rise in 5 minutes (0 = no limit), 1.5 buys for each sell, up to 3 coins at once.
+// Real money does not use them: it never passes rules, so it stays on RULES.
+export const PAPER=Object.freeze({...RULES,maxRise:0,buyRatio:1.5,hold:3});
 export const book=cash=>({cash,daily:0,day:day(),pos:null,pending:null,log:[],seen:{},last:null});
 export function rollover(b){if(b.day!==day()){b.day=day();b.daily=0;}}
 export async function request(url,options={},api=fetch,ms=8000){
@@ -41,7 +45,7 @@ export async function scan(mints=[],api=fetch,held=false){
 export function valid(q){return address(q?.mint)&&positive(q.price)&&positive(q.cap)&&
   positive(q.at)&&Date.now()>=q.at&&Date.now()-q.at<12000;}
 export function eligible(q,r=RULES){return valid(q)&&q.cap>=r.capMin&&q.cap<=r.capMax&&Number.isInteger(q.buys)&&q.buys>=15&&
-  Number.isInteger(q.sells)&&q.sells>=0&&q.buys>=2*q.sells&&positive(q.change)&&q.change<=60&&positive(q.volume)&&q.volume>=500;}
+  Number.isInteger(q.sells)&&q.sells>=0&&q.buys>=r.buyRatio*q.sells&&positive(q.change)&&(!r.maxRise||q.change<=r.maxRise)&&positive(q.volume)&&q.volume>=500;}
 
 export async function review(ai,q,key,save,api=fetch){
   if(!key||ai.pending||!Number.isFinite(ai.spent)||ai.spent<0||aiRoom(ai)<0.01)return false;
@@ -119,9 +123,10 @@ export function restGate(aiGate,ai,resting,yes=null){
       if(ai.log.length>n&&x.mint===q.mint){if(ok){if(yes)yes.set(q.mint,Date.now()+YES_MS);else passed=q.mint;}else if(x.pass===false)resting.set(q.mint,Date.now()+restMs(x.cut?'':x.role));}
       return ok;
     },
-    done:held=>{
-      if(yes)for(const [mint,until] of yes)if(mint===held)yes.delete(mint);else if(until<=Date.now()){yes.delete(mint);resting.set(mint,Date.now()+180000);}
-      if(passed&&held!==passed)resting.set(passed,Date.now()+180000);passed=null;
+    done:now=>{
+      const held=Array.isArray(now)?now:[now]; // the coin held, or the coins
+      if(yes)for(const [mint,until] of yes)if(held.includes(mint))yes.delete(mint);else if(until<=Date.now()){yes.delete(mint);resting.set(mint,Date.now()+180000);}
+      if(passed&&!held.includes(passed))resting.set(passed,Date.now()+180000);passed=null;
     }
   };
 }
@@ -136,7 +141,7 @@ export const aiCost=aiTotal;
 // Live needs 200 paper closes with a net profit after trade fees and paid AI cost.
 export function liveGate(b,aiSpent=0){
   let cost=0,open=false,net=0,closes=0;
-  for(const f of b.log){
+  for(const f of inPairs(b.log)){
     if(f.mode!=='paper')continue;
     if(f.side==='buy'){cost=f.price*f.qty+f.fee;open=true;continue;}
     if(!open)continue; // a sell with no open buy is not a close and is never counted as profit
@@ -198,7 +203,7 @@ export function writeOff(b,r=RULES){paper(b,{mint:b.pos.mint,price:1e-15},'sell'
 export const LOSS_BLOCK_MS=3600000;
 export function lossBlocks(b,now=Date.now()){
   const out=new Map();let cost=null;
-  for(const f of b.log??[]){
+  for(const f of inPairs(b.log)){
     if(f?.mode!=='paper')continue;
     if(f.side==='buy'){cost=f.price*f.qty+f.fee;continue;}
     if(cost!==null&&f.price*f.qty-f.fee<cost&&now-f.time<LOSS_BLOCK_MS)out.set(f.mint,f.time+LOSS_BLOCK_MS);
@@ -208,11 +213,12 @@ export function lossBlocks(b,now=Date.now()){
 }
 // A test book (testbooks.mjs) makes the buy the paper book just made: the same coin at the same price, with its own cash. It keeps its
 // own limits: one coin at a time, not the last coin sold, not within 60 minutes of its own loss, cash from $10, its own daily loss.
-export function copyBuy(b,pos,lossUsd){
+export function copyBuy(b,pos,lossUsd,r=RULES){
   rollover(b);
-  if(b.pos||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<200))return false;
+  const held=heldMints(b);
+  if(held.length>=r.hold||held.includes(pos.mint)||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<200))return false;
   // With no quote the price paid already has the 1% slippage in it, and paper() adds it again.
-  paper(b,{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',RULES,pos.quotes??null);return true;
+  paper(seat(b),{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',RULES,pos.quotes??null);return true;
 }
 // A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
 export const MAX_PRICE_AGE_MS=5000;
@@ -287,6 +293,8 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     const ratio=quotes.buy.price/next.price;
     if(!(ratio>=1/QUOTE_BAND&&ratio<=QUOTE_BAND))return 'Quote does not match the price seen: no buy';
   }
+  // A sale of another held coin can have used up the day's loss limit while the AI and the quotes were asked.
+  if(r.hold>1&&!(b.daily>-2))return 'Limit reached';
   // The last look at the chain comes after the quotes, so a sale made while we waited for them still blocks the fill.
   if(opts.confirm&&!await opts.confirm(next.mint))return 'Paper safety: creator unknown — no buy';
   if(!running())return 'Stopped or pending';
