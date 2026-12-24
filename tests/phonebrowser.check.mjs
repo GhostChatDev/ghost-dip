@@ -95,7 +95,13 @@ test('tidy layout at phone, tablet and desktop size, and a logo without words',a
         for(const c of document.querySelectorAll('.card,header'))if(seen(c))for(const e of c.querySelectorAll('*'))
           if(seen(e)&&!e.closest('svg,.scroll')&&(box(e).right>box(c).right+1||box(e).left<box(c).left-1))out.push('sticks out: '+(e.id||e.className||e.tagName)+' of '+(c.id||c.dataset.k||'header'));
         const wide=[...document.querySelectorAll('.right>.wide,header,#health,#legal')].filter(seen);
-        const right=new Set(wide.map(e=>Math.round(box(e).right)));if(right.size>1)out.push('right edges differ: '+[...right]);
+        // One column (phone): every full-width card ends at one line. Lanes (tablet, computer): every card starts and ends exactly on a lane, and the last lane ends at that line too.
+        const grid=document.querySelector('.right'),B=box(grid),lanes=+getComputedStyle(grid).getPropertyValue('--lanes')||1,gap=parseFloat(getComputedStyle(grid).columnGap),w=(B.width-gap*(lanes-1))/lanes;
+        if((lanes>1)!==(innerWidth>=700))out.push('lanes: '+lanes);
+        const full=lanes>1?wide.filter(e=>!grid.contains(e)):wide,right=new Set(full.map(e=>Math.round(box(e).right)));if(right.size>1)out.push('right edges differ: '+[...right]);
+        if(lanes>1){const on=x=>Math.abs(x-Math.round(x))*(w+gap)<=1.5,cards=[...grid.children].filter(seen);if(Math.abs(B.right-[...right][0])>1)out.push('the lanes end at '+B.right+', the header at '+[...right]);
+          for(const c of cards)if(!on((box(c).left-B.left)/(w+gap))||!on((box(c).right-B.left+gap)/(w+gap)))out.push('not on a lane: '+c.id+' '+box(c).left+' to '+box(c).right);
+          if(!cards.some(c=>Math.abs(box(c).right-B.right)<=1))out.push('the last lane is empty');}
         for(const b of document.querySelectorAll('button,.in'))if(seen(b)&&box(b).height<44)out.push('too small to tap: '+(b.id||b.textContent)+' '+box(b).height);
         const line=document.getElementById('wgline'),svg=document.getElementById('wgchart');
         if(line.getAttribute('points')&&box(line).width<0.95*box(svg).width)out.push('the value line fills only '+Math.round(100*box(line).width/box(svg).width)+'% of its card');

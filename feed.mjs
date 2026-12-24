@@ -182,11 +182,12 @@ export function createFeed({max=FEED}={}){
         topShare:total>0?Math.max(...by.values())/total:null};
     },
     // Mints to subscribe to: held coin first, then the most recently active, then the newest. Never more than maxSubs.
-    subs(held=null){
+    // skip = coins that already have a place on top of these (net.mjs): they take none here.
+    subs(held=null,skip=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:
       // the newest coins fill those, so new launches never push out a coin that is being traded.
       const n=Math.min(slots,most()),now=Date.now(),reserve=Math.floor(n/4);
-      const all=[...mints.values()].filter(s=>s.mint!==held);
+      const all=[...mints.values()].filter(s=>s.mint!==held&&!skip?.has(s.mint));
       // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
       const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));
       // First the coins that can pass the safety check: creator known, not sold, no trade missed (one that is on its way

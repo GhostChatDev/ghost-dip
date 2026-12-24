@@ -47,7 +47,7 @@ export function createGather({feed,save,count,watched,on,now=()=>Date.now()}){
   }
   function follow(f,x,q){
     const s=sec(f),then=at(f,x.time),real=(q.price/f.p-1)*100,up=cut1(real); // then = the second of its block: a trade reaches the bot a little later, a repaired one much later
-    f.n++;f.last=s;f.traded=Math.max(f.traded,x.time);
+    f.n++;f.last=Math.max(f.last,then);f.traded=Math.max(f.traded,x.time);
     if(x.side==='sell'){const i=f.buyers.findIndex(b=>b[0]===x.wallet);if(i>=0&&f.out.length<MAX_OUT)f.out.push([then,i,r(x.sol,3)]);}
     if(f.dev===null&&f.at.dev!==true&&feed.safetyOf(f.mint,now())?.creatorSold===true)f.dev=then;
     let first=real>0?level(real)>level(f.top):level(real)<level(f.floor);

@@ -153,6 +153,22 @@ test('G17. these extra places never cost the bot one of its own: they come last,
     assert.deepEqual([...link.watching()].sort(),[...got].sort());link.stop();
   }
 });
+test('G19. several refusals at once cost only the extra places, also while the other paper books hold coins',async t=>{
+  for(const n of [0,2,5,8]){Sock.all=[];Sock.allow=28;const f=createFeed();f.capSubs(()=>24);for(let i=0;i<40;i++)f.addToken({mint:id(2000+i),curve:id(3),creator:DEV,reserve:1e9,sig:'b'+i});
+    const own=f.subs(),link=startFeed(f,{WS:Sock,held:()=>own[0],also:()=>own.slice(1,1+n),extra:()=>Array.from({length:10},(_,i)=>id(3000+i))});t.after(()=>link.stop());for(let i=0;i<6;i++){await nap(15);link.sync();}await nap(15);
+    assert.equal(f.subs(own[0]).length,24,n+' coins in the other books');assert.ok(own.every(m=>link.watching().has(m)));link.stop();}
+});
+test('G20. a followed coin that rose out of the buy range stands on an extra place, never on one of the bot\'s own; when the server gives no extra places nothing changes',async t=>{
+  for(const allow of [1000,24]){Sock.all=[];Sock.allow=allow;const f=createFeed(),now=Date.now();f.capSubs(()=>24);f.setSolUsd(100);
+    const add=(m,price,ago)=>{f.addToken({mint:m,curve:id(3),creator:DEV,reserve:1e9,sig:'b'+m});for(let i=0;i<4;i++)f.ingest({sig:m+i+':0',mint:m,wallet:W(i),side:'buy',sol:.2,tokens:.2/price,price,time:now-ago+i,reserve:1e9-(i+1)*.2/price});};
+    const gone=Array.from({length:8},(_,i)=>id(4000+i)),young=Array.from({length:18},(_,i)=>id(5000+i));for(const m of young)add(m,6e-8,9000);for(const m of gone)add(m,4e-7,1000); // $6k coins on their way, and $40k coins that trade more
+    const link=startFeed(f,{WS:Sock,extra:()=>gone});t.after(()=>link.stop());for(let i=0;i<8;i++){await nap(15);link.sync();}await nap(15);const w=link.watching();
+    if(allow>24){assert.deepEqual(young.filter(m=>!w.has(m)),[],'every young coin is watched');assert.deepEqual(gone.filter(m=>!w.has(m)),[],'and every followed one');}
+    else{assert.equal(w.size,24);assert.deepEqual([...w].sort(),[...f.subs()].sort(),'exactly the bot\'s own list, as before');}link.stop();}
+});
+test('G21. a trade that was repaired late does not make the coin look alive longer than it was',t=>{
+  const w=world(t);w.warm();w.wait(1);w.trade('buy',5,1.02e-7);w.wait(45);w.trade('buy',6,1.03e-7,.2,MINT,40);until(w,400);const s=w.saved.find(x=>x.k==='near');assert.ok(s.last<=s.path.at(-1)?.[0]+60&&s.last<20,'last trade at second '+s.last);
+});
 test('G18. the worker: extra places, the end of a link noticed at once, and only written lines counted',()=>{
   const r=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');assert.match(r,/extra:\(\)=>live\|\|botOn\?\[\]:gather\?\.wanted\(\)\?\?\[\]/);assert.match(r,/if\(name==='rpc'&&!up\)gather\?\.lost\(\)/);assert.match(r,/save:x=>lessons\.record\('lesson',x\)===true/);
 });

@@ -85,9 +85,18 @@ test('S8. while real money is on, the card says so first; it never says "off" or
   for(const real of ['usdc','sol'])for(const gate of [all.gate,g,null])for(const running of [true,false])for(const held of [true,false]){
     const o={real,held,running,gate},r=row('real',o),t=JSON.stringify(setupView({...all,...o}));assert.match(r.say,/^ON/,JSON.stringify(o));assert.match(r.say,real==='usdc'?/USDC/:/SOL/);assert.doesNotMatch(r.say,/[Ll]ocked|off until/);
     assert.equal(r.now,!running&&held?'todo':'done');if(!running&&held){assert.match(r.say,/nothing watches/);assert.match(r.todo,/press Start/i);}
-    assert.match(row('saved',o).say,/real money waits until you press Start/i,t);if(running)assert.match(row('server',o).say,/restart.*Start/i);
+    for(const id of running?['saved','server']:['saved']){const say=row(id,o).say;if(held)assert.match(say,/restart.*real money waits until you press Start/i,t);else{assert.match(say,/restart.*real money is off/i,t);assert.doesNotMatch(say,/waits until you press Start/);}}
   }
   assert.match(row('saved').say,/[Pp]aper/);assert.doesNotMatch(row('real').say,/^ON/);
+});
+test('S11. real USDC is on but the Jupiter key does not work: the card says that nothing can be sold, also after Start',()=>{
+  for(const jup of ['unset','broken','refused'])for(const running of [true,false])for(const held of [true,false]){const r=row('real',{real:'usdc',jup,running,held});
+    assert.equal(r.now,'todo');assert.match(r.say,/^ON \(real USDC\).*nothing can be bought or sold/);assert.equal(/coin or order is open/.test(r.say),held);assert.match(r.todo,/JUPITER_API_KEY.*Start/);}
+  assert.equal(row('real',{real:'usdc',jup:'unknown',running:true}).now,'done');assert.equal(row('real',{real:'sol',jup:'unset',running:true}).now,'done','real SOL does not use Jupiter');
+});
+test('S12. the kill switch or the daily loss limit: the card says that nothing is bought',()=>{
+  const r=row('real',{real:'usdc',running:true,noBuy:true});assert.match(r.say,/^ON \(real USDC\).*buys nothing now.*(kill switch|loss limit)/);assert.match(r.say,/sold/);
+  assert.match(src('runner.mjs'),/noBuy:botOn&&!!\(state\.bot\.kill\|\|state\.bot\.halted\)/);
 });
 test('S9. a lowered limit is called lowered: the card says "passed" only for the full test',()=>{
   const low=(closes,net,ok)=>({gate:{ok,closes,net,reason:'x'},lowered:20});
