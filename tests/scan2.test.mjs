@@ -45,7 +45,7 @@ test('N3. a coin the AI was asked about rests, also after five times yes when it
   g=S.restGate(answer('B',false),ai,resting);assert.equal(await g.approve({mint:'B'}),false);assert.ok(resting.has('B'));
   resting.clear();g=S.restGate(async()=>false,ai,resting);await g.approve({mint:'C'});g.done(null);assert.equal(resting.size,0,'never asked');
   let asked=0;resting.set('D',Date.now()+1e5);g=S.restGate(async()=>{asked++;return true;},ai,resting);assert.equal(await g.approve({mint:'D'}),false,'a resting coin is not paid for again');assert.equal(asked,0);
-  assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/restGate\(aiGate,state\.ai,resting\)/,'the worker uses it');
+  assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/restGate\(aiGate,state\.ai,resting,live\?null:yes\)/,'the worker uses it');
 });
 test('N4. a badly typed PAPER_USD never takes money out of the paper account',()=>{
   for(const v of [NaN,0,-5,20,Infinity]){const s={paper:S.book(55),ai:{log:[]},history:[{t:1,cash:55,pos:0,total:55}]};assert.equal(paperMoney(s,v),false,String(v));assert.equal(s.paper.cash,55);assert.equal(s.history[0].cash,55);}

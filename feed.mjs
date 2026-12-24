@@ -5,6 +5,8 @@ import {inZone} from './zone.mjs';
 export const PRIO_MS=60000;                 // a priority mark lasts one minute unless the loop renews it
 export const PRIO_CAP={min:6000,max:15000}; // DEX Screener coins in this market-cap range are added with priority
 export const FEED={maxSigs:5000,maxTrades:300,maxMints:200,maxSubs:12,windowMs:300000,maxAgeMs:600000,liveMs:30000,supply:1e9,paidMs:600000};
+export const WATCH=24; // coins the paper bot watches at once, the coin it holds is one of them. Without this number (and for real money) it is maxSubs
+export const REPAIR={minCap:4000,maxCap:20000,minBuys:8}; // which coins with a missing trade are repaired from the chain
 
 // Wait before reconnect n (0,1,2..): 1 s, 2 s, 4 s ... capped at 30 s, with a little jitter.
 export const backoff=(n,rand=Math.random)=>Math.min(30000,Math.round(1000*2**Math.min(n,10)*(0.5+rand())));
@@ -66,6 +68,7 @@ export function createFeed({max=FEED}={}){
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
+  let slots=Infinity,most=()=>max.maxSubs;
   let heldMint=null,alsoHeld=[]; // the paper book's coin, and the coins of the other paper books
   // Proof that no trade is missing: every trade says how many tokens are left after it, so the trades we saw must link,
   // one to the next, back to the number at launch. Arrival order does not matter; a hole leaves a trade unlinked.
@@ -78,7 +81,7 @@ export function createFeed({max=FEED}={}){
     for(let i=0;i<s.loose.length;)
       if(near(s.loose[i].pre,s.head)){s.head=s.loose[i].post;s.linked++;s.loose.splice(i,1);i=0;}else i++;
     s.holeAt=s.loose.length?s.holeAt||Date.now():0; // since when a trade is missing
-    if(s.loose.length>50)s.head=null; // a hole that never fills
+    if(s.loose.length>max.maxTrades)s.head=null; // a hole that never fills
   };
   const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
   const rem=(set,cap)=>{while(set.size>cap)set.delete(set.values().next().value);};
@@ -119,7 +122,7 @@ export function createFeed({max=FEED}={}){
       const ok=rows.filter(r=>address(r?.mint)&&r.cap>=PRIO_CAP.min&&r.cap<=PRIO_CAP.max);
       const near=r=>r.cap>=8000&&r.cap<=15000?1:0;
       ok.sort((a,b)=>near(b)-near(a)||((b.buys||0)-(b.sells||0))-((a.buys||0)-(a.sells||0)));
-      const take=ok.slice(0,max.maxSubs);
+      const take=ok.slice(0,most());
       for(const r of take)this.addToken({mint:r.mint,prio:true,...(r.name?{name:r.name}:{})});
       return take.length;
     },
@@ -151,6 +154,17 @@ export function createFeed({max=FEED}={}){
     // Tokens left after the newest linked trade, or null when the chain has a hole. The chain itself must confirm it.
     headOf(m){const s=mints.get(m);return s&&complete(s)?s.head:null;},
     launchOf(m){return mints.get(m)?.born??null;},
+    // A transaction that was read in full and is no trade of this coin (net.mjs): it is not missing.
+    markTx(m,sig){mints.get(m)?.txs?.add(sig);},
+    // How many coins to watch, asked for each time: WATCH for the paper bot, 12 for the USDC bot (real money) as it always was.
+    capSubs(f){most=f;},
+    // The server gave fewer watches than asked: go on with that many, never under 12. null = a new connection, start again.
+    limitSubs(n){slots=n===null?Infinity:Math.max(12,Math.min(slots,n));},
+    // Coins worth repairing: big enough and busy enough to be bought soon, creator known and not sold, a trade missing for over 1.5 s.
+    gaps(now=Date.now()){
+      return [...mints.values()].filter(s=>address(s.creator)&&s.creatorSold!==true&&s.head&&s.loose?.length&&now-s.holeAt>1500&&s.curve&&s.born&&now-s.lastTrade<60000)
+        .map(s=>({mint:s.mint,q:this.quote(s.mint,now)})).filter(x=>x.q&&x.q.cap>=REPAIR.minCap&&x.q.cap<=REPAIR.maxCap&&x.q.buys>=REPAIR.minBuys).sort((a,b)=>b.q.buys-a.q.buys).map(x=>x.mint);
+    },
     sawTx(m,sig){return !!mints.get(m)?.txs?.has(sig);},
     // Keep an observed creator sale even after its trade leaves the bounded tape.
     safetyOf(m,now=Date.now()){
@@ -171,7 +185,7 @@ export function createFeed({max=FEED}={}){
     subs(held=null){
       // Coins that traded in the last 2 minutes keep their slot. A quarter of the slots are for discovery:
       // the newest coins fill those, so new launches never push out a coin that is being traded.
-      const n=max.maxSubs,now=Date.now(),reserve=Math.floor(n/4);
+      const n=Math.min(slots,most()),now=Date.now(),reserve=Math.floor(n/4);
       const all=[...mints.values()].filter(s=>s.mint!==held);
       // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
       const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));

@@ -41,7 +41,7 @@ export const recordTick=(rec,dex,feedUp,held=null,blocked=[])=>rec.record('tick'
 // kept: the held coin is read BEFORE the decision, so a sell on a DEX price is replayable), whether the feed was up, and the
 // coins the review blocked. Limit: with the paid review on, the live fill is stamped when the review ended; replay stamps it
 // at the scan time, and the re-check uses the scan's own quote.
-export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null,skipped=null,resting=null,dexOk=true}){
+export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>true,running=()=>true,canBuy=true,rules=RULES,quotes=null,ai=null,aiLog=null,paperSafety=false,onSafety=null,confirm=null,skipped=null,resting=null,kept=null,dexOk=true}){
   const start=Date.now(),held=b.pos?.mint??null,d=keepDex(dex,held),blocked=[],logFrom=aiLog?.length??0;
   // skipped (optional Set): the coins this scan must not buy. scanBoth passes its own set, so the rules-only book skips the same coins.
   const safetyChecks=[],refused=skipped??new Set(),firstLook=b.seen;
@@ -62,13 +62,14 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
   // resting (optional): mint => why this coin gets no turn now (the AI just said no, or no followed wallet bought it), else null. It is
   // skipped without a paid call and the next coin is tried. Kept apart
   // from `refused`: the rules-only book has no AI and may still buy them.
-  const rested=new Map();let next=false;
+  const rested=new Map(),onOldYes=new Set();let next=false,said=null; // said = the coin with a yes on this scan
   const asked=async q=>{
     const rest=paperSafety?resting?.(q.mint):null;
     if(rest){rested.set(q.mint,rest);next=true;return false;}
     if(!await firstSight(q.mint))return false;
+    if(kept?.(q.mint))onOldYes.add(q.mint); // the AI said yes a moment ago: nothing is asked or paid now
     const ok=await approve(q);if(!ok&&q?.mint)blocked.push(q.mint);
-    return ok;
+    said=ok?q?.mint:null;return ok;
   };
   // A coin the chain refuses at first sight is skipped and the next coin is tried (the same rule replay follows). A block
   // from the paid review, or a refusal that comes after the review, still ends the scan.
@@ -94,10 +95,12 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
       if(Number.isFinite(x.cost)&&x.cost>=0)row.cost+=x.cost;
       by.set(x.mint,row);
     }
+    for(const mint of onOldYes)if(!by.has(mint))by.set(mint,{mint,pass:!blocked.includes(mint),cost:0}); // so a replay makes the same buy
     ai=[...by.values()];
   }
   const recorded=Array.isArray(ai)?ai.map(x=>({mint:x?.mint??null,pass:x?.pass===true,cost:Number.isFinite(x?.cost)&&x.cost>=0?x.cost:null})).filter(x=>x.mint):null;
-  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks,skipped:[...refused],rested:[...rested.keys()]}:{}),...(recorded?{ai:recorded}:{}),...(dexOk?{}:{dexOk:false})},start);
+  if(running())rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked,...(paperSafety?{paperSafety:true,safetyChecks,skipped:[...refused],rested:[...rested.keys()]}:{}),...(recorded?{ai:recorded}:{}),...(dexOk?{}:{dexOk:false}),
+    ...(paperSafety&&said&&b.pos?.mint!==said?{notBought:[said]}:{})},start); // yes, but the price moved meanwhile: replay does not buy here either
   return result;
 }
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
@@ -251,7 +254,7 @@ async function replayNow(events,{sets={default:{}},cash=55,books=false}={}){
             // As live did it: refused at first sight = skipped, the next coin is tried. Passed, then refused = the scan ends.
             const first=new Map();for(const x of checks??[])if(!first.has(x.mint))first.set(x.mint,x.ok);
             const skip=skipOf(d,name,books);
-            const late=new Set(checks?.filter(x=>!x.ok&&first.get(x.mint)).map(x=>x.mint));
+            const late=new Set([...(checks??[]).filter(x=>!x.ok&&first.get(x.mint)).map(x=>x.mint),...(!(books&&name==='Rules')&&Array.isArray(d.notBought)?d.notBought:[])]);
             const approve=async q=>!late.has(q.mint)&&gate(q);
             await decide({b,feed,dex:d.rows,feedUp:d.feedUp,dexOk:d.dexOk!==false,rules,running:()=>running,approve,paperSafety,skip});
           }
