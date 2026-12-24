@@ -87,6 +87,8 @@ table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid 
 @media(min-width:641px){#smartcard .form,#chartcard .form{grid-template-columns:minmax(0,1fr) auto}}
 #booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
 @media(min-width:641px){#booktable th{width:20%}}
+#jnet{flex:none;white-space:nowrap}.jrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.jrow>.sub{grid-column:1/-1}.jrow b.ok,.lrow b.ok{color:var(--ok)}.jrow b.bad,.lrow b.bad{color:var(--bad)}.jrow .tag{width:58px}#jsum:not(:empty){margin-bottom:6px}#jrows{max-height:420px}
+.lgroup{margin-top:16px}.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(84px,auto);gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}.lgroup>.sub{padding-bottom:6px}.lrow>.sub{white-space:nowrap}.lrow b{text-align:right}#learnnote{margin-top:16px}#learntips:not(:empty){margin-top:12px}
 #botcard>.sub{margin-top:8px}#botcard .sub b,#legal b{color:var(--text)}#botlog{max-height:340px}
 footer{margin:24px 0 16px;text-align:center}
 #legal{margin-top:0}#legal summary{margin-top:12px;list-style:none;cursor:pointer}#legal summary::-webkit-details-marker,#legal details[open] .more,#legal details:not([open]) .less{display:none}#legal p{margin-top:10px;font-size:13px}
@@ -146,6 +148,8 @@ body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{
 <p class="sub" id="gmmsg" aria-live="polite"></p><div id="gmbox"></div>
 <div class="acts" id="gmlinks" hidden><a class="btn" id="gmopen" target="_blank" rel="noopener noreferrer">Open on GMGN</a><button type="button" id="gmclose">Close chart</button></div></section>
  <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
+ <section class="card wide" id="journalcard" hidden><div class="flow"><span class="cap">Journal<small>Every paper trade, newest first</small></span><span class="pill" id="jnet">-</span></div><div class="sub" id="jsum"></div><div class="scroll" id="jrows" tabindex="0" role="region" aria-label="Paper trades, newest first"></div></section>
+ <section class="card wide" id="learncard" hidden><div class="cap">What we learned<small>From the paper trades</small></div><p class="sub" id="learnsay"></p><div id="learntips"></div><div id="learnrows"></div><p class="sub" id="learnnote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
  <section class="card" id="psig"><div class="flow"><span class="cap">Entry signals<small>0-100</small></span><button type="button" class="pill" id="sigcoin" disabled>-</button></div><div id="signals"></div></section>
@@ -225,9 +229,9 @@ function drawPrivate(s){
   $('foot').textContent='Private desk. Not financial advice.';
   $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
-  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','journalcard','learncard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
   closeChart();
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg'])$(id).textContent='';
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','learnnote'])$(id).textContent='';
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill'])$(id).textContent='-';
   for(const id of ['wgchange','verdict','usdcpill','pospill','coin'])$(id).className='pill';
@@ -235,7 +239,7 @@ function drawPrivate(s){
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
-  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','smartlist','smartpick'])$(id).replaceChildren();
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','smartlist','smartpick','jrows','learnrows','learntips'])$(id).replaceChildren();
   for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
   $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;$('signtop').hidden=false;
   $('svc').replaceChildren(...SVC.map(([k])=>svcCard(k,'','','','-')));
@@ -317,6 +321,7 @@ function draw(s){
       tr.append(el('td','',r.name+(r.main?' *':'')),el('td','num',String(r.closed)),el('td','num',String(r.wins)),el('td','num '+(r.netAfterAi>0?'ok':r.netAfterAi<0?'bad':''),usd(r.netAfterAi)),el('td','num',drop));return tr;}));
     $('booknote').textContent='+20/-8 = sell at 20% up or 8% down. * the book in use. Finished trades since '+new Date(bt.since).toLocaleDateString()+'. All books share one AI cost, '+costTxt(bt.aiCost)+': it was paid once but is taken off every row, so do not add the rows up. Worst drop = the biggest fall of the profit from its best point, before AI cost. A test book buys only when the book in use buys. The bot never changes a setting by itself.';
   }
+  drawLearn(s.learn);
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   // The line under the balance: in bot mode it is the bot wallet's real USDC balance (up and down with the wallet); otherwise settled paper profit.
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
@@ -412,6 +417,31 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
 $('copyall').onclick=()=>copy((last&&last.liveMints||[]).join(String.fromCharCode(10)));
 $('toggle').onclick=()=>{const box=$('scans'),show=box.hidden;box.hidden=!show;$('toggle').textContent=show?'Hide scanned coins':'Show scanned coins';$('toggle').setAttribute('aria-expanded',String(show));};
 $('details').onclick=()=>{const on=document.body.classList.toggle('details');$('details').textContent=on?'Hide paper desk details':'Show paper desk details';$('details').setAttribute('aria-pressed',String(on));};
+// The journal and what the paper trades say so far (learn.mjs). Shown only: nothing here changes a rule.
+const plusUsd=n=>(n>0?'+':'')+usd(n),count2=(n,w)=>n+' '+w+(n===1?'':'s');
+const heldFor=ms=>ms<90000?Math.round(ms/1000)+' s':Math.round(ms/60000)+' min';
+const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+let learnSeen='';
+function drawLearn(l){
+  $('journalcard').hidden=$('learncard').hidden=!l;if(!l)return;
+  // Nothing new: the list stays as it is, so a button keeps its focus and a tap is not lost. Only "Copied" goes back to "Copy".
+  const now=JSON.stringify(l),old=$('jrows');
+  if(now===learnSeen&&old.firstChild){for(const b of old.querySelectorAll('button'))b.textContent=wasCopied(b.dataset.coin)?'Copied':'Copy';return;}
+  learnSeen=now;
+  const j=l.journal,k=l.learned,size=c=>c?' · coin size $'+(c/1000).toFixed(1)+'k':'';
+  $('jnet').textContent=plusUsd(j.net);$('jnet').className='pill'+(j.net>0?' ok':j.net<0?' bad':'');
+  $('jsum').textContent=j.closed?count2(j.closed,'trade')+' · '+j.wins+' won · fees '+usd(j.fees)+' are taken off, AI cost is not'+(j.closed>j.rows.length?' · the newest '+j.rows.length+' are shown, all are saved':''):'';
+  const item=(name,cls,head,mint,text)=>{const r=el('div','row jrow'),b=el('div');b.append(el('span','tag '+cls,name),el('b',cls==='ai'?null:cls,head));const cp=copyBtn(mint);cp.dataset.coin=mint;r.append(b,cp,el('div','sub',short(mint)+' · '+text));return r;};
+  const rows=j.rows.map(t=>item(t.net>0?'WIN':t.net<0?'LOSS':'EVEN',t.net>0?'ok':t.net<0?'bad':'ai',plusUsd(t.net)+' ('+(t.pct>0?'+':'')+t.pct.toFixed(1)+'%)',t.mint,
+    when(t.in)+' · '+usd(t.cost)+' in'+size(t.cap)+' · held '+heldFor(t.held)+' · sold: '+t.why+(t.ai?' · AI: '+t.ai.yes+' yes'+(t.ai.no?', '+t.ai.no+' no':''):'')));
+  if(j.open)rows.unshift(item('OPEN','ai',usd(j.open.cost)+' in',j.open.mint,'bought '+when(j.open.in)+size(j.open.cap)));
+  $('jrows').replaceChildren(...(rows.length?rows:[el('p','sub','No finished paper trade yet. Each one is written here by itself and stays saved after a restart.')]));
+  $('learnsay').textContent=k.say;
+  $('learntips').replaceChildren(...k.tips.map(t=>{const r=el('div','row');r.append(el('span','tag ai',t.sure?'IDEA':'EARLY'),document.createTextNode(t.text));return r;}));
+  const part=(title,list)=>{const box=el('div','lgroup');box.append(el('div','sub',title),...list.map(r=>{const d=el('div','lrow');d.append(el('span',null,r.name),el('span','sub',r.wins+' of '+r.closed+' won'),el('b',r.net>0?'ok':r.net<0?'bad':null,plusUsd(r.net)));return d;}));return box;};
+  $('learnrows').replaceChildren(...k.groups.map(g=>part(g.title,g.rows)),...(k.refused?[part('Coins the AI refused, bought by the account without AI',[{...k.refused,name:k.refused.say}])]:[]));
+  $('learnnote').textContent='The bot does not change its own rules. You decide.';
+}
 // The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.
 // The switch and the kill switch are sent with the wallet session token; the server refuses anyone else.
 function drawBot(s){

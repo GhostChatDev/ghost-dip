@@ -5,13 +5,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {desk,report} from '../desk.mjs';
 import {book} from '../strategy.mjs';
+import {learnView} from '../learn.mjs';
 
 let chromium;
 try{({chromium}=await import('playwright'));}
 catch{try{({chromium}=await import('/opt/ghost-check/node_modules/playwright/index.mjs'));}catch{throw Error('Playwright is missing: the look check needs it');}}
 const KEY='test-admin-key-0123456789abcdef',coin='C'.repeat(44),t0=Date.now();
 const books={since:t0-864e5,aiCost:0.0312,rows:['+20/-8','+30/-10','+40/-12','+80/-20'].map((name,i)=>({name,main:!i,closed:128*(i+1),wins:51*i,net:1.5-i,netAfterAi:[12.05,3.1,-4.25,-101.4][i],drop:2.5*i}))};
-const snap=()=>({testBooks:books,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+// 60 finished paper trades and one open one: the coins over $12k lose, so there is also a suggestion.
+const jlog=Array.from({length:60},(_,i)=>{const at={cap:i%2?13500:9100,buys:31,sells:6,change:10+i,volume:4000},mint=String.fromCharCode(65+i%26).repeat(44),time=t0-(61-i)*12e5;
+  return [{time,mode:'paper',side:'buy',mint,qty:100,price:.049,fee:.1,reason:'rising momentum',at},{time:time+15e4,mode:'paper',side:'sell',mint,qty:100,price:i%2?.041-i%4/1e3:.0621,fee:.13,reason:i%2?'stop':'profit'}];}).flat();
+const learn=learnView({paper:{log:[...jlog,{...jlog[0],time:t0-6e4}]},rules:{log:jlog.slice(0,8)},ai:{log:jlog.filter(f=>f.at).map(f=>({at:f.time-3e3,mint:f.mint,pass:f.mint[0]<'C',cost:.004}))},tests:{since:0,books:{}}});
+const snap=()=>({testBooks:books,learn,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
   running:true,busy:false,message:'Scanning',plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3700,smart:{on:true,list:[{name:'A long wallet name of forty characters!!!',address:coin}],max:20},at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
@@ -192,4 +197,25 @@ test('K1. on a phone one tap on the coin puts its whole address on the clipboard
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'nothing runs off the side');
   if(process.env.SHOT)await page.locator('#psig').screenshot({path:process.env.SHOT});
   await page.context().close();
+});
+test('J1. the journal and "What we learned" fit on a phone and a computer: nothing cut off or on top of each other, copy buttons big enough, and Copy works',async()=>{
+  for(const [name,o] of [['phone',PHONE],['small phone',{...PHONE,viewport:{width:320,height:640}}],['computer',WIDE]]){
+    const page=await openDesk(o,{details:false});
+    assert.equal(await page.locator('#jrows .jrow').count(),31,name);assert.match(await page.locator('#jrows .jrow').first().innerText(),/OPEN/);
+    assert.match(await page.locator('#learntips').innerText(),/EARLY[\s\S]*\$12k to \$15k lost/);assert.match(await page.locator('#learnrows').innerText(),/AI refused/);
+    const bad=await page.evaluate(()=>{const R=document.createRange(),box=e=>{R.selectNodeContents(e);return R.getBoundingClientRect();},out=[];
+      if(document.documentElement.scrollWidth>innerWidth)out.push('page wider than the screen');
+      for(const id of ['journalcard','learncard']){const card=document.getElementById(id).getBoundingClientRect();
+        for(const row of document.querySelectorAll('#'+id+' .jrow,#'+id+' .lrow,#'+id+' .row')){const parts=[...row.children].map(box);
+          for(const p of parts)if(p.width&&(p.left<card.left+8||p.right>card.right-8))out.push(id+' outside: '+row.innerText.slice(0,40));
+          for(let i=0;i<parts.length;i++)for(let k=i+1;k<parts.length;k++){const a=parts[i],b=parts[k];if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)out.push(id+' on top: '+row.innerText.slice(0,40));}}}
+      return out;});
+    assert.deepEqual(bad,[],name);
+    assert.equal(await page.evaluate(()=>['-$12,345.67','+$1,234.56'].map(t=>{const e=document.getElementById('jnet'),R=document.createRange();e.textContent=t;R.selectNodeContents(e);return R.getClientRects().length;}).join()),'1,1',name+': the total stays on one line');
+    // The page asks again every 5 seconds: with nothing new the list is left alone, so a focused button keeps its focus.
+    await page.locator('#jrows button').nth(5).focus();await page.evaluate(()=>{const f=document.getElementById('jrows').children[5];window.sameRow=()=>f.isConnected&&f.contains(document.activeElement);return load();});assert.ok(await page.evaluate(()=>sameRow()),name+': the list is not rebuilt');
+    assert.equal(await page.locator('#jrows').getAttribute('role'),'region','not read out again and again');
+    const b=await page.locator('#jrows button').first().boundingBox();assert.ok(b.height>=44&&b.width>=44,name);
+    await page.context().close();
+  }
 });

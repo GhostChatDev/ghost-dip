@@ -177,7 +177,12 @@ function paper(b,q,side,reason,r=RULES,quotes=null){
   const time=Date.now();
   if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross,...(quotes?{quotes}:{})};}
   else {b.cash+=gross-fee;b.daily+=gross-fee-b.pos.cost;b.last=q.mint;b.pos=null;}
-  b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason});
+  b.log.push({time,mode:'paper',side,mint:q.mint,qty,price,fee,reason,...(buy?seenAt(q):{})});
+}
+// What the coin looked like when it was bought, for the journal on the desk. No rule reads it back.
+function seenAt(q){
+  const at={};for(const k of ['cap','buys','sells','change','volume','smart'])if(Number.isFinite(q[k]))at[k]=q[k];
+  return Object.keys(at).length?{at}:{};
 }
 // Paper only: a coin nobody quotes any more is booked as a total loss, so the one-coin paper book can go on.
 export function writeOff(b,r=RULES){paper(b,{mint:b.pos.mint,price:1e-15},'sell','no price for 30 minutes: written off',r);b.stuck=null;return 'Sell: no price for 30 minutes, written off';}
