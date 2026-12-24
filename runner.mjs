@@ -3,7 +3,7 @@ import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {heldOf,heldMints} from './held.mjs';
-import {RULES,PAPER,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
+import {RULES,PAPER,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,keyWorks,liveGate,scan,step,day,strictAi,aiCost} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
 import {createRadar,radarLine} from './radar.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,confirmTrades,repairGaps,creatorTokens} from './net.mjs';
@@ -188,7 +188,7 @@ const historyTimer=setInterval(()=>{if(observe())save();},5000);
 let userKey=null,goodKey=null; // goodKey = the last key OpenRouter answered with
 const serverAi=aiKeyOf(env.OPENROUTER_API_KEY),aiKey=()=>userKey||serverAi.key,aiFrom=()=>userKey?serverAi.key?'both':'desk':serverAi.key?'server':null;
 // Why the AI cannot be asked now, in words. A call that is on its way is no problem: then nothing is said.
-const asking=()=>busy&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':aiState(state.ai,aiKey()).why;
+const asking=()=>busy&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':!aiKey()&&serverAi.broken?'The key saved in Render cannot be a key: it has a space or a strange letter inside. Copy it again':aiState(state.ai,aiKey()).why;
 // One loop of the USDC bot: prices like the paper loop, then botCycle (settle, funds, rules, limits, send once, save).
 async function botTick(){
   busy=true;const b=state.bot;
@@ -280,7 +280,6 @@ async function tick(){
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
-    if(state.ai.log.length>aiRows)goodKey=askedKey;
     if(!live&&result==='Review blocked entry'&&state.ai.log.length>aiRows&&state.ai.log.at(-1).cut)result='The AI gave no full answer: no buy';
     if(!live&&feed?.status().up&&!feed.status().solUsd&&/^Watching/.test(result))result='No SOL price yet: no buys. It asks again every 5 seconds';
     if(!live)countWhy(whyNot,result,day(),whyNoAi());
@@ -294,7 +293,7 @@ async function tick(){
   } catch {
     if(b.pending){stop();say('Stopped: check pending order before proceeding.');}
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
-  } finally {asked?.done([...heldMints(b),b.pending?.mint]);busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
+  } finally {asked?.done([...heldMints(b),b.pending?.mint]);if(paid)goodKey=keyWorks(goodKey,askedKey,state.ai,state.ai.log.length>aiRows,strictAi(env,paid));busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);
@@ -341,7 +340,7 @@ if(dashboard){
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(state.paper.log).map(t=>t.out),open:botGate(paperGate(),env).ok,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(aiBill(state.ai.log,day())?' · '+aiBill(state.ai.log,day()):'')+(radar?.text()?' · '+radar.text():'')),
+    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?whyNoAi():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(aiBill(state.ai,day())?' · '+aiBill(state.ai,day()):'')+(radar?.text()?' · '+radar.text():'')),
     show:state.show===true,liveWallet:live?env.WALLET_ADDRESS:null,
     setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),pw:!auth.needsPassword?'unset':auth.shortPassword?'short':'ok',aiFrom:aiFrom(),aiWorks:!!goodKey&&goodKey===aiKey(),aiBroken:serverAi.broken,aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,jup:jup.state(),
       real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
@@ -385,7 +384,7 @@ if(dashboard){
         otherWallet:!!state.live.owner&&state.live.owner!==env.WALLET_ADDRESS});
       live=m.live;say(m.say);
     }
-  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,show:()=>state.show===true,publicWallet:auth.hasOwner?ownerWallet:null,aiKeyFrom:()=>userKey?'desk':aiFrom(),aiKeySaved:()=>!!serverAi.key,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
+  },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,show:()=>state.show===true,publicWallet:auth.hasOwner?ownerWallet:null,aiKeyFrom:()=>userKey?'desk':aiFrom(),aiKeySaved:()=>serverAi.broken?'broken':!!serverAi.key,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
     portfolio:(range,owner)=>portfolioView(state,range,{owner}),
     // USDC buys: the owner types the coin and the amount on the desk, signs the swap in their own wallet, the chain receipt is recorded.
     usdc:{owner:ownerWallet,jupiterKey:jup.key,wc:env.WALLETCONNECT_PROJECT_ID??null,state:()=>state.usdc,save,

@@ -3,7 +3,7 @@ import {ownerAddress} from './auth.mjs';
 
 // The OpenRouter key as it was pasted: spaces, quotes, a line end, its own name or "Bearer" around it are copy slips. broken = what is left cannot be a key.
 export function aiKeyOf(raw){
-  const v=ownerAddress(ownerAddress(raw).replace(/^OPENROUTER_API_KEY\s*[=:]/i,'')).replace(/^Bearer\s+/i,'');
+  let v=ownerAddress(raw),was;do{was=v;v=ownerAddress(v.replace(/^(OPENROUTER_API_KEY\s*[=:]|Bearer\s)/i,''));}while(v!==was);
   return {key:/^[\x21-\x7e]+$/.test(v)?v:'',broken:!!v&&!/^[\x21-\x7e]+$/.test(v)};
 }
 
@@ -54,7 +54,7 @@ const PORTAL='https://developers.jup.ag/portal';
 // aiFrom: 'server' (saved in Render), 'desk' (typed on the page), 'both' or null. aiWorks = OpenRouter has answered with this key. aiBroken = what
 // Render holds cannot be a key. aiStatus = OpenRouter's last no. aiUsed = the AI review is on. pw: 'ok', 'unset' or 'short' (DESK_PASSWORD).
 export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,aiWorks=false,aiBroken=false,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
-  const row=(id,now,name,say,todo,link,works)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{}),...(works?{works}:{})}); // works = to do, but nothing is wrong
+  const row=(id,now,name,say,todo,link,tag)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{}),...(tag?{tag}:{})}); // tag = its own word on the page: something to do, but nothing is wrong
   const key={ok:['done','Works. The bot uses it to find busy new coins and for price offers.'],
     unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, so the bot finds more coins, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
     broken:['todo','What is saved cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('JUPITER_API_KEY')],
@@ -65,7 +65,7 @@ export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=nu
     :!aiFrom?['todo','Not set: the paper bot buys nothing without it.'+(real==='usdc'?' The real-money bot does not ask the AI.':''),add('OPENROUTER_API_KEY')]
       :aiWhy&&[401,403].includes(aiStatus)?['todo',aiWhy+'.','Make a new key at openrouter.ai. '+add('OPENROUTER_API_KEY')]
         :aiWhy&&aiStatus===402?['todo',aiWhy+'.','Add credit on openrouter.ai. The bot goes on by itself after that.']
-          :aiFrom==='desk'?['todo',(aiWorks?'Your key is right and works. ':'Your key is in use. ')+(aiWhy?aiWhy+'. ':'')+'It was typed on this page, so it is lost when the server restarts.','To keep it for good: '+add('OPENROUTER_API_KEY'),aiWorks]
+          :aiFrom==='desk'?['todo',(aiWorks?'Your key is right and works. ':'Your key is in use. ')+(aiWhy?aiWhy+'. ':'')+'It was typed on this page, so it is lost when the server restarts.','To keep it for good: '+add('OPENROUTER_API_KEY'),aiWorks?'WORKS':'IN USE']
             :aiWhy?['wait',aiWhy+'.']
               :aiFrom==='both'?['done',(aiWorks?'Works. ':'')+'The key typed on this page is used now. After a restart the one saved in Render is used.']
                 :['done',(aiWorks?'Works. ':'')+'Saved on the server.'];

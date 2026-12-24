@@ -343,7 +343,7 @@ function draw(s){
   const from=s.aiKeyFrom;
   if(signed&&from!=='desk'&&$('who').textContent.startsWith('AI key accepted'))$('who').textContent='signed in '+short(signed); // lost in a restart, or refused
   $('aikeynote').hidden=from===undefined;
-  $('aikeynote').textContent=from===undefined?'':from==='desk'&&s.aiKeySaved?'The AI key you typed is used now. After a restart of the server the one saved in Render is used.':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':'No AI key yet. With the AI on, the bot makes no buys without one.';
+  $('aikeynote').textContent=from===undefined?'':from==='desk'&&s.aiKeySaved===true?'The AI key you typed is used now. After a restart of the server the one saved in Render is used.':from==='desk'?'Your AI key is added. It works until the server restarts. To keep it, save it in Render as OPENROUTER_API_KEY.':from==='server'?'An AI key is saved on the server. You do not need to add one here.':s.aiKeySaved==='broken'?'The key saved in Render cannot be a key: it has a space or a strange letter inside. Copy it again.':'No AI key yet. With the AI on, the bot makes no buys without one.';
   // Why this button does not go to real, in words: a phone never shows the label above.
   const g=s.liveGate,lock=real||!g?'':!g.ok?'Real trading is locked. '+(g.closes<200?'It needs 200 finished paper trades with a profit. Finished so far: '+g.closes+'.':'The paper trades must show a profit after fees and AI cost. Now: '+usd(g.net)+'.'):s.running?'Stop the bot first, then switch.':'';
   $('modewhy').hidden=!lock;$('modewhy').textContent=lock;
@@ -522,7 +522,7 @@ function drawSetup(rows){
   if(setupSeen===now&&box.firstChild)return; // unchanged: a link keeps its focus and a tap is not lost
   setupSeen=now;
   box.replaceChildren(...rows.map(r=>{
-    const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'||r.works?'ok':r.now==='todo'?'bad':'ai'),r.works?'WORKS':r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
+    const d=el('div','row'),t=el('div');d.append(el('span','tag '+(r.now==='done'||r.tag==='WORKS'?'ok':r.now==='todo'&&!r.tag?'bad':'ai'),r.tag?r.tag:r.now==='done'?'READY':r.now==='todo'?'TO DO':'WAIT'),el('b',null,r.name));
     t.append(el('div','sub',r.say));if(r.todo)t.append(el('div',null,r.todo));
     if(r.link){const a=el('a','btn','Open the Jupiter key page');a.href=r.link;a.target='_blank';a.rel='noopener noreferrer';t.append(a);}
     d.append(t);return d;

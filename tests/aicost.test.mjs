@@ -53,6 +53,21 @@ test('C9. the desk counts coins, not questions, and says where the AI money went
   const now=Date.now(),day=new Date(now).toISOString().slice(0,10),row=(role,cost,m=mint,at=now)=>({role,cost,mint:m,at});
   const log=[row('research',.09,mint,now-3*864e5),row('risk',.0001),row('exit',.0001),row('decision',.003),row('decision',.003,'D'.repeat(44)),row('research',.02)];
   assert.match(radarLine({day,seen:9,near:5,ok:4},log,day),/the AI was asked about 2$/);
-  assert.equal(aiBill(log,day),'AI cost today: $0.026, of that 1 web search $0.020 and 4 quick checks $0.006');assert.equal(aiBill([],day),'');assert.equal(aiBill([row('research',.02),row('research',.02)],day),'AI cost today: $0.040, of that 2 web searches $0.040 and 0 quick checks $0.000');
-  assert.equal(aiBill([{role:'risk',cost:NaN,at:now},{cost:.1,at:now},null],day),'');
+  const bill=(log,spent=0,d=day)=>aiBill({log,spent,day:d},day);
+  assert.equal(bill(log,.0262),'AI cost today: $0.026, of that 1 web search $0.020 and 4 quick checks $0.006');assert.equal(bill([]),'');assert.equal(bill([row('research',.02),row('research',.02)],.04),'AI cost today: $0.040, of that 2 web searches $0.040 and 0 quick checks $0.000');
+  assert.equal(bill([{role:'risk',cost:NaN,at:now},{cost:.1,at:now},null]),'');assert.equal(aiBill({spent:0},day),'');
+  // A call without an answer is booked against the limit (aiRetry). The line must add up to the "AI spent today" beside it.
+  assert.equal(bill([row('decision',.003)],.103),'AI cost today: $0.103, of that 0 web searches $0.000, 1 quick check $0.003 and $0.100 set aside for calls without an answer');
+  assert.equal(bill([],.05),'AI cost today: $0.050, of that 0 web searches $0.000, 0 quick checks $0.000 and $0.050 set aside for calls without an answer');assert.equal(bill([],.4,'2020-01-01'),'',"yesterday's spend is not today's");
+});
+test('C10. when one kind of question keeps failing the AI rests longer each time, although the others are answered: a short outage does not use up the day',async t=>{
+  const real=Date.now;let shift=0;Date.now=()=>real()+shift;t.after(()=>{Date.now=real;});
+  const down=(id,status)=>{const s=server();return async(u,o)=>{const b=JSON.parse(o.body);if(which(b)!==id)return s.api(u,o);if(status)return {ok:false,status,json:async()=>({})};throw Error('timeout');};};
+  const rests=async(api,n,paper={dayLoss:0})=>{const ai=fresh(),out=[];for(let i=0;i<n;i++){assert.equal(await S.gate(ai,'key',()=>{},()=>true,api,true,{paper})(q),false);out.push(Math.round((ai.wait.until-Date.now())/60000));shift+=ai.wait.until-Date.now()+1;assert.equal(S.aiRetry(ai),true);}return {out,ai};};
+  for(const id of ['research','decision'])for(const status of [0,502])assert.deepEqual((await rests(down(id,status),5)).out,[1,2,4,8,10],id+' '+status);
+  const {ai}=await rests(down('research',429),4);assert.ok(ai.spent<.02,'busy costs no search');
+  assert.equal(await S.gate(ai,'key',()=>{},()=>true,server().api,true,{paper:{dayLoss:0}})(q),true);assert.equal(ai.fails,0,'an answer to the very question that failed ends the count');
+  assert.deepEqual((await rests(down('research'),3,null)).out,[1,2,4],'real mode as before');
+  const old=fresh();old.fails=3;await run(old,server());assert.equal(old.fails,0,'a count from a saved state of before ends too');
+  const boot=fresh();await S.gate(boot,'key',()=>{},()=>true,down('research'),true,{paper:{dayLoss:0}})(q);S.aiRetry(boot,{boot:true});assert.equal(boot.fails,0);await run(boot,server());assert.equal(boot.fails,0);
 });

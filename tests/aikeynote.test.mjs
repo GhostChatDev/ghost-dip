@@ -10,7 +10,7 @@ import {b58enc} from '../auth.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {aiKeyOf} from '../setup.mjs';
 import {report} from '../desk.mjs';
-import {book} from '../strategy.mjs';
+import {book,keyWorks} from '../strategy.mjs';
 const LINK='test-admin-key-0123456789abcdef',KEY='made-up-ai-key-for-tests-0123456789'; // made up
 const pair=generateKeyPairSync('ed25519'),address=b58enc(pair.publicKey.export({format:'der',type:'spki'}).subarray(-32));
 const worker=async(t,env={})=>{
@@ -34,12 +34,11 @@ test('K1. the real worker: no key, then the owner adds one; only the owner is to
 });
 test('K2. a key saved on the server is named as such',async t=>{const w=await worker(t,{OPENROUTER_API_KEY:KEY});const s=await w.status(w.token);assert.equal(s.aiKeyFrom,'server');assert.ok(!JSON.stringify(s).includes(KEY));});
 test('K4. the key in Render is cleaned like the other settings: spaces, quotes, a line end or its own name around it',async t=>{
-  const seen=join(tmpdir(),'gd-aikey-seen-'+process.pid+'-'+Math.random());t.after(()=>rmSync(seen,{force:true}));
-  for(const raw of ['  '+KEY+' \n','"'+KEY+'"','\u201c'+KEY+'\u201d','OPENROUTER_API_KEY='+KEY,'Bearer '+KEY,KEY+'\u200b'])assert.deepEqual(aiKeyOf(raw),{key:KEY,broken:false},JSON.stringify(raw));
+  for(const raw of ['  '+KEY+' \n','"'+KEY+'"','\u201c'+KEY+'\u201d','OPENROUTER_API_KEY='+KEY,'Bearer '+KEY,KEY+'\u200b','Bearer "'+KEY+'"','OPENROUTER_API_KEY="Bearer '+KEY+'"'])assert.deepEqual(aiKeyOf(raw),{key:KEY,broken:false},JSON.stringify(raw));
   for(const raw of ['',undefined,'  ','""'])assert.deepEqual(aiKeyOf(raw),{key:'',broken:false});for(const raw of ['two words here','schl\u00fcssel-0123456789-0123456789'])assert.deepEqual(aiKeyOf(raw),{key:'',broken:true});
   const r=readFileSync(join(import.meta.dirname,'../runner.mjs'),'utf8');assert.equal(r.match(/env\.OPENROUTER_API_KEY/g).length,1,'read and cleaned in one place');
   const w=await worker(t,{OPENROUTER_API_KEY:' "'+KEY+'" '});assert.equal((await w.status(w.token)).aiKeyFrom,'server');
-  const b=await worker(t,{OPENROUTER_API_KEY:'two words'});const s=await b.status(b.token);assert.equal(s.aiKeyFrom,null);assert.match(s.setup.find(x=>x.id==='ai').say,/cannot be a key/);assert.ok(!JSON.stringify(s).includes('two words'));
+  const b=await worker(t,{OPENROUTER_API_KEY:'two words'});const s=await b.status(b.token);assert.equal(s.aiKeyFrom,null);assert.match(s.setup.find(x=>x.id==='ai').say,/cannot be a key/);assert.match(s.aiWhy,/saved in Render cannot be a key/);assert.doesNotMatch(s.plain,/no key on the server/,'the box at the top does not say that nothing is saved');assert.equal(s.aiKeySaved,'broken');assert.ok(!JSON.stringify(s).includes('two words'));
 });
 test('K5. a key in Render and one typed on the page: the card never says that the key is lost',async t=>{
   const w=await worker(t,{OPENROUTER_API_KEY:KEY}),ai=async()=>(await w.status(w.token)).setup.find(x=>x.id==='ai');
@@ -51,6 +50,14 @@ test('K6. a key typed with quotes, spaces or "Bearer" around it is taken as the 
   for(const raw of ['"'+KEY+'"',' Bearer '+KEY+' ','OPENROUTER_API_KEY='+KEY]){assert.equal((await w.post('/aikey',w.token,{key:raw})).status,200,'accepted');assert.equal((await w.status(w.token)).aiKeyFrom,'server','the same key as the saved one');}
   for(const raw of ['two words that are no key at all','"short"','',KEY+' '+KEY])assert.equal((await w.post('/aikey',w.token,{key:raw})).status,400,JSON.stringify(raw.length));
 });
+test('K7. "works" is only said after an answer, and no longer after a refusal',()=>{
+  const ai=(status,off=!!status)=>({off,wait:status?{status}:null});
+  assert.equal(keyWorks(null,KEY,ai(),true,true),KEY);assert.equal(keyWorks(KEY,'x',ai(),false,true),KEY,'no question in this scan');assert.equal(keyWorks(null,KEY,ai(),false,true),null);
+  for(const s of [401,402,403])for(const answered of [true,false])assert.equal(keyWorks(KEY,KEY,ai(s),answered,true),null,s+' also when an earlier question of the same scan was answered');
+  for(const s of [429,500])assert.equal(keyWorks(KEY,KEY,ai(s),false,true),KEY,'busy says nothing about the key');
+  assert.equal(keyWorks(KEY,KEY,ai(0,true),true,false),null,'on your own machine a failed call does not say why');
+  assert.match(readFileSync(join(import.meta.dirname,'../runner.mjs'),'utf8'),/finally \{[^\n]*goodKey=keyWorks\(goodKey,askedKey,state\.ai,state\.ai\.log\.length>aiRows,strictAi\(env,paid\)\)/);
+});
 test('K3. the page says it in words, and wipes it when the login ends',()=>{
   const els=new Map(),node=()=>({style:{setProperty(){}},dataset:{},children:[],className:'',hidden:false,textContent:'',classList:{toggle(){}},append(){},appendChild(){},replaceChildren(){},setAttribute(){},animate(){}});
   const document={body:node(),getElementById:id=>{if(!els.has(id))els.set(id,node());return els.get(id);},createElement:node,createElementNS:node,createTextNode:node};
@@ -59,6 +66,7 @@ test('K3. the page says it in words, and wipes it when the login ends',()=>{
   assert.match(show({aiKeyFrom:'desk'}).textContent,/key is added.*until the server restarts.*OPENROUTER_API_KEY/);
   assert.match(show({aiKeyFrom:'server'}).textContent,/saved on the server/);
   assert.match(show({aiKeyFrom:'desk',aiKeySaved:true}).textContent,/typed.*used now.*restart.*Render/i);
+  assert.match(show({aiKeyFrom:null,aiKeySaved:'broken'}).textContent,/saved in Render cannot be a key.*Copy it again/);
   assert.match(show({aiKeyFrom:null}).textContent,/No AI key/);assert.equal(show({aiKeyFrom:null}).hidden,false);
   assert.equal(show({}).hidden,true,'the private link does not get it');
   show({aiKeyFrom:'desk'});draw({viewer:'public',wc:null});assert.equal(document.getElementById('aikeynote').hidden,true);assert.equal(document.getElementById('aikeynote').textContent,'');

@@ -115,8 +115,8 @@ test('S9. a lowered limit is called lowered: the card says "passed" only for the
   assert.equal(row('trades',low(200,4,true)).now,'done');assert.match(row('trades',{gate:null}).say,/0 of 200/);
 });
 test('S15. a working AI key is never shown like a mistake: it says that it works, and one step to keep it',()=>{
-  const r=row('ai',{aiFrom:'desk',aiWorks:true});assert.equal(r.now,'todo');assert.equal(r.works,true);assert.match(r.say,/^Your key is right and works\./);assert.match(r.say,/lost/);assert.match(r.todo,/To keep it.*OPENROUTER_API_KEY/);
-  assert.ok(!row('ai',{aiFrom:'desk'}).works,'not proven yet');assert.ok(!row('ai',{aiFrom:'desk',aiWorks:true,aiWhy:'refused',aiStatus:401}).works);
+  const r=row('ai',{aiFrom:'desk',aiWorks:true});assert.equal(r.now,'todo');assert.equal(r.tag,'WORKS');assert.match(r.say,/^Your key is right and works\./);assert.match(r.say,/lost/);assert.match(r.todo,/To keep it.*OPENROUTER_API_KEY/);
+  assert.equal(row('ai',{aiFrom:'desk'}).tag,'IN USE','not proven yet, and nothing is wrong either');assert.ok(!row('ai',{aiFrom:'desk',aiWorks:true,aiWhy:'refused',aiStatus:401}).tag);assert.ok(!row('ai',{aiFrom:null}).tag);
   assert.match(row('ai',{aiFrom:'server',aiWorks:true}).say,/^Works\. Saved on the server/);assert.match(row('ai',{aiFrom:'desk',aiWorks:true,aiWhy:'Daily AI limit reached: no entry today'}).say,/Daily AI limit reached/,'both things are said');
   assert.equal(row('ai',{aiFrom:null,aiBroken:true}).now,'todo');assert.match(row('ai',{aiFrom:null,aiBroken:true}).say,/cannot be a key/);
 });
