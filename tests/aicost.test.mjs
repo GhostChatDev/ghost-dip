@@ -1,7 +1,9 @@
 // What the AI costs (paper): the quick checks first, one small web search at a fixed price last, and never two for the same coin. The daily limit is not touched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ask,pipeline,aiBill,ROLES,ORDER,PAPER_ORDER,WEB_MS} from '../roles.mjs';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {ask,pipeline,aiBill,aiDay,aiStartLimit,aiState,ROLES,ORDER,PAPER_ORDER,WEB_MS} from '../roles.mjs';
 import {radarLine} from '../radar.mjs';
 import * as S from '../strategy.mjs';
 
@@ -76,4 +78,11 @@ test('C10. when one kind of question keeps failing the AI rests longer each time
   const later=(await rests(down('research'),4)).ai;shift+=20*60000;await run(later,server({decision:'WAIT'}));assert.equal(later.fails,4,'the search may still be down');
   shift+=11*60000;await run(later,server({decision:'WAIT'}));assert.equal(later.fails,0,'half an hour later it is no longer "in a row"');
   const boot=fresh();await S.gate(boot,'key',()=>{},()=>true,down('research'),true,{paper:{dayLoss:0}})(q);S.aiRetry(boot,{boot:true});assert.equal(boot.fails,0);await run(boot,server());assert.equal(boot.fails,0);
+});
+test('C11. the owner set $5 a day (2026-12-24); a dollar sign, quotes or spaces around the number do no harm, and anything unreadable stays at the small default',()=>{
+  const yaml=readFileSync(join(import.meta.dirname,'../render.yaml'),'utf8'),set=/- key: AI_DAILY_USD\s+value: "([^"]*)"/.exec(yaml)[1];assert.equal(aiStartLimit({},{AI_DAILY_USD:set}),5);assert.match(yaml,/- key: TRADING_MODE\s+value: "paper"/);
+  for(const v of ['5','5.00','$5','5$',' 5 ','"5"','\u201c$5\u201d','$ 5','5 $'])assert.equal(aiStartLimit({},{AI_DAILY_USD:v}),5,v);
+  for(const v of ['','$','five','5 a day','-5','$-5','5,00','1,000','NaN','Infinity',undefined])assert.equal(aiStartLimit({},{AI_DAILY_USD:v}),.5,String(v));
+  assert.equal(aiStartLimit({},{AI_DAILY_USD:'$0'}),0,'zero is a choice: no paid calls');
+  const ai={...fresh(),spent:.58,day:aiDay()};assert.equal(aiState(ai,'key').ok,false);aiStartLimit(ai,{AI_DAILY_USD:set});assert.equal(aiState(ai,'key').ok,true,'after the restart the AI goes on the same day');assert.equal(ai.spent,.58,'what was spent today still counts');
 });

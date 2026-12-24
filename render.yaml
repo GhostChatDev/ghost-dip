@@ -34,7 +34,7 @@ services:
         value: "on"
       # The most the AI may spend in one day (USD), reset every day. Change it here or in the dashboard.
       - key: AI_DAILY_USD
-        value: "0.50"
+        value: "5"
       # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
       - key: JUPITER_API_KEY
         sync: false

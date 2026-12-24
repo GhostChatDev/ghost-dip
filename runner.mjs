@@ -51,7 +51,7 @@ const initial=Number(env.PAPER_USD??(hosted?100:55)); // the hosted desk's paper
 const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
   {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
-// The daily AI limit (AI_DAILY_USD on the server, $0.50 by default) belongs to the book; the spend resets each day.
+// The daily AI limit (AI_DAILY_USD on the server, $0.50 when it is not set) belongs to the book; the spend resets each day.
 aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 // state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
