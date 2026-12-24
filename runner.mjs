@@ -272,9 +272,9 @@ process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
   // A real position or order in the saved state. On your own machine the desk still refuses: reconcile in the terminal first.
   // On the hosted site the desk must come back after a restart, in real mode, so the owner can manage (or exit) the position.
-  const realOpen=!!(state.live.pos||state.live.pending);
-  if(realOpen&&env.GHOST_HOSTED!=='on')throw Error('Reconcile real wallet before running the paper desk');
-  if(realOpen){
+  const realOpen=()=>!!(state.live.pos||state.live.pending); // asked each time: it changes with every buy and sell
+  if(realOpen()&&env.GHOST_HOSTED!=='on')throw Error('Reconcile real wallet before running the paper desk');
+  if(realOpen()){
     if(!armed(env))throw Error('A real position or order is saved, but the server is not armed: add TRADING_MODE=live and the wallet keys, then start again');
     live=true;
     console.log('[REAL SOL] A real position or order was open when the server stopped. Real mode is on, not running: press Start to manage it.');
@@ -284,6 +284,7 @@ if(dashboard){
     if(!botArmed)throw Error('A bot position or order is saved, but the server is not armed: set TRADING_MODE=live, BOT_WALLET_SECRET, JUPITER_API_KEY and OWNER_WALLET, then start again');
     botOn=true;console.log('[BOT USDC] A real bot position or order was open when the server stopped. Bot mode is on, not running: press Start to manage it.');
   }
+  if(live||botOn)say('A real coin or order is still held from before the restart, and nothing watches it now. Press Start so that it can be sold by its rules.');
   const {desk,report}=await import('./desk.mjs');
   // GHOST_HOSTED=on: public address, private desk (GHOST_ADMIN_KEY or the owner wallet sees the numbers and starts/stops). Paper only: live is never armed here.
   // (`hosted` is declared at the top of the file.)
@@ -330,7 +331,7 @@ if(dashboard){
     else if(cmd==='mode'&&!closing&&!busy&&!running&&!botOn){
       // The button's rules live in mode.mjs (tested). Real needs: armed server, open gate, local desk, risks ticked.
       // `owner` is true only for a request with a real wallet session (desk.mjs sets it); a visitor's request never has it.
-      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,aiTotal(state.ai)),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen});
+      const m=nextMode({live,armedOk:!!armed(env),gate:liveGate(state.paper,aiTotal(state.ai)),hosted,ack:extra?.ack===true,owner:extra?.owner===true,open:realOpen()});
       live=m.live;say(m.say);
     }
   },{hosted,adminKey:env.GHOST_ADMIN_KEY,auth,aiKeyFrom:()=>userKey?'desk':env.OPENROUTER_API_KEY?'server':null,mySol:ownerSol(auth.hasOwner?ownerWallet:''),ownerWhy:ownerProblem(ownerWallet),ownerShort:auth.hasOwner?ownerWallet.slice(0,4)+'…'+ownerWallet.slice(-4):null,
@@ -346,7 +347,8 @@ if(dashboard){
     if(!auth.hasOwner)console.log('[PAPER USD] No wallet can sign in: '+ownerProblem(ownerWallet));
     console.log('[PAPER USD] Hosted desk on port '+local.server.address().port+'. '+(local.admin?'Owner: open the site with #<GHOST_ADMIN_KEY> at the end to see the desk and to '+(auth.hasOwner?'stop. Only the owner wallet can start.':'start or stop.'):'GHOST_ADMIN_KEY missing or under 24 characters: the private link is off'+(ownerWallet?', only the owner wallet can open the desk.':' and OWNER_WALLET is not set, so nobody can open the desk.')));
     // GHOST_AUTOSTART=on: start scanning by itself after a restart (hosts restart servers), so the paper count keeps going.
-    if(env.GHOST_AUTOSTART==='on'&&!running){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
+    // Paper only: real money waits for the owner's own Start.
+    if(env.GHOST_AUTOSTART==='on'&&!running&&!live&&!botOn){running=true;recordRun(true);say('Scanning (auto start)');void tick();}
   }
   else if(process.stdout.isTTY)console.log('Private paper session — never share:',local.url);
   else {

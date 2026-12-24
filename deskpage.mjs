@@ -649,6 +649,7 @@ function drawUsdc(u){
   if(u.open)shown=u.open.at;
   $('usdclog').replaceChildren(...u.log.map(r=>{const d=el('div','row',new Date(r.time).toLocaleString()+' · '+r.usdc+' USDC → '+r.qty.toPrecision(6)+' of '+short(r.mint)+' · ');const a=el('a',null,'receipt '+r.signature.slice(0,8)+'…');a.href='https://solscan.io/tx/'+r.signature;a.target='_blank';a.rel='noopener noreferrer';d.append(a);return d;}));
 }
+const swapLine=o=>'Jupiter: '+o.usdc+' USDC → '+(o.tokens==null?'your coin (your wallet shows how many)':o.tokens.toPrecision(6)+' tokens')+' · slippage up to '+o.slippageBps/100+'% · now confirm in your wallet.';
 $('usdcgo').onclick=async()=>{
   const go=$('usdcgo');if(go.busy)return; // one tap, one order
   // Checked first, so nothing is opened on the server without a wallet to sign it: the order would only have to be dropped.
@@ -659,7 +660,7 @@ $('usdcgo').onclick=async()=>{
   try{
     const r=await post('/usdc/start',{mint:$('usdcmint').value.trim(),usd:Number($('usdcusd').value)},key),j=await r.json();
     if(!j.ok){step='';$('usdcmsg').textContent=j.why||'refused';return;}
-    const o=j.order;$('usdcmsg').textContent='Jupiter: '+o.usdc+' USDC → '+o.tokens.toPrecision(6)+' tokens · slippage up to '+o.slippageBps/100+'% · now confirm in your wallet.';
+    const o=j.order;$('usdcmsg').textContent=swapLine(o);
     const W=window.solanaWeb3,tx=W.VersionedTransaction.deserialize(Uint8Array.from(atob(o.transaction),c=>c.charCodeAt(0)));
     const signed=await wallet.signTransaction(tx);
     if(go.busy!==me){step='';return;}

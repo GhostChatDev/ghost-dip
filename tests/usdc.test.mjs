@@ -36,7 +36,7 @@ test('a Jupiter answer that is not our swap is never ready to sign',()=>{
 
 test('prepare asks Jupiter for USDC -> coin with the limits, and reports every failure',async()=>{
   let asked=null;
-  const a=async(url,o)=>{asked=[url,o];return {ok:true,json:async()=>order};};
+  const a=async(url,o)=>{if(String(url).includes('solana.com'))return {ok:true,json:async()=>({result:{value:{decimals:6}}})};asked=[url,o];return {ok:true,json:async()=>order};};
   const r=await prepare(ok,key,a);
   assert.ok(r.ok);assert.equal(r.order.usdc,1);assert.equal(r.order.tokens,2.5);assert.equal(r.order.transaction,order.transaction);
   assert.ok(asked[0].startsWith('https://api.jup.ag/swap/v2/order?'));

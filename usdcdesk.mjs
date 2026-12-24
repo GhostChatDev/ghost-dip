@@ -2,7 +2,7 @@
 // -> confirm (the chain's own receipt). The server never holds a private key: the owner signs in their own wallet.
 // State `u` = {day, spent, open, last, log}: the USDC spent today, the one open order, how the last one ended, and the receipts.
 // Saved by the runner.
-import {prepare,receipt,refuse} from './usdc.mjs';
+import {prepare,receipt,refuse,usdcOut} from './usdc.mjs';
 import {rpc} from './wallet.mjs';
 import {day} from './strategy.mjs';
 import {b58enc} from './auth.mjs';
@@ -100,6 +100,12 @@ export async function confirm(u,api=fetch){
   const end=how=>{if(s.open===o)close(s,how);return {ok:true,...how};};
   if(gone)return end({state:'failed',why:'The swap never reached the chain: nothing was bought.'});
   const r=receipt(tx,{owner:o.owner,mint:o.mint});
+  // The USDC is gone but the coin is not seen: it still counts toward today, and nobody is told that nothing was bought.
+  const out=r?0:usdcOut(tx,o.owner);
+  if(out>0){
+    if(s.open===o){fresh(s);s.spent=Number((s.spent+out).toFixed(6));}
+    return end({state:'failed',why:out+' USDC left your wallet, but the chain does not show this coin arriving. It counts toward today. Check your wallet activity.'});
+  }
   if(!r)return end({state:'failed',why:'The chain shows no USDC from your wallet going into this coin: nothing was bought (a failed swap costs only the network fee).'});
   if(!s.log.some(x=>x.signature===id)){
     fresh(s); // the day may have changed while we asked the chain
