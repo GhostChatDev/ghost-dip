@@ -177,7 +177,7 @@ export async function desk(port,snapshot,control,opts={}){
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
-    return {...snap,...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
+    return {...snap,...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),zone:(snap.zone??[]).map(c=>({...c,followed:[]})),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
       // With the bot on, the message, the scan rows and the last answer are about its real position.
       ...(snap.bot?.on?{message:botOn,plain:botOn,whyNot:'',scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
@@ -217,6 +217,7 @@ export async function desk(port,snapshot,control,opts={}){
   // An error inside one request ends that request only. Without this, Node would stop the whole worker, trading loop included.
   const server=createServer((req,res)=>{handle(req,res).catch(e=>{console.error('Desk request failed: '+(e&&e.message));if(!res.headersSent)res.writeHead(500);res.end();});});
   const handle=async(req,res)=>{
+    const page=req.url.split('?')[0]==='/'; // an app that opens the link may add its own mark after a "?"
     const host='127.0.0.1:'+server.address().port;
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -257,7 +258,7 @@ export async function desk(port,snapshot,control,opts={}){
     }
     if(hosted){
       if(req.method==='GET'&&req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
-      if(req.method==='GET'&&req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
+      if(req.method==='GET'&&page){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);}
       if(req.method==='GET'&&req.url==='/logo'){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(logo);}
       if(req.method==='GET'&&vendor[req.url.slice(8)]){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(vendor[req.url.slice(8)]);}
       if(req.method!=='POST')return deny(405);
@@ -270,7 +271,7 @@ export async function desk(port,snapshot,control,opts={}){
       res.writeHead(200,{'Content-Type':'application/json'});return res.end(body);
     }
     if(req.headers.host!==host)return deny(403);
-    if(req.method==='GET'&&req.url==='/'){
+    if(req.method==='GET'&&page){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(deskPage);
     }
     if(req.method==='GET'&&req.url==='/logo'){

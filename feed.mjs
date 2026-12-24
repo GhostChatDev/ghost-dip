@@ -77,6 +77,7 @@ export function createFeed({max=FEED}={}){
     s.loose.push({pre:t.side==='buy'?t.reserve+t.tokens:t.reserve-t.tokens,post:t.reserve});
     for(let i=0;i<s.loose.length;)
       if(near(s.loose[i].pre,s.head)){s.head=s.loose[i].post;s.linked++;s.loose.splice(i,1);i=0;}else i++;
+    s.holeAt=s.loose.length?s.holeAt||Date.now():0; // since when a trade is missing
     if(s.loose.length>50)s.head=null; // a hole that never fills
   };
   const complete=s=>!!s.head&&s.linked>0&&!s.loose.length;
@@ -133,6 +134,10 @@ export function createFeed({max=FEED}={}){
       link1(s,t);
       (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});
+      if(t.side==='buy'){ // who bought and when, kept apart: the trade list below is cut at maxTrades
+        const m=s.bought??=new Map();m.set(t.wallet,Math.max(t.time,m.get(t.wallet)??0));
+        if(m.size>1000)for(const [w,at] of m)if(now-at>max.windowMs)m.delete(w);
+      }
       s.trades.sort((a,b)=>a.time-b.time);
       s.trades=s.trades.slice(-max.maxTrades);s.lastTrade=Math.max(s.lastTrade,t.time);
       lastTradeAt=now;lastMsgAt=now;return true;
@@ -170,13 +175,18 @@ export function createFeed({max=FEED}={}){
       const all=[...mints.values()].filter(s=>s.mint!==held);
       // Buy-zone coins (feed.coins() flags them) keep a slot first, then the most recently active coins.
       const zone=new Set(this.coins(now).filter(c=>c.zone).map(c=>c.mint));
-      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>(zone.has(b.mint)-zone.has(a.mint))||b.lastTrade-a.lastTrade);
+      // First the coins that can pass the safety check: creator known, not sold, no trade missed (one that is on its way
+      // for less than 5 s is not missed: trades often arrive swapped). A lost slot breaks that for good, and
+      // a coin that is only known from DEX Screener never has it.
+      const whole=s=>address(s.creator)&&s.creatorSold!==true&&!!s.head&&s.linked>0&&(!s.loose.length||now-s.holeAt<5000);
+      const active=all.filter(s=>now-s.lastTrade<120000).sort((a,b)=>(whole(b)-whole(a))||(zone.has(b.mint)-zone.has(a.mint))||b.lastTrade-a.lastTrade);
       // Idle coins: priority coins first (newest mark first), then brand-new coins with no trades.
       const fresh=all.filter(s=>now-s.lastTrade>=120000).sort((a,b)=>(isPrio(b,now)?1:0)-(isPrio(a,now)?1:0)||
         (isPrio(b,now)?b.prio-a.prio:b.created-a.created));
       const out=held?[held]:[]; // also right after a restart, when nothing is known about it yet
       out.push(...active.slice(0,Math.max(0,n-out.length-reserve)).map(s=>s.mint));
-      out.push(...fresh.slice(0,Math.max(0,n-out.length)).map(s=>s.mint));
+      out.push(...fresh.filter(s=>!isPrio(s,now)).slice(0,reserve).map(s=>s.mint)); // the discovery slots: never for priority coins
+      out.push(...fresh.map(s=>s.mint).filter(m=>!out.includes(m)).slice(0,Math.max(0,n-out.length)));
       out.push(...active.map(s=>s.mint).filter(m=>!out.includes(m)));
       return out.slice(0,n);
     },
@@ -211,7 +221,7 @@ export function createFeed({max=FEED}={}){
           // The three biggest buyers with their full wallet addresses (SOL bought in the 5 minute window).
           topBuyers:[...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([wallet,sol])=>({wallet,sol})),
           // Every wallet that bought in the 5 minute window, so a small or older buy by a followed wallet is not missed.
-          buyers:[...by.keys()],
+          buyers:[...(s.bought??[])].filter(x=>x[1]<=now&&now-x[1]<=max.windowMs).map(x=>x[0]),
           // Price points (oldest first) and the last trades (newest first) for the detail view.
           spark:t.slice(-40).map(x=>({t:x.time,p:x.price})),
           tape:[...t].reverse().slice(0,12).map(x=>({time:x.time,side:x.side,sol:x.sol,wallet:x.wallet})),

@@ -104,6 +104,23 @@ export function aiRetry(ai,{now=Date.now(),boot=false}={}){
 }
 // The owner's desk key makes room for the server's own key only when OpenRouter refused that very key (`asked` = the key used last).
 export const refusedKey=(ai,userKey,asked,serverKey)=>ai.wait?.status===401&&!!userKey&&userKey===asked&&!!serverKey;
+// The AI gate of one scan, with a memory. A coin the AI was asked about rests, so one coin cannot use up the day's AI money: after a
+// "no" for restMs, after five times "yes" that did not end in a buy (the price moved, no quote) for 3 minutes. A failed call or a
+// reached limit is no answer about the coin and is not remembered. done(held) comes after the scan, with the coin now held.
+export function restGate(aiGate,ai,resting){
+  let passed=null;
+  return {
+    approve:async q=>{
+      if(resting.get(q.mint)>Date.now())return false;
+      const n=ai.log.length,ok=await aiGate(q),x=ai.log.at(-1);
+      if(ai.log.length>n&&x.mint===q.mint){if(ok)passed=q.mint;else if(x.pass===false)resting.set(q.mint,Date.now()+restMs(x.role));}
+      return ok;
+    },
+    done:held=>{if(passed&&held!==passed)resting.set(passed,Date.now()+180000);passed=null;}
+  };
+}
+// Real mode has no "next coin" of its own in step(): resting coins are left out of the scan, the held one never (it must be sold).
+export const awake=(rows,resting,held)=>rows.filter(r=>r.mint===held||!(resting.get(r.mint)>Date.now()));
 // How long a coin rests after the AI's no: a scam warning 10 minutes, weak numbers 3 (they can get better).
 export const restMs=role=>(role==='research'?10:3)*60000;
 // The gate is strict whenever the server asked for the AI (hosted and GHOST_AI=on), key or no key: no AI, no buy.
