@@ -114,6 +114,15 @@ body.details main{grid-template-columns:230px minmax(0,1fr)}
 .id{gap:12px}.run,.logo{width:52px;height:52px}h1{font-size:22px}.state{margin-top:4px;gap:6px 8px}
 .bal b{font-size:36px}
 body.details #svc,.pos,.form,#aikeybox{grid-template-columns:minmax(0,1fr)}.pos{gap:12px}#booktable{font-size:13px}#booktable th{font-size:11px;padding-left:4px}#booktable td{padding-left:4px}.chart{min-height:0}#wgranges{max-width:none}.form button,#aikeybox button,#account .acts:not(.mode)>*{width:100%}.bar{grid-template-columns:minmax(0,150px) minmax(0,1fr) 32px}}
+/* Computer and iPad: the cards fill the screen. The role cards are rows on top; every other card stands in one of 2, 3 or 4 lanes, right under the
+   card above it. How many lanes is said here, the script (place) gives each card its lane. Without that script the page stays as it was. */
+@media(min-width:700px){body.lanes{max-width:1960px}body.lanes main,body.lanes.details main{grid-template-columns:minmax(0,1fr)}body.lanes.details #svc{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.lanes .right{--lanes:2;grid-template-columns:repeat(var(--lanes),minmax(0,1fr));grid-auto-rows:2px;row-gap:0;align-items:start}body.lanes .right>.card{grid-column-end:span 1}body.lanes .right>:is(#walletgraph,#bookscard,#portfolio){grid-column-end:span 2}
+body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax(0,1fr);gap:12px}body.lanes .chart{min-height:0}body.lanes #usdccard .form{grid-template-columns:120px minmax(0,1fr)}body.lanes #usdccard .form>:first-child{grid-column:1/-1}}
+@media(min-width:700px) and (max-width:899px){body.lanes #smartcard .form,body.lanes #chartcard .form,body.lanes #aikeybox{grid-template-columns:minmax(0,1fr)}body.lanes .form button{width:100%}}
+@media(min-width:1000px){body.lanes.details #svc{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1280px){body.lanes .right{--lanes:3}}
+@media(min-width:1800px){body.lanes .right{--lanes:4}body.lanes.details #svc{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
 <div class="top"><span class="cap">Solana · trading bot wallet</span><span class="acts"><span class="pill" id="mode">PAPER MODE · SIMULATION</span> <button type="button" id="details" aria-pressed="false">Show paper desk details</button></span></div>
 <header>
@@ -789,6 +798,27 @@ const prepare=$('usdcgo').onclick;
 $('usdcgo').onclick=()=>{if(signed&&!wallet){$('usdcmsg').textContent='Tap Sign in with wallet once more: since the page was opened again it needs your wallet to sign the swap. Nothing was prepared.';return;}return prepare();};
 {const k=kept();if(k){key=k.t;signedIn(k.a);}} // shown at once, also while the server restarts; if the login ended, the first answer says so
 load();loadGraph();setInterval(()=>{load();if(++wgTick%6===0)loadGraph();},5000);
+// Computer and iPad: each card gets a lane and stands right under the card above it. The lanes are given out when the page opens, when cards come or
+// go, and when the screen changes, so a card never jumps to another lane under your finger; if one grows, only the cards under it move.
+let laneKey='',laneOf=[];
+const longer=new Map(),two=c=>['walletgraph','bookscard','portfolio'].includes(c.id)?2:1; // longer: what a card got under its text; two: cards as wide as two lanes
+function place(){
+  const box=$('walletgraph').parentElement,n=+getComputedStyle(box).getPropertyValue('--lanes')||1,gap=parseFloat(getComputedStyle(box).columnGap)||0,all=[...box.children];
+  const pad=(c,px)=>{if((longer.get(c)||0)!==px){longer.set(c,px);c.style.paddingBottom=px?'calc(var(--pad) + '+px+'px)':'';}};
+  if(n<2){if(laneKey)for(const c of all){c.style.gridColumnStart=c.style.gridRow='';pad(c,0);}laneKey='';return;}
+  const cards=all.filter(c=>c.offsetHeight),key=[n,...cards.map(c=>c.id)].join(' '),end=Array(n).fill(0),top=(at,w)=>Math.max(...end.slice(at,at+w));
+  const tall=new Map(cards.map(c=>[c,Math.ceil((c.getBoundingClientRect().height-(longer.get(c)||0)+gap)/2)]));
+  if(key!==laneKey){ // the wide cards first, the rest in order into the shortest lane, and the last four from tall to short so the lanes end alike
+    const rest=cards.filter(c=>two(c)<2),tail=rest.splice(-4).sort((a,b)=>tall.get(b)-tall.get(a));
+    laneOf=[...cards.filter(c=>two(c)>1),...rest,...tail].map(c=>{const w=two(c);let at=0;for(let i=1;i+w<=n;i++)if(top(i,w)<top(at,w))at=i;end.fill(top(at,w)+tall.get(c),at,at+w);return [c,at];});
+    laneKey=key;end.fill(0);}
+  const last=[];
+  for(const [c,at] of laneOf){const w=two(c),t=top(at,w);c.style.gridColumnStart=at+1;c.style.gridRow=(t+1)+' / span '+tall.get(c);end.fill(t+tall.get(c),at,at+w);for(let i=at;i<at+w;i++)last[i]=c;}
+  // The last card of each lane gets room under its text, so all lanes end at one height. That is no change of the text, so it does not start this again.
+  const low=Math.max(...end);for(const c of all){const at=laneOf.find(l=>l[0]===c)?.[1],ends=last.includes(c)&&last.slice(at,at+two(c)).every(l=>l===c);pad(c,ends?(low-top(at,two(c)))*2:0);}
+}
+if(typeof ResizeObserver==='function'){document.body.classList.toggle('lanes',true);const eye=new ResizeObserver(place);for(const c of $('walletgraph').parentElement.children)eye.observe(c);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){laneKey='';place();}});}
 // A phone lets a page in the background sleep. The bot is on the server and goes on; the page asks for the newest numbers as soon as it is seen again.
 if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadGraph();}});
 </script></html>`;
