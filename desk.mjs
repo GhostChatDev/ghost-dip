@@ -205,6 +205,7 @@ export async function desk(port,snapshot,control,opts={}){
     // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).
     const origin=req.headers.origin;
     if(origin&&origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
+    if(req.url==='/auth/logout'){if(!session)return deny(403);return opts.auth.logout()?json(200,{ok:true}):deny(500);}
     if(hosted?!session:!(session||(key&&sameKey(tok,key))))return deny(403);
     const k=typeof body.key==='string'?body.key.trim():'';
     if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
@@ -223,7 +224,7 @@ export async function desk(port,snapshot,control,opts={}){
     const session=!!opts.auth?.isSession(tok);
     // Hosted: the private link or the owner wallet. Everything the desk knows needs one of the two.
     const isAdmin=session||(!!admin&&String(req.headers.authorization??'').startsWith('Bearer ')&&(sameKey(tok,admin)||sameKey(tok,linkKey)));
-    if(req.method==='POST'&&['/auth/challenge','/auth/login','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
+    if(req.method==='POST'&&['/auth/challenge','/auth/login','/auth/logout','/aikey'].includes(req.url))return account(req,res,deny,host,tok,session);
     // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
     if(req.method==='POST'&&req.url.startsWith('/usdc/')){
       const U=opts.usdc;

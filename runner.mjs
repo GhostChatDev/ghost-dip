@@ -60,7 +60,10 @@ state.usdc=usdcFresh(state.usdc??{});
 state.bot=freshBot(state.bot??botBook());
 const botKey=loadBotKey(env.BOT_WALLET_SECRET);
 const ownerWallet=ownerAddress(env.OWNER_WALLET); // the one place that reads the setting: sign-in, the USDC card and the bot use this
-const auth=createAuth({owner:ownerWallet});
+// The owner stays signed in for 30 days after the last visit, also after a restart. signin.json holds no usable login (see auth.mjs).
+const signFile=join(dir,'signin.json');
+const auth=createAuth({owner:ownerWallet,sessionMs:30*864e5,renew:true,keep:{load:()=>JSON.parse(fs.readFileSync(signFile,'utf8')),
+  save:o=>{fs.writeFileSync(signFile+'.new',JSON.stringify(o),{mode:0o600,flush:true});fs.renameSync(signFile+'.new',signFile);},drop:()=>fs.rmSync(signFile,{force:true})}});
 const botArmed=env.TRADING_MODE==='live'&&!!botKey&&!!env.JUPITER_API_KEY&&!!ownerWallet;
 let botOn=false,botFundsLast=null;
 // Set once the worker's prices exist (below): every save then records the value history.
