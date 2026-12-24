@@ -142,3 +142,35 @@ test('S13. WalletConnect: after a wallet that is not the owner, the next tap ask
     await page.locator('#signinwc').click();await said(page,/^signed in/);await page.context().close();
   }finally{wc.server.close();}
 });
+test('S14. a tap always shows something at once; a wallet that stays silent is named, and a phone gets the wallet app links',async()=>{
+  for(const device of [IPHONE,DESKTOP]){
+    const page=await open(device,{before:several([['solana',me]]),tap:false});
+    await page.evaluate(()=>{window.real=window.solana.connect;window.solana.connect=()=>new Promise(r=>{window.answer=()=>window.real().then(r);});});
+    await page.locator('#signin').click();await page.waitForTimeout(150);assert.match(await page.locator('#who').textContent(),/look in your wallet/i);
+    await page.waitForFunction(()=>/has not answered/.test(document.getElementById('who').textContent),null,{timeout:12000});
+    assert.equal(await page.locator('#walletapps a:visible').count(),device===IPHONE?2:0);
+    await page.evaluate(()=>window.answer());await said(page,/^signed in/); // a late yes still counts
+    assert.equal(await page.locator('#walletapps a:visible').count(),0);
+    await page.waitForTimeout(200);assert.match(await page.locator('#who').textContent(),/^signed in/);await page.context().close();
+  }
+});
+test('S15. Coinbase Wallet signs in too, under the name it uses in the page',async()=>{
+  const page=await open(DESKTOP,{before:several([['coinbaseSolana',me]])});await said(page,/^signed in/);await page.context().close();
+  const both=await open(DESKTOP,{before:several([['solana',other],['coinbaseSolana',me]])});await said(both,/not the owner.*other wallet/);
+  await both.locator('#signin').click();await said(both,/^signed in/);await both.context().close();
+});
+test('S16. no old message is left when a silent wallet is followed by a "no" or by the server being down',async()=>{
+  const page=await open(DESKTOP,{before:several([['solana',me]]),tap:false});
+  await page.evaluate(()=>{window.solana.connect=()=>new Promise((_,no)=>setTimeout(()=>no(Error('User rejected the request.')),300));});
+  await page.locator('#signin').click();await said(page,/look in your wallet/i);await said(page,/cancelled/);
+  await page.waitForTimeout(8500);assert.match(await page.locator('#who').textContent(),/cancelled/,'the reminder does not come after the answer');await page.context().close();
+});
+test('S17. the private message has its own sign-in button beside it: on a phone nobody has to look for it further down',async()=>{
+  const page=await open(ANDROID,{tap:false}),top=page.locator('#signtop');
+  assert.ok(await top.isVisible());assert.ok(await page.evaluate(()=>{const b=document.getElementById('signtop').getBoundingClientRect(),h=document.getElementById('health').getBoundingClientRect();return b.height>=44&&b.top>=h.bottom&&b.top-h.bottom<30&&b.bottom<innerHeight;}),'right under the message, on the first screen');
+  await top.click();await said(page,/wallet app/);await page.waitForFunction(()=>{const r=document.getElementById('inphantom').getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight;},null,{timeout:4000});
+  await page.context().close();
+  const app=await open(IPHONE,{at:'phantom',tap:false});await app.locator('#signtop').click();await said(app,/^signed in/);
+  await app.waitForFunction(()=>document.getElementById('signtop').hidden&&document.getElementById('cash').getBoundingClientRect().top>=0,null,{timeout:4000});await app.context().close();
+  const link=await open(IPHONE,{hash:'#'+KEY,tap:false});assert.equal(await link.locator('#signtop').isVisible(),false,'not needed with the private link');await link.context().close();
+});
