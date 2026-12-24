@@ -7,9 +7,12 @@ The desk is `node runner.mjs --desk`. Render keeps it running all the time.
 3. Deploy. `/health` answers `ok`, and the desk is at `/`.
 
 Who sees what:
-- **A visitor** sees "Private desk: open your private link" and empty cards: no trades, balances, picks or AI decisions. `/health` stays public.
+- **A visitor** (while your switch "Show my trades to visitors" is off) sees "Private desk: open your private link" and empty cards: no trades, balances, picks or AI decisions. `/health` stays public.
 - **Your private link** opens the paper desk: `https://ghost-dip-desk.onrender.com/#` followed by your `GHOST_ADMIN_KEY`, with no space. It works without `OWNER_WALLET`. Save it as a bookmark and do not share it: anyone who has it sees the paper desk and can press Stop. It can press Start only while no usable `OWNER_WALLET` is set. If it gets out, change `GHOST_ADMIN_KEY` in Render.
 - **The owner wallet** (`OWNER_WALLET`, optional) also opens the desk, and is the only way to see real-money details. Once it is set, only this wallet can press Start, on paper too.
+- **Your password** (`DESK_PASSWORD`, a secret in Render): with it, signing in needs the owner wallet and the password, both. Take 8 or more letters and numbers that you use nowhere else. Never write it in a chat or in this repository. After 5 wrong tries it waits 15 minutes. A new password signs out every device. If you forget it, set a new one in Render.
+- **The private link does not ask for the password.** To make your wallet with the password the only way in, delete `GHOST_ADMIN_KEY` in Render.
+- **Show my trades to visitors**: a switch on the desk that only the owner wallet can use. It starts off. On, everybody who opens the page can watch the paper trades and sees your public wallet address. While real money is on, they see the real trades instead, each with its receipt on the blockchain, and the address of the wallet the bot trades with. They cannot press anything, and they never get a key, the password, the wallets you follow or the settings. With an address anyone can look up what is in that wallet and what it did before.
 - If `GHOST_ADMIN_KEY` is missing or shorter than 24 characters and `OWNER_WALLET` is not set, nobody can open the desk. The bot keeps running.
 
 The AI in plain words:

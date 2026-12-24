@@ -8,6 +8,7 @@ import {book} from '../strategy.mjs';
 import {learnView} from '../learn.mjs';
 import {setupView} from '../setup.mjs';
 import {gatherLine} from '../gather.mjs';
+import {goalsView} from '../goals.mjs';
 
 let chromium;
 try{({chromium}=await import('playwright'));}
@@ -270,6 +271,21 @@ const lanes=async()=>{
   return {out,blank,where:Object.fromEntries(cards.map(c=>[c.id,Math.round(c.l)])),lanes:starts.length,short:Math.round(Math.max(...ends)-Math.min(...ends)),use:(B.width+1)/innerWidth,over:document.documentElement.scrollWidth-innerWidth,cut:[...box.querySelectorAll('.card *,.svc *')].filter(e=>e.getClientRects().length&&!e.closest('.scroll,svg')&&e.getBoundingClientRect().right>e.closest('.card').getBoundingClientRect().right+1).map(e=>e.id||e.className||e.tagName)};
 };
 const SCREENS=[['iPad mini',744,1133,2],['iPad',820,1180,2],['iPad Pro',1024,1366,2],['iPad on its side',1180,820,2],['small laptop',1280,800,3],['MacBook Air',1440,790,3],['MacBook Pro',1728,1000,3],['big screen',1920,1000,4],['27 inch screen',2560,1300,5]];
+test('G8. the Goal card: under the bot status, a bar and one line for each step; it fits a phone, an iPad and a laptop, and is gone after sign-out',async()=>{
+  const DAY=864e5,goals=n=>goalsView({running:true,aiFrom:'server',asked:n,closes:n,net:1.5,times:Array.from({length:n},(_,i)=>t0-(n-i)*DAY/12)});let n=63;
+  const d=await desk(0,()=>({...snap(),goals:goals(n)}),()=>{},{hosted:true,adminKey:KEY,portfolio:history,usdc});
+  try{for(const o of [PHONE,{viewport:{width:320,height:700}},{viewport:{width:820,height:1180}},{viewport:{width:1440,height:900}}]){n=63;const page=await (await browser.newContext(o)).newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(d.url+'#'+KEY,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('goalrows').children.length>0);
+    const r=await page.evaluate(()=>{const c=document.getElementById('goalcard'),B=c.getBoundingClientRect(),all=[...c.querySelectorAll('*')].filter(e=>e.getClientRects().length);
+      return {after:c.previousElementSibling.id,pill:document.getElementById('goalpill').textContent,fill:parseFloat(c.querySelector('.bar s').style.width),rows:[...document.querySelectorAll('#goalrows .row')].map(e=>e.querySelector('.tag').textContent),cut:all.filter(e=>e.getBoundingClientRect().right>B.right+1||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='visible').map(e=>e.className||e.id),over:document.documentElement.scrollWidth-innerWidth,text:c.innerText,pillHigh:document.getElementById('goalpill').getBoundingClientRect().height};});
+    assert.ok(r.pillHigh<32,'the step count stays on one line: '+r.pillHigh);assert.equal(r.after,'status');assert.equal(r.pill,'4 of 6 steps');assert.equal(Math.round(r.fill),32);assert.deepEqual(r.rows,['DONE','DONE','DONE','DONE','NEXT','LATER']);assert.deepEqual(r.cut,[]);assert.ok(r.over<=0);assert.match(r.text,/63 of 200 trades finished.*about \d+ days to go/);assert.doesNotMatch(r.text,/real money can|Bot card/i,'the private link learns nothing about real money');
+    n=64;await page.evaluate(()=>load());assert.match(await page.locator('#goalsay').textContent(),/^64 of 200/);assert.deepEqual(errors,[]);
+    await page.evaluate(()=>drawPrivate({...last,viewer:null}));assert.ok(await page.locator('#goalcard').isHidden());assert.doesNotMatch(await page.evaluate(()=>document.getElementById('goalcard').textContent),/64|trades finished/);await page.context().close();}}finally{d.server.close();}
+});
+test('G13. the day a step was reached is the day on your own clock, as in the journal',async()=>{
+  const at=Date.UTC(2026,11,22,1,30),d=await desk(0,()=>({...snap(),goals:goalsView({running:true,aiFrom:'server',asked:1,closes:1,net:1,times:[at],now:at+1e6})}),()=>{},{hosted:true,adminKey:KEY,portfolio:history,usdc});
+  try{for(const [timezoneId,day] of [['America/New_York','Dec 21, 2026'],['Europe/Berlin','Dec 22, 2026']]){const page=await (await browser.newContext({...PHONE,timezoneId,locale:'en-US'})).newPage();await page.goto(d.url+'#'+KEY,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('goalrows').children.length>0);
+    assert.match(await page.locator('#goalrows').innerText(),new RegExp('Reached on '+day));await page.context().close();}}finally{d.server.close();}
+});
 test('L1. on a computer and an iPad the desk fills the screen, with the details open and closed: no empty side, no hole between cards',async()=>{
   for(const [name,width,height,want] of SCREENS)for(const details of [true,false]){
     const page=await openDesk({viewport:{width,height}},{details}),r=await page.evaluate(lanes),at=name+(details?' with details ':' ')+JSON.stringify(r);

@@ -38,14 +38,15 @@ export function jupiter({raw,api=(...a)=>fetch(...a)}={}){
 export const keyCheckDue=({state,mins,live,running})=>(state==='unknown'||state==='refused'||state==='ok'&&mins>0&&mins%60===0)&&(!live||running&&mins>0);
 
 const usd=n=>(n<0?'-$':'$')+Math.abs(n).toFixed(2);
-const add=name=>'In Render open ghost-dip-desk, tap Environment, add '+name+' with the '+(name==='OWNER_WALLET'?'address':'key')+' as its value, then Save.';
+const add=name=>'In Render open ghost-dip-desk, tap Environment, add '+name+' with the '+({OWNER_WALLET:'address',DESK_PASSWORD:'password'}[name]??'key')+' as its value, then Save.';
 const OWN='The limit you set is reached, but the full test (200 trades with a profit) is not passed.';
 const PORTAL='https://developers.jup.ag/portal';
 // What is ready and what is missing, for the owner. now: 'done', 'todo' (something to tap) or 'wait' (nothing to do yet).
 // botWallet: 'ok', 'unset' or 'broken'. gate = the paper gate (botGate). Real money asks for nothing before the gate is open, so no wallet
 // key lies on the server earlier than needed. real = 'usdc' or 'sol' while real money is switched on, held = a real coin or order is open.
-// noBuy = real USDC may only sell now (kill switch or daily loss limit). lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null. aiStatus = OpenRouter's last no. aiUsed = the AI review is on.
-export function setupView({running,ownerSet,ownerWhy,aiFrom,aiWhy,aiStatus=null,aiUsed=true,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
+// noBuy = real USDC may only sell now (kill switch or daily loss limit). lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null.
+// aiStatus = OpenRouter's last no. aiUsed = the AI review is on. pw: 'ok', 'unset' or 'short' (DESK_PASSWORD).
+export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,jup,botWallet,tradingLive,gate,lowered=null,real=null,held=false,noBuy=false}){
   const row=(id,now,name,say,todo,link)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{})});
   const key={ok:['done','Works. The bot uses it to find busy new coins and for price offers.'],
     unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, so the bot finds more coins, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
@@ -67,10 +68,12 @@ export function setupView({running,ownerSet,ownerWhy,aiFrom,aiWhy,aiStatus=null,
       :row('server','todo','Works in the background','The bot is stopped, and stays stopped also after a restart.','Press the round button. Then it runs on the server, also when you close this page.'),
     row('saved','done','Everything is saved','Trades, held coins, rules and followed wallets stay as they are when you leave and after a restart. On paper, Stop or Start stays too.'+again),
     ownerSet?row('owner','done','Your wallet','Set: only your wallet can press Start.'):row('owner','todo','Your wallet',(ownerWhy||'OWNER_WALLET is not set').replace(/\.?$/,'.'),add('OWNER_WALLET')),
+    ...(pw?[pw==='ok'?row('password','done','Your password','Set: signing in needs your wallet and your password.')
+      :row('password','todo','Your password',pw==='short'?'It works, but it is short.':'Not set: your wallet alone opens the desk.','Choose one of 8 or more letters and numbers that you use nowhere else. '+add('DESK_PASSWORD'))]:[]),
     row('ai',ai[0],'AI key',ai[1],ai[2]),
     row('jupiter',key[0],'Jupiter key',key[1],key[2],key[2]&&PORTAL),
     passed?row('trades','done','Paper trades first',closes+' closed. The paper test is passed.')
-      :row('trades','wait','Paper trades first',closes+' of 200 closed, '+usd(gate?.net??0)+' after fees and AI cost. '+(closes<200?'Every trade is saved and used to learn.':'It must be a profit before real money can open.')),
+      :row('trades','wait','Paper trades first',closes+' of 200 closed, '+usd(gate?.net??0)+' after fees and AI cost. '+(closes<200?'Every trade is saved and used to learn.':'The test also needs a profit.')),
     real==='usdc'&&['unset','broken','refused'].includes(jup)?row('real','todo','Real money','ON (real USDC), but nothing can be bought or sold: the Jupiter key does not work.'+(held?' A coin or order is open.':''),add('JUPITER_API_KEY')+' Then press Start.')
     :real?!running&&held?row('real','todo','Real money','ON ('+kind+'), and a coin or order is open that nothing watches now.','Press Start, so that it can be sold by its rules.')
       :row('real','done','Real money',(running?noBuy?'ON ('+kind+'), but it buys nothing now: the kill switch or the daily loss limit is on. An open coin can still be sold.':'ON: the bot trades '+kind+' now.':'ON ('+kind+'), and stopped: no order is sent.')+' You can lose all of it.')

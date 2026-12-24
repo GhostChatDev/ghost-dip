@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {desk,report} from '../desk.mjs';
 import {book} from '../strategy.mjs';
+import {learnView} from '../learn.mjs';
 import {createAuth,b58enc} from '../auth.mjs';
 
 let chromium,devices;
@@ -15,10 +16,16 @@ const newWallet=()=>{const p=generateKeyPairSync('ed25519');return {address:b58e
 const me=newWallet(),other=newWallet();
 const snap=()=>({...report(book(58.1),[]),running:true,busy:false,message:'Scanning',at:Date.now(),ai:0,paperSafetyActive:true,safety:null,bot:null});
 const usdc={owner:me.address,wc:null,view:()=>({owner:true,jupiter:true,limits:{perTrade:1,perDay:5,slippageBps:100},spent:0,open:null,log:[]})};
+const T=Date.now(),coinA='A'.repeat(40)+'pump',coinB='B'.repeat(40)+'pump',SIG='5'.repeat(88),TRADER='T'.repeat(43);
+const paperLog=[{time:T-9e5,mode:'paper',side:'buy',mint:coinB,qty:100,price:.049,fee:.1,reason:'rising'},{time:T-6e5,mode:'paper',side:'sell',mint:coinB,qty:100,price:.0621,fee:.13,reason:'profit'},{time:T-6e4,mode:'paper',side:'buy',mint:coinA,qty:100,price:.049,fee:.1,reason:'rising'}];
+const watchSnap=()=>({...report({cash:96.08,pos:{mint:coinA,qty:100,price:.049,cost:5,time:T-6e4},log:paperLog,day:'x',daily:1.08},[{mint:coinA,cap:9e3,price:.0539,native:1,buys:20,sells:2,change:9,volume:900,at:Date.now(),priceAt:Date.now()}]),learn:learnView({paper:{log:paperLog},ai:{log:[]}}),running:true,runFor:3725,busy:false,message:'owner-message',plain:'owner-plain',at:Date.now(),ai:0,paperSafetyActive:true,safety:null,bot:null});
+const realSnap=()=>({...watchSnap(),bot:{on:true,armed:true,address:TRADER,funds:{usdc:12.3456,sol:.01},gate:{ok:true,reason:'ok'},kill:false,halted:false,daily:0,spent:1,pos:{mint:coinA,qty:5e4,cost:1,price:2e-5,time:T-6e4},pending:null,closed:1,wins:1,losses:0,net:.1819,curve:[0,.1819],failed:0,log:[{time:T-6e4,side:'buy',mint:coinA,usdc:1,fee:.0005,pnl:null,reason:'x',signature:SIG},{time:T-6e5,side:'sell',mint:coinB,usdc:1.1819,fee:.0005,pnl:.1819,reason:'x',signature:SIG}]}});
 const start=owner=>desk(0,snap,()=>{},{hosted:true,adminKey:KEY,auth:createAuth({owner}),usdc,portfolio:()=>({points:[]})});
 const [mine,unset,spaced]=await Promise.all([start(me.address),start(undefined),start(' '+me.address+'\n')]);
+const PASS='Correct horse 42',view={show:false,real:false};
+const safe=await desk(0,()=>({...(view.real?realSnap():watchSnap()),show:view.show}),(cmd,x)=>{if(cmd==='show'){view.show=x.on;return {ok:true,say:x.on?'On: visitors see it.':'Off: only you.'};}},{hosted:true,adminKey:KEY,auth:createAuth({owner:me.address,password:PASS}),usdc,show:()=>view.show,publicWallet:me.address,portfolio:()=>({range:'1d',points:[{t:1,total:100},{t:2,total:101.08}],start:100,now:101.08,change:1.08,changePct:1.08,high:101.08,low:100,maxDrawdownPct:0})});
 const browser=await chromium.launch();
-test.after(async()=>{await browser.close();for(const d of [mine,unset,spaced])d.server.close();});
+test.after(async()=>{await browser.close();for(const d of [mine,unset,spaced,safe])d.server.close();});
 const IPHONE=devices['iPhone 13'],ANDROID=devices['Pixel 5'],DESKTOP={viewport:{width:1280,height:800}};
 // `at` is where the wallet puts itself in the page: phantom, solflare or solana. `how` is what it does when asked.
 async function open(options,{at,who=me,how='signs',site=mine,hash='',before,tap=true}={}){
@@ -34,7 +41,7 @@ async function open(options,{at,who=me,how='signs',site=mine,hash='',before,tap=
   }
   if(before)await before(page);
   await page.goto(site.url+hash,{waitUntil:'networkidle'});
-  await page.waitForFunction(h=>document.getElementById('state').textContent.startsWith(h?'running':'private'),!!hash);
+  await page.waitForFunction(([h,w])=>document.getElementById("state").textContent.startsWith(h||w?"running":"private"),[!!hash,site===safe&&view.show]);
   if(tap)await page.locator('#signin').click();
   return page;
 }
@@ -279,4 +286,77 @@ test('S25. the live chart: a pasted coin or link opens GMGN in a closed frame, o
   await page.evaluate(()=>load());assert.equal(await page.locator('#gmbox iframe').count(),1,'it stays while the page refreshes');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.locator('#gmclose').tap();assert.equal(await page.locator('#gmbox iframe').count(),0);
   await page.locator('#gmgo').tap();await page.locator('#signout').tap();await said(page,/signed out/i);assert.equal(await page.locator('#gmbox iframe').count(),0,'signing out closes it');await page.context().close();
+});
+// The wallet and the password: both are needed.
+test('P1. with a password set, the page asks for it, says what was wrong, and opens only with the right one',async()=>{
+  view.show=false;view.real=false;const page=await open(ANDROID,{at:'phantom',site:safe,tap:false}),pw=page.locator('#signpw'),tap=()=>page.locator('#signin').click();
+  assert.equal(await pw.isVisible(),true);assert.equal(await pw.getAttribute('type'),'password');const b=await pw.boundingBox(),s=await page.locator('#signin').boundingBox();assert.ok(b.height>=44&&b.y+b.height<=s.y&&b.x>=0&&b.x+b.width<=page.viewportSize().width,JSON.stringify([b,s]));
+  await tap();await said(page,/^Type your password first/);assert.equal(await page.evaluate(()=>document.activeElement.id),'signpw');
+  await pw.fill('wrong one');await tap();await said(page,/wallet is right, but the password is not/);assert.equal(await pw.inputValue(),'');assert.match(await page.locator('#state').textContent(),/^private/);
+  await pw.fill(PASS);await tap();await said(page,/^signed in/);await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));assert.equal(await pw.isVisible(),false);assert.equal(await pw.inputValue(),'');
+  assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage)+document.documentElement.outerHTML)).includes(PASS),'the password stays nowhere');
+  await page.reload({waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));assert.equal(await pw.isVisible(),false,'still signed in: not asked again');
+  await page.context().close();
+});
+test('P16. signed in and the page opened again: one tap connects the wallet for a swap, asks no password and no second signature; another wallet still gets nowhere',async()=>{
+  for(const site of [safe,mine]){const page=await open(DESKTOP,{at:'phantom',site,tap:false}),pw=page.locator('#signpw');if(site===safe)await pw.fill(PASS);await page.locator('#signin').click();await said(page,/^signed in/);
+    await page.reload({waitUntil:'networkidle'});await said(page,/^signed in/);const calls=[];page.on('request',r=>{if(r.url().includes('/auth/'))calls.push(r.url());});assert.equal(await page.evaluate(()=>!!wallet),false);
+    await page.locator('#signin').click();await page.waitForFunction(()=>!!wallet,null,{timeout:4000});assert.match(await page.locator('#who').textContent(),/^signed in/);assert.equal(await pw.isVisible(),false);assert.deepEqual(calls,[],'no new sign-in');
+    await page.evaluate(()=>load());assert.match(await page.locator('#who').textContent(),/^signed in/);await page.context().close();}
+  const page=await open(DESKTOP,{at:'phantom',site:safe,tap:false});await page.locator('#signpw').fill(PASS);await page.locator('#signin').click();await said(page,/^signed in/);
+  await page.evaluate(async a=>{wallet=null;await signIn({async connect(){return {publicKey:{toString:()=>a}};},async signMessage(){return {signature:new Uint8Array(64)};}});},other.address);assert.equal(await page.evaluate(()=>!!wallet),false);assert.match(await page.locator('#who').textContent(),/not the owner wallet/);await page.context().close();
+});
+test('P2. Enter in the password box signs in too; another wallet with the right password is refused and learns nothing',async()=>{
+  let page=await open(DESKTOP,{at:'phantom',site:safe,tap:false});await page.locator('#signpw').fill(PASS);await page.locator('#signpw').press('Enter');await said(page,/^signed in/);await page.context().close();
+  page=await open(DESKTOP,{at:'phantom',who:other,site:safe,tap:false});await page.locator('#signpw').fill('wrong one');await page.locator('#signin').click();await said(page,/not the owner wallet/);assert.doesNotMatch(await page.locator('#who').textContent(),/password/i);await page.context().close();
+  page=await open(DESKTOP,{at:'phantom',site:mine,tap:false});assert.equal(await page.locator('#signpw').isVisible(),false,'no password on this server: no box');await page.context().close();
+});
+test('P6. opened with the private link, the page asks for the password before the first tap, and the box stays while you type',async()=>{
+  view.show=false;view.real=false;const page=await open(ANDROID,{at:'phantom',site:safe,tap:false,hash:'#'+KEY}),pw=page.locator('#signpw');await page.waitForFunction(()=>document.getElementById('state').textContent.startsWith('running'));
+  assert.equal(await pw.isVisible(),true);await pw.fill(PASS.slice(0,6));for(let i=0;i<3;i++)await page.evaluate(()=>load());assert.equal(await pw.isVisible(),true);assert.equal(await pw.inputValue(),PASS.slice(0,6));
+  await pw.fill(PASS);await page.locator('#signin').click();await said(page,/^signed in/);assert.equal(await pw.isVisible(),false);await page.context().close();
+});
+test('P7. signing in and out on the watch page while real money is on: the owner gets the value line back, reads why it was signed out, and nothing typed stays behind',async()=>{
+  view.show=true;view.real=true;const page=await open(DESKTOP,{at:'phantom',site:safe,tap:false});await watching(page);await page.waitForFunction(()=>document.getElementById('mode').textContent.startsWith('REAL'),null,{timeout:15000});assert.equal(await page.locator('#walletgraph').isVisible(),false);
+  await page.locator('#signpw').fill(PASS);await page.locator('#signin').click();await said(page,/^signed in/);await page.waitForFunction(()=>document.getElementById('run').getClientRects().length>0);assert.equal(await page.locator('#walletgraph').isVisible(),true);
+  await page.evaluate(()=>{for(const [id,v] of [['aikey','sk-or-typed-secret'],['smartadr','typedwallet'],['gmmint','typedcoin'],['usdcmint','typedusdc']])document.getElementById(id).value=v;document.getElementById('ack').checked=document.getElementById('botack').checked=true;});
+  await page.locator('#signout').click();await watching(page);await page.evaluate(()=>load());assert.match(await page.locator('#who').textContent(),/signed out on all your devices/);
+  assert.deepEqual(await page.evaluate(()=>['aikey','smartadr','gmmint','usdcmint'].map(i=>document.getElementById(i).value).concat(document.getElementById('ack').checked,document.getElementById('botack').checked)),['','','','',false,false]);
+  view.real=false;await page.waitForFunction(()=>document.getElementById('mode').textContent.startsWith('PAPER'),null,{timeout:15000});await page.waitForFunction(()=>document.getElementById('wgline').getAttribute('points'),null,{timeout:2500});view.show=false;await page.context().close();
+});
+test('P8. the watch page fills a computer and an iPad, also when the details were once open in this browser; the big number counts the open coins',async()=>{
+  view.show=true;view.real=false;for(const [width,height] of [[820,1180],[1180,820],[1440,790],[1700,900],[1920,1000],[2560,1300]])for(const details of [false,true]){const page=await open({viewport:{width,height}},{site:safe,tap:false});
+    if(details){await page.evaluate(()=>localStorage.setItem('ghostdip.view',JSON.stringify({details:true})));await page.reload({waitUntil:'networkidle'});}await watching(page);await page.waitForTimeout(150);
+    const r=await page.evaluate(()=>{const B=document.querySelector('.right').getBoundingClientRect(),c=[...document.querySelectorAll('.right>.card')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());const blank=Math.max(...[...document.querySelectorAll('.right>.card')].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).paddingBottom)));return {blank,area:c.reduce((a,x)=>a+x.width*x.height,0)/(B.width*B.height),use:B.width/innerWidth,over:document.documentElement.scrollWidth-innerWidth,cash:document.getElementById('cash').textContent,started:document.getElementById('started').textContent};});
+    assert.ok(r.use>.92&&r.area>.9&&r.blank<260&&r.over<=0,width+' '+JSON.stringify(r));assert.equal(r.cash,'$101.28','cash 96.08, a coin for 5 that is 0.20 up');assert.match(r.started,/coins included.*started at \$100\.00/);await page.context().close();}
+  view.show=false;
+});
+const seenBy=page=>page.evaluate(()=>[...document.querySelectorAll('button,a,input,summary,[role=switch]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.id||e.className||e.textContent));
+const watching=page=>page.waitForFunction(()=>document.getElementById('watchcard').getClientRects().length>0);
+// The real site is on https and the server asks for that address; here the page is on http, so the test passes the request on as the real site sends it.
+const asHttps=page=>page.route('**/show',async r=>{const q=r.request(),u=new URL(q.url()),a=await fetch(u,{method:'POST',headers:{authorization:(await q.allHeaders()).authorization,origin:'https://'+u.host},body:q.postData()});await r.fulfill({status:a.status,contentType:'application/json',body:await a.text()});});
+test('P3. the owner lets visitors watch: they see the paper trades and the public wallet, and no button that does anything; off again, and the page is empty',async()=>{
+  view.show=false;view.real=false;const errors=[],guest=await open(ANDROID,{site:safe,tap:false});guest.on('pageerror',e=>errors.push(e.message));assert.equal(await guest.locator('#watchcard').isVisible(),false);
+  const boss=await open(DESKTOP,{at:'phantom',site:safe,tap:false});await asHttps(boss);await boss.locator('#signpw').fill(PASS);await boss.locator('#signin').click();await said(boss,/^signed in/);await boss.waitForFunction(()=>!document.getElementById('showsw').disabled);
+  assert.equal(await boss.locator('#showsw').getAttribute('aria-checked'),'false','it starts off');await boss.locator('#showsw').click();await boss.waitForFunction(()=>document.getElementById('showsw').getAttribute('aria-checked')==='true');assert.equal(view.show,true);
+  await watching(guest);const text=await guest.locator('body').innerText();
+  for(const re of [/Practice money, not real money/i,/\$101\.28/,/WIN/,/reached the \+20% target/,/1 coin open now/,/\+10\.0%/,/Wallet of the owner/])assert.match(text,re);for(const no of ['owner-message','owner-plain','Private desk','Bot card'])assert.ok(!text.includes(no),no);
+  const ids=await seenBy(guest);for(const id of ['run','real','aisave','smartsw','botsw','botkill','usdcgo','showsw','details','signout'])assert.ok(!ids.includes(id),id+' in '+ids);
+  assert.equal(await guest.locator('#watchwallet a').getAttribute('href'),'https://solscan.io/account/'+me.address);assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await guest.waitForFunction(()=>document.getElementById('wgline').getAttribute('points'));assert.match(await guest.locator('#wgchange').textContent(),/101\.08/);
+  await boss.locator('#showsw').click();await guest.waitForFunction(()=>document.getElementById('state').textContent.startsWith('private'));assert.equal(await guest.locator('#watchcard').isVisible(),false);assert.ok(!(await guest.locator('body').innerText()).includes('96.08'));assert.equal(await guest.locator('#wgline').getAttribute('points'),'');
+  assert.deepEqual(errors,[]);await guest.context().close();await boss.context().close();
+});
+test('P4. with real money on, visitors see the real trades with a receipt for each, the two public wallets, and not the balance',async()=>{
+  view.show=true;view.real=true;for(const device of [ANDROID,DESKTOP]){const page=await open(device,{site:safe,tap:false});await watching(page);await page.waitForFunction(()=>document.getElementById('mode').textContent.startsWith('REAL'),null,{timeout:15000}); // the server keeps a view ready for 5 seconds
+    const text=await page.locator('body').innerText();
+    for(const re of [/REAL MODE/,/REAL money/,/BUY/,/SELL/,/\+0\.1819 USDC/,/Wallet the bot trades with/])assert.match(text,re);for(const no of ['12.3456','96.08','Practice money'])assert.ok(!text.includes(no),no);
+    assert.deepEqual(await page.locator('#watchrows a').evaluateAll(a=>a.map(x=>[x.href,x.rel])),[['https://solscan.io/tx/'+SIG,'noopener noreferrer'],['https://solscan.io/tx/'+SIG,'noopener noreferrer']]);
+    assert.equal(await page.locator('#walletgraph').isVisible(),false);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.context().close();}
+  view.real=false;
+});
+test('P5. the owner signs in on the watch page and gets the whole desk; after Sign out it is the watch page again',async()=>{
+  view.show=true;view.real=false;const page=await open(ANDROID,{at:'phantom',site:safe,tap:false});await watching(page);await page.locator('#signpw').fill(PASS);await page.locator('#signin').click();await said(page,/^signed in/);
+  await page.waitForFunction(()=>document.getElementById('run').getClientRects().length>0);assert.equal(await page.locator('#watchcard').isVisible(),false);assert.equal(await page.locator('#showcard').isVisible(),true);
+  await page.locator('#signout').click();await watching(page);assert.equal(await page.locator('#run').isVisible(),false);assert.equal(await page.locator('#showcard').isVisible(),false);assert.equal(await page.locator('#signpw').isVisible(),true);view.show=false;await page.context().close();
 });

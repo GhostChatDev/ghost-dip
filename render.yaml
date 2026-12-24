@@ -25,6 +25,9 @@ services:
       # Your PUBLIC Solana address (not a key). Only this wallet can sign in to send its own AI key. Set it in the dashboard.
       - key: OWNER_WALLET
         sync: false
+      # Your password for the sign-in, on top of your wallet: 8 or more letters and numbers. Set it in the dashboard, never here.
+      - key: DESK_PASSWORD
+        sync: false
       # The AI analyst and risk check decide on each entry (GHOST_AI=on). Needs OPENROUTER_API_KEY set in the dashboard.
       # With the AI on and missing, failed or over its limit, the bot makes NO buy and the desk card says why.
       - key: GHOST_AI

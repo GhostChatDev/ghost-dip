@@ -1,3 +1,4 @@
+import {watchView,watchGraph} from './watch.mjs';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -173,21 +174,30 @@ export async function desk(port,snapshot,control,opts={}){
   // The same key as a browser writes it after the # (a space becomes %20, and so on): the private link sends it like that.
   const linkKey=admin&&new URL('http://x/#'+admin).hash.slice(1);
   const key=hosted?admin:randomBytes(32).toString('hex');
+  // The view for visitors (watch.mjs), only while the owner's switch is on. It is made at most once in 5 seconds and kept ready, so many people
+  // watching never slow the bot down.
+  let kept={at:0,view:null};const graphs=new Map();
+  const watching=()=>{
+    if(opts.show?.()!==true){kept={at:0,view:null};graphs.clear();return null;}
+    const age=Date.now()-kept.at;if(!(age>=0&&age<5000))kept={at:Date.now(),view:watchView(snapshot(),{wallet:opts.publicWallet})};
+    return kept.view;
+  };
+  const graph=range=>{const g=graphs.get(range),age=Date.now()-(g?.at??0);if(g&&age>=0&&age<15000)return g.p;const p=watchGraph(opts.portfolio(range,false));graphs.set(range,{at:Date.now(),p});return p;};
   // What /status answers on the hosted site. A list of what a visitor may get, not a list of what to hide: a field added to the
   // snapshot later stays private by itself. `wc` is WalletConnect's public project id: the sign-in button needs it.
   const hostedView=(session,isAdmin)=>{
-    const wc=opts.usdc?.wc??null,visitor={viewer:'public',wc,bot:null,botWallet:null,botBooks:null};
-    if(!isAdmin)return visitor;
+    const wc=opts.usdc?.wc??null,pw=opts.auth?.needsPassword?{pw:true}:{},visitor={viewer:'public',wc,...pw,bot:null,botWallet:null,botBooks:null};
+    if(!isAdmin)return watching()?{...watching(),wc,...pw}:visitor;
     const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
     if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null,mySolAt:opts.mySol?.at?.()??null,...(opts.aiKeyFrom?{aiKeyFrom:opts.aiKeyFrom()}:{})};
     // The private link alone is not the owner wallet: it gets the paper desk only. In real mode the whole snapshot is the real
     // book, so it gets no numbers at all, only that real mode is on and whether it runs (it may still press Stop).
     if(snap.mode==='live')return {...visitor,real:true,running:!!snap.running};
-    return {...snap,...(snap.setup?{setup:snap.setup.filter(r=>r.id!=='real').map(r=>({...r,say:r.say.split(' After a restart of the server, real money')[0]}))}:{}),...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),zone:(snap.zone??[]).map(c=>({...c,followed:[]})),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
+    return {...snap,...(snap.setup?{setup:snap.setup.filter(r=>r.id!=='real'&&r.id!=='password').map(r=>({...r,say:r.say.split(' After a restart of the server, real money')[0]}))}:{}),...(snap.goals?{goals:{...snap.goals,steps:snap.goals.steps.filter(x=>x.id!=='real')}}:{}),...(snap.smart?{smart:{on:snap.smart.on,count:snap.smart.list.length,list:[],max:snap.smart.max}}:{}),zone:(snap.zone??[]).map(c=>({...c,followed:[]})),bot:null,botWallet:null,botBooks:null,balanceSol:null,portfolio:null,
       // With the bot on, the message, the scan rows and the last answer are about its real position.
       ...(snap.bot?.on?{message:botOn,plain:botOn,whyNot:'',scan:[],picks:{total:0,fresh:0,inRange:0,mint:null,why:botOn,text:botOn},picksText:botOn}:{}),
       // The USDC card keeps its limits; orders, receipts and the amount spent are the owner's real money.
-      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null,ownerShort:opts.ownerShort??null}; // why no wallet can sign in, or which one can
+      usdc:usdc&&{owner:usdc.owner,jupiter:usdc.jupiter,limits:usdc.limits,locked:true},viewer:'owner',wc,ownerWhy:opts.ownerWhy??null,ownerShort:opts.ownerShort??null,...pw}; // why no wallet can sign in, or which one can
   };
   // Resolves to null when the body is too big. The caller answers 413, so the request never hangs and no handler is left waiting.
   const readJson=req=>new Promise(done=>{
@@ -206,7 +216,10 @@ export async function desk(port,snapshot,control,opts={}){
     if(req.url==='/auth/challenge')return json(200,opts.auth.challenge());
     const body=await readJson(req);
     if(!body)return deny(413);
-    if(req.url==='/auth/login'){const t=opts.auth.login(body);return t?json(200,{token:t}):json(403,{ownerSet:!!opts.auth.hasOwner});} // says only whether a usable owner address is set, never which
+    if(req.url==='/auth/login'){ // a no says only whether a usable owner address is set, never which; and to the owner's own wallet, that the password was wrong
+      const why={},t=opts.auth.login(body,why);
+      return t?json(200,{token:t}):json(403,{ownerSet:!!opts.auth.hasOwner,...(why.password?{password:why.password}:{})});
+    }
     // The AI key is the owner's alone. On the hosted site a wallet session is required: the admin key (a link that can be
     // shared to let someone press Start/Stop) is not enough. On your own machine the private link is the owner.
     // A request from another site is refused even with a stolen token (a browser always sends Origin on such a request).
@@ -214,6 +227,11 @@ export async function desk(port,snapshot,control,opts={}){
     if(origin&&origin!==(hosted?'https://':'http://')+req.headers.host)return deny(403);
     if(req.url==='/auth/logout'){if(!session)return deny(403);return opts.auth.logout()?json(200,{ok:true}):deny(500);}
     if(hosted?!session:!(session||(key&&sameKey(tok,key))))return deny(403);
+    if(req.url==='/show'){ // what strangers may see: only the owner's own wallet decides, never the shared link
+      if(!session)return deny(403);
+      if(typeof body.on!=='boolean')return json(400,{ok:false,say:'Nothing was changed.'});
+      return json(200,control('show',{on:body.on})??{ok:true});
+    }
     if(req.url==='/smart'){const r=control('smart',body)??{ok:true};return json(r.ok?200:400,r);} // the smart-wallet switch and its list
     const k=typeof body.key==='string'?body.key.trim():'';
     if(k.length<20||k.length>200||/\s/.test(k))return json(400,{error:'That does not look like an API key.'});
@@ -233,7 +251,7 @@ export async function desk(port,snapshot,control,opts={}){
     const session=!!opts.auth?.isSession(tok);
     // Hosted: the private link or the owner wallet. Everything the desk knows needs one of the two.
     const isAdmin=session||(!!admin&&String(req.headers.authorization??'').startsWith('Bearer ')&&(sameKey(tok,admin)||sameKey(tok,linkKey)));
-    if(req.method==='POST'&&['/auth/challenge','/auth/login','/auth/logout','/aikey','/smart'].includes(req.url))return account(req,res,deny,host,tok,session);
+    if(req.method==='POST'&&['/auth/challenge','/auth/login','/auth/logout','/aikey','/smart','/show'].includes(req.url))return account(req,res,deny,host,tok,session);
     // USDC buy: only the owner (a wallet session on the hosted site, the private link on your own machine).
     if(req.method==='POST'&&req.url.startsWith('/usdc/')){
       const U=opts.usdc;
@@ -258,7 +276,8 @@ export async function desk(port,snapshot,control,opts={}){
       const range=new URL(req.url,'http://x').searchParams.get('range')??'all';
       if(!opts.portfolio)return deny(404);
       if(!isRange(range))return deny(400);
-      if(hosted&&!isAdmin){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({viewer:'public'}));}
+      if(hosted&&!isAdmin){const w=watching(),g=w&&!w.real?graph(range):{viewer:'public'}; // the value line is the paper one
+        res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(g));}
       const body=JSON.stringify(opts.portfolio(range,session)); // built before the 200, so an error here is never sent as "ok"
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(body);
     }
@@ -288,7 +307,7 @@ export async function desk(port,snapshot,control,opts={}){
     if(!['/start','/stop','/status','/mode',...BOT_ROUTES].includes(req.url))return deny(404);
     if(BOT_ROUTES.includes(req.url)&&!session)return deny(403); // the private link alone is not the owner: sign in with the owner wallet
     if(req.url!=='/status')control(req.url.slice(1),{ack:req.headers['x-risk-ack']==='accepted',owner:session});
-    const body=JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null});
+    const body=JSON.stringify({...snapshot(),usdc:opts.usdc?.view()??null,wc:opts.usdc?.wc??null,...(opts.auth?.needsPassword?{pw:true}:{})});
     res.writeHead(200,{'Content-Type':'application/json'});res.end(body);
   };
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,hosted?'0.0.0.0':'127.0.0.1',resolve));
