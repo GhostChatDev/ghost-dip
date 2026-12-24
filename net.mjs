@@ -145,6 +145,17 @@ const noTrade=logs=>Array.isArray(logs)&&logs.length>0&&logs.every(l=>typeof l==
 // single trade missed at the start made a coin "creator unknown" for good. One coin a round, the same coin at most every 5 s and 4 times in
 // all, and a pause of 10 s after a refusal or no answer (that is not counted as a try). At most 20 transactions in 10 s: the free server allows
 // 40, and the check before a buy needs the rest. last = the memory between the rounds. Returns the coin it worked on, or null.
+// How many tokens of the coin the creator's wallet holds now, read from the chain. null = no answer. For the coin finder, when Jupiter does not answer.
+export async function creatorTokens(mint,creator,{fetchFn=fetch,http=URLS.rpcHttp}={}){
+  if(!creator)return null;
+  try{
+    const r=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(4000),
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[creator,{mint},{encoding:'jsonParsed',commitment:'confirmed'}]})});
+    const list=r.ok?(await r.json())?.result?.value:null;if(!Array.isArray(list))return null;
+    const sum=list.reduce((n,x)=>{const a=x?.account?.data?.parsed?.info?.tokenAmount;return n+(typeof a?.uiAmountString==='string'&&a.uiAmountString?Number(a.uiAmountString):typeof a?.uiAmount==='number'?a.uiAmount:NaN);},0);
+    return Number.isFinite(sum)?sum:null;
+  }catch{return null;}
+}
 export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
   const now=Date.now();
   const reads=last.reads=(last.reads??[]).filter(x=>now-x<10000);

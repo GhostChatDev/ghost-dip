@@ -10,9 +10,10 @@ const BUSY={capMin:5000,capMax:PAPER.capMax,buys:8}; // a little before the buy 
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
 // feed: births() and setKept() in feed.mjs. on() = the paper bot runs. quiet() = the bot asks Jupiter for a price right now.
+// chain(mint,creator) = how many tokens the creator holds, from the Solana chain (net.mjs): asked for one coin at a time, and only when Jupiter does not answer.
 // count = {day,seen,near,ok} in the saved state: how far the coins of today got.
-export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>false,count={},now=()=>Date.now()}){
-  const seen=new Map(),urged=new Set();let last=-Infinity,rest=0,why='',busy=false; // seen: mint -> {at,cap,busy,near,ok}
+export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>false,count={},chain=null,now=()=>Date.now()}){
+  const seen=new Map(),urged=new Set();let last=-Infinity,rest=0,why='',busy=false,chainAt=-Infinity,reading=false; // seen: mint -> {at,cap,busy,near,ok}
   const tally=k=>{const d=new Date(now()).toISOString().slice(0,10);if(count.day!==d)Object.assign(count,{day:d,seen:0,near:0,ok:0});count[k]++;};
   // How overdue a coin is: a busy one and one in its first minute each time (a hot coin is in the buy range after 10 to 40 s), a new one every 10 s, one
   // that has grown every 20 s, the others every 45 s for ten minutes.
@@ -36,14 +37,24 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       Object.assign(c,{at,cap,buys,busy:live&&ok!==false});
     }
   }
+  // True when the chain answered. No tokens in the first 20 s may only mean that the server has not seen the launch yet.
+  async function onChain(mint){
+    const b=feed.births().get(mint),t=now();if(!chain||!b?.creator)return false;
+    let n=null;try{n=await chain(mint,b.creator);}catch{/* no answer */}
+    if(num(n)===null)return false;
+    feed.setKept({mint,creator:b.creator,tokens:n===0&&t-b.at<20000?null:n,at:t});return true;
+  }
   const hot=()=>on()?[...seen].filter(([,c])=>c.busy&&now()-c.at<30000).sort((a,b)=>b[1].buys-a[1].buys).slice(0,PLACES).map(x=>x[0]):[];
   return {
     hot,
     // A coin that fits every rule and only waits for its proof: the next question is about it, and comes sooner.
-    urge(mint){urged.add(mint);},
+    urge(mint){urged.delete(mint);urged.add(mint);if(urged.size>20)urged.delete(urged.values().next().value);},
     // One question about up to 100 coins, when it is time for one. true = asked and answered.
     async round(){
-      const t=now();if(t<last){last=-Infinity;rest=0;} // the server's clock was set back
+      const t=now();if(t<last||t<chainAt){last=chainAt=-Infinity;rest=0;} // the server's clock was set back
+      if(on()&&chain&&t<rest&&urged.size&&!reading&&t-chainAt>=URGE_MS){
+        const mint=[...urged].at(-1);urged.delete(mint);chainAt=t;reading=true;try{return await onChain(mint);}finally{reading=false;}
+      }
       if(busy||!on()||quiet()||t<rest||t-last<(urged.size?URGE_MS:GAP_MS))return false;
       const list=[],births=feed.births();for(const m of seen.keys())if(!births.has(m))seen.delete(m);
       for(const [mint,b] of births){const age=t-b.at;if(age>OLD_MS){seen.delete(mint);continue;}const d=due(seen.get(mint),age,t);if(d>=1||urged.has(mint))list.push([mint,urged.has(mint)?Infinity:seen.get(mint)?.busy?1e9:d]);}
@@ -62,7 +73,7 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       const since=t=>was.kept&&was.kept.at>=t&&was.kept.at<=now();
       if(since(now()-2999))return was.kept.ok;
       for(let i=0;i<2;i++){
-        const t=now(),rows=await ask([mint]);if(!rows)return null;
+        const t=now(),rows=await ask([mint]);if(!rows)return await onChain(mint)&&since(t)?was.kept.ok:null;
         read(rows,t);if(since(t))return was.kept.ok;
         if(!rows.some(x=>x?.id===mint))return null;
       }

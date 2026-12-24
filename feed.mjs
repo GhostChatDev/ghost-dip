@@ -148,7 +148,11 @@ export function createFeed({max=FEED}={}){
       const s=slot(t.mint);
       if(t.side==='sell'&&t.wallet===s.creator){s.creatorSold=true;const b=births.get(t.mint);if(b)b.sold=true;}
       const b=births.get(t.mint);
-      if(b&&t.side==='buy'&&t.wallet===b.creator&&b.bought>=0&&t.sig.split(':')[0]!==b.born&&t.time>(b.toldAt??0)){b.most=(b.most??b.bought)+t.tokens;b.mostAt=t.time;} // the creator bought more (setKept)
+      // The creator bought more than at the launch (setKept). A buy from before Jupiter's last answer may be in that number already: then only what is sure
+      // counts. A trade's time is a whole second, so for 2 s an answer that shows less is "not known", not "sold".
+      if(b&&t.side==='buy'&&t.wallet===b.creator&&b.bought>=0&&t.sig.split(':')[0]!==b.born&&!near(t.reserve,b.launch)){
+        const was=b.most??b.bought;b.most=t.time>(b.toldAt??0)?was+t.tokens:Math.max(was,b.bought+t.tokens);if(b.most>was)b.mostAt=t.time+1999;
+      }
       link1(s,t);
       (s.txs??=new Set()).add(t.sig.split(':')[0]);rem(s.txs,1000); // every transaction we saw, for the chain check
       s.trades.push({sig:t.sig,wallet:t.wallet,side:t.side,sol:t.sol,tokens:t.tokens,price:t.price,time:t.time,reserve:t.reserve});

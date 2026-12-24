@@ -9,6 +9,7 @@ import {safety} from '../safety.mjs';
 import {tapFeed,replayRun,scanPaper} from '../engine.mjs';
 import {book,PAPER} from '../strategy.mjs';
 import {jupiter} from '../setup.mjs';
+import {creatorTokens} from '../net.mjs';
 
 const id=(n,c='A')=>c.repeat(34)+String(n).padStart(6,'2').replace(/0/g,'z')+'pump',DEV='D'.repeat(44),M=id(1);
 const T0=1.8e12;let now=T0;const real=Date.now;test.beforeEach(()=>{now=T0;Date.now=()=>now;});test.after(()=>{Date.now=real;});
@@ -90,7 +91,7 @@ test('R14. the proof is on the tape, so a replay buys the same coin; an old tape
   const scan=()=>scanPaper({rec,b,rules:PAPER,feed:f,dex:[],feedUp:true,approve:async()=>true,running:()=>true,paperSafety:true});let said;
   for(let s=0;s<6;s++){now+=4000;for(let i=0;i<4;i++)buy(f,M,{price:6e-8*(1+s*.01)});await r.round();said=await scan();}
   assert.equal(b.log.length,1,said);const kept=ev.filter(e=>e.type==='kept');assert.ok(kept.length>=1&&kept.length<=3,'not one line per look: '+kept.length);
-  const x=await replayRun(ev,{sets:{default:{}},cash:55});assert.equal(x.sets.default.log?.length??x.sets.default.buys??1,1);
+  const x=await replayRun(ev,{sets:{default:{}},cash:55});assert.equal(x.sets.default.book.log.length,1);
   const y=await replayRun(ev.filter(e=>e.type!=='kept'),{sets:{default:{}},cash:55});assert.notDeepEqual(x.sets.default,y.sets.default,'without the proof nothing is bought');
 });
 test('R15. the desk says how far the coins get, and how often the AI was asked',()=>{
@@ -127,7 +128,7 @@ test('R22. the proof often comes before the first trade: it is on the tape then 
   f.setLink('portal',true);f.setLink('rpc',true);f.setSolUsd(150);launch(f);now+=5000;f.setKept({mint:M,creator:DEV,tokens:3e7,at:now});assert.equal(ev.filter(e=>e.type==='kept').length,0,'no price yet: a tape with every coin would be too long');
   for(let s=0;s<3;s++){now+=4000;for(let i=0;i<8;i++)buy(f,M,{price:6e-8*(1+s*.01)});await scanPaper({rec,b,rules:PAPER,feed:f,dex:[],feedUp:true,approve:async()=>true,running:()=>true,paperSafety:true});}
   assert.equal(b.log.length,1);assert.equal(ev.filter(e=>e.type==='kept').length,1);const at=ev.findIndex(e=>e.type==='kept');assert.equal(ev[at-1].type,'trade');
-  const x=await replayRun(ev,{sets:{default:{}},cash:55}),y=await replayRun(ev.filter(e=>e.type!=='kept'),{sets:{default:{}},cash:55});assert.notDeepEqual(x.sets.default,y.sets.default);assert.equal(x.sets.default.log?.length??x.sets.default.buys??1,1);
+  const x=await replayRun(ev,{sets:{default:{}},cash:55}),y=await replayRun(ev.filter(e=>e.type!=='kept'),{sets:{default:{}},cash:55});assert.notDeepEqual(x.sets.default,y.sets.default);assert.equal(x.sets.default.book.log.length,1);
 });
 test('R23. every question to Jupiter counts, so the last looks and price offers of a buy still find room after the coin finder',async()=>{
   const j=jupiter({raw:'',api:async()=>({ok:true})});assert.equal(j.recent(),0);await j.fetch('https://api.jup.ag/tokens/v2/search?query=x');now+=4000;await j.fetch('https://api.jup.ag/swap/v2/order?x');await j.fetch('https://example.org/x');assert.equal(j.recent(),2);now+=6500;assert.equal(j.recent(),1);now-=600000;assert.equal(j.recent(),0,'the clock was set back');
@@ -136,6 +137,35 @@ test('R23. every question to Jupiter counts, so the last looks and price offers 
 test('R24. the server\'s clock is set back: the coin finder goes on, and the last look asks again instead of repeating an old yes',async()=>{
   const f=createFeed();launch(f);let share=3;const j=jup(()=>[row(M,{},{devBalancePercentage:share})]),r=createRadar({feed:f,api:j.api});now+=5000;await r.round();assert.equal(await r.look(M),true);now-=600000;share=0;assert.notEqual(await r.look(M),true);assert.equal(j.asked.length,2);
   const n=j.asked.length;for(let i=0;i<20;i++){now+=1000;launch(f,id(400+i));await r.round();}assert.ok(j.asked.length>=n+4,'asked '+(j.asked.length-n)+' times in 20 seconds');
+});
+test('R25. Jupiter refuses every question: a coin that fits every rule is asked about on the chain itself, one every 2 seconds, and so is the last look',async()=>{
+  for(const [holds,why] of [[3e7,null],[2e7,'creator sold'],[null,'creator unknown']]){now=T0;const f=createFeed(),j=jup([],{status:429}),asked=[];const r=createRadar({feed:f,api:j.api,chain:async(m,c)=>{asked.push([m,c]);return holds;}});
+    launch(f);launch(f,id(2));now+=20000;for(let i=0;i<12;i++)buy(f);await r.round();assert.equal(asked.length,0,'nobody waits for a proof');
+    r.urge(id(2));r.urge(M);now+=1000;await r.round();assert.deepEqual(asked,[[M,DEV]],'the newest wish first');now+=1000;r.urge(M);await r.round();assert.equal(asked.length,1);now+=1000;await r.round();assert.equal(asked.length,2);assert.equal(j.asked.length,1,'Jupiter rests');
+    assert.equal(safety(f.safetyOf(M)).why,why);now+=4000;assert.equal(await r.look(M),holds===null?null:why===null);assert.equal(asked.length,3);assert.match(r.text(),/too many questions/);}
+});
+test('R26. the chain is not asked while Jupiter answers, nor when the coin finder is off; no tokens seconds after the launch says nothing, later it means sold; an error is no answer',async()=>{
+  let f=createFeed(),n=0,on=true,holds=3e7;const j=jup(()=>[row()]);let r=createRadar({feed:f,api:j.api,on:()=>on,chain:async()=>{n++;return holds;}});launch(f);now+=5000;await r.round();r.urge(M);now+=3000;await r.round();assert.equal(await r.look(M),true);assert.equal(n,0);
+  const bad=jup([],{fail:true});f=createFeed();launch(f);r=createRadar({feed:f,api:bad.api,on:()=>on,chain:async()=>{n++;if(holds==='x')throw Error('x');return holds;}});now+=5000;await r.round();on=false;r.urge(M);now+=3000;await r.round();assert.equal(n,0);on=true;
+  holds=0;await r.round();assert.equal(n,1);assert.equal(f.births().get(M).kept.ok,null);now+=20000;assert.equal(await r.look(M),false);f=createFeed();launch(f);holds='x';r=createRadar({feed:f,api:bad.api,chain:async()=>{throw Error('x');}});now+=5000;assert.equal(await r.look(M),null);
+});
+test('R27. what the creator holds, read from the chain: every account of that wallet for that coin together, and null when the server says no or something odd',async()=>{
+  const acc=(ui,over)=>({pubkey:'x',account:{data:{parsed:{info:{tokenAmount:{uiAmount:ui,uiAmountString:String(ui),...over}}}}}}),ask=(result,o={})=>creatorTokens(M,DEV,{fetchFn:async(u,q)=>{const b=JSON.parse(q.body);assert.equal(b.method,'getTokenAccountsByOwner');assert.deepEqual(b.params.slice(0,2),[DEV,{mint:M}]);return {ok:true,json:async()=>result,...o};}});
+  assert.equal(await ask({result:{value:[acc(2e7),acc(1e7)]}}),3e7);assert.equal(await ask({result:{value:[]}}),0);assert.equal(await ask({result:{value:[acc(null,{uiAmountString:'12.5'})]}}),12.5);
+  for(const x of [{error:{code:429}},{result:null},{result:{value:null}},{result:{value:[{}]}},{result:{value:[acc('no')]}},null])assert.equal(await ask(x),null,JSON.stringify(x));assert.equal(await ask({},{ok:false,status:429}),null);
+  assert.equal(await creatorTokens(M,DEV,{fetchFn:async()=>{throw Error('x');}}),null);assert.equal(await creatorTokens(M,null,{fetchFn:async()=>assert.fail('not asked')}),null);
+  assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/createRadar\(\{feed,api:jup\.fetch,chain:creatorTokens,/);
+});
+test('R28. a trade carries a whole second: an honest creator who buys more is not called sold for it, and a buy in the second of an answer still counts',()=>{
+  const say=(f,tokens,asOf)=>f.setKept({mint:M,creator:DEV,tokens,at:now,asOf});
+  let f=createFeed();launch(f);now+=90800;buy(f,M,{wallet:DEV,tokens:2e7,time:now-800});now+=200;assert.equal(say(f,3e7,now-500),null,'Jupiter does not know the buy yet: that is not a sale');now+=2000;assert.equal(say(f,5e7,now),true);now+=1000;assert.equal(say(f,3e7,now),false);
+  now=T0;f=createFeed();launch(f,M,{bought:1e7});now+=10500;assert.equal(say(f,1e7,now),true);now+=300;buy(f,M,{wallet:DEV,tokens:3e7,time:now-800});now+=4000;assert.equal(say(f,1e7,now),false,'they held 40 million and sold 30');
+});
+test('R29. the launch buy is counted once in a replay too, also when it came over the live link: the same coin is bought',async()=>{
+  const ev=[],rec={record:(type,data,at=now)=>ev.push(structuredClone({t:at,type,data}))},f=tapFeed(createFeed(),(t,d)=>rec.record(t,d)),b=book(55);
+  f.setLink('portal',true);f.setLink('rpc',true);f.setSolUsd(150);launch(f);buy(f,M,{sig:'born'+M+':9',wallet:DEV,tokens:3e7,reserve:LEFT});
+  for(let s=0;s<3;s++){now+=4000;for(let i=0;i<8;i++)buy(f,M,{price:6e-8*(1+s*.01)});f.setKept({mint:M,creator:DEV,tokens:3e7,at:now});await scanPaper({rec,b,rules:PAPER,feed:f,dex:[],feedUp:true,approve:async()=>true,running:()=>true,paperSafety:true});}
+  assert.equal(b.log.length,1);const x=await replayRun(ev,{sets:{default:{}},cash:55}),none=await replayRun(ev.filter(e=>e.type!=='kept'),{sets:{default:{}},cash:55});assert.deepEqual([x,none].map(r=>r.sets.default.book.log.length),[1,0]);
 });
 test('R16. the bot uses it: paper only, for the places, for the last check and in the status card; it is stopped with the server',()=>{
   const s=readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
