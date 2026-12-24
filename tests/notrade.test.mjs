@@ -151,9 +151,9 @@ test('T22. a creator sale that the repair finds is acted on at once, as for ever
 test('T23. a recording of "yes, the price moved, bought on the next scan" is replayed as the same buy at the same time and price',async t=>{
   const T0=Date.parse('2026-12-20T10:00:00Z'),real=Date.now;let now=T0;Date.now=()=>now;t.after(()=>{Date.now=real;});
   const ev=[],rec={record:(type,data,at=now)=>ev.push(structuredClone({t:at,type,data}))},feed=tapFeed(createFeed(),(a,d)=>rec.record(a,d)),b=S.book(100),ai={spent:0,log:[]},yes=new Map(),resting=new Map();
-  let left=1e9,k=0,n=0,jump=0;feed.setSolUsd(100);feed.addToken({mint:A,curve,creator,reserve:1e9,sig:'born'});
+  let left=1e9,k=0,jump=0;feed.setSolUsd(100);feed.addToken({mint:A,curve,creator,reserve:1e9,sig:'born'});
   const buy=p=>{left-=1e5;k++;feed.ingest({sig:'t'+k,mint:A,wallet:wallet(k%20),side:'buy',sol:.4,tokens:1e5,price:p/100,time:now,reserve:left});};
-  const api=async()=>{now+=4000;if(jump)buy(jump);return answer(['CLEAR','BUY','OK','GO','ARMED'][n++%5])();};
+  const api=async(u,o)=>{now+=4000;if(jump)buy(jump);const asked=JSON.parse(o.body).messages[0].content;return answer(ROLES.find(r=>asked.startsWith(r.paperJob??r.job)).word)();}; // the yes that belongs to the question, in whatever order they come
   const scan=async()=>{const g=S.restGate(S.gate(ai,'k',()=>{},()=>true,api,true,{paper:{dayLoss:0}}),ai,resting,yes);const r=await scanBoth({rec,b,feed,dex:[],feedUp:true,approve:g.approve,running:()=>true,paperSafety:true,kept:m=>yes.get(m)>Date.now(),confirm:async()=>true,aiLog:ai.log});g.done(b.pos?.mint??null);return r;};
   for(let i=0;i<20;i++){buy(8.8e-6*(1+i*.004));now+=500;}await S.step(b,[],async()=>true,async()=>null,()=>true);
   jump=9.9e-6;const said=[await scan()];if(!/changed/.test(said[0])){now+=5000;buy(9.55e-6);said.push(await scan());}
