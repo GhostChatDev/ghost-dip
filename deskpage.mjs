@@ -335,7 +335,7 @@ function draw(s){
   if(wgLast)drawGraph(wgLast); // the graph may have loaded before the first status: pick the right line now
   // The box says it in plain words (plain.mjs); the technical lines stand in the Bot status card.
   $('health').textContent=(s.plain||(s.running?'Running':'Stopped')+' · '+s.message)+(s.at?' Last check '+new Date(s.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\\.$/,'')+'.':'');
-  $('whynot').textContent=s.whyNot||'';$('tech').textContent=s.feedText+' '+(s.recordText||'');drawSmart(s);drawSetup(s.setup);$('chartcard').hidden=false;
+  $('whynot').textContent=s.whyNot||'';$('tech').textContent=s.feedText+' '+(s.recordText||'');drawSmart(s);drawSetup(s.setup);$('learndata').textContent=s.practice||'';$('chartcard').hidden=false;
   if(back)loadGraph(); // just logged in: the value line was not asked for until now
   $('last').textContent=s.position?'position open':(s.picks.why||'-');
   // Six services, one job each. Status comes from real data only.
@@ -465,7 +465,6 @@ function drawLearn(l){
   $('learntips').replaceChildren(...k.tips.map(t=>{const r=el('div','row');r.append(el('span','tag ai',t.sure?'IDEA':'EARLY'),document.createTextNode(t.text));return r;}));
   const part=(title,list)=>{const box=el('div','lgroup');box.append(el('div','sub',title),...list.map(r=>{const d=el('div','lrow');d.append(el('span',null,r.name),el('span','sub',r.wins+' of '+r.closed+' won'),el('b',r.net>0?'ok':r.net<0?'bad':null,plusUsd(r.net)));return d;}));return box;};
   $('learnrows').replaceChildren(...k.groups.map(g=>part(g.title,g.rows)),...(k.refused?[part('Coins the AI refused, bought by the account without AI',[{...k.refused,name:k.refused.say}])]:[]));
-  $('learndata').textContent=l.data||'';
   $('learnnote').textContent='The bot does not change its own rules. You decide.';
 }
 // The bot panel. Its numbers come only from the bot's own book and wallet (s.bot): never the paper numbers.

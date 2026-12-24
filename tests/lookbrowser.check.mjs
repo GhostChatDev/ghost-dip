@@ -19,8 +19,8 @@ const jlog=Array.from({length:60},(_,i)=>{const at={cap:i%2?13500:9100,buys:31,s
   return [{time,mode:'paper',side:'buy',mint,qty:100,price:.049,fee:.1,reason:'rising momentum',at},{time:time+15e4,mode:'paper',side:'sell',mint,qty:100,price:i%2?.041-i%4/1e3:.0621,fee:.13,reason:i%2?'stop':'profit'}];}).flat();
 const learn=learnView({paper:{log:[...jlog,{...jlog[0],time:t0-6e4}]},rules:{log:jlog.slice(0,8)},ai:{log:jlog.filter(f=>f.at).map(f=>({at:f.time-3e3,mint:f.mint,pass:f.mint[0]<'C',cost:.004}))},tests:{since:0,books:{}}});
 const setup=setupView({running:true,ownerSet:true,ownerWhy:'',aiFrom:'server',aiWhy:'',jup:'unset',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:3,net:-1.2,reason:'Need 200 paper closes (have 3)'}});
-learn.data=gatherLine({n:1234,whole:800,day:'2020-01-01',today:5,since:1});
-const snap=()=>({testBooks:books,learn,setup,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+const practice=gatherLine({n:1234,whole:800,day:'2020-01-01',today:5,since:1});
+const snap=()=>({testBooks:books,learn,practice,setup,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
   running:true,busy:false,message:'Scanning',plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3700,smart:{on:true,list:[{name:'A long wallet name of forty characters!!!',address:coin}],max:20},at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
@@ -241,6 +241,7 @@ test('U1. the Set-up card on a phone: every line fits, what is missing says what
   assert.match(await page.locator('#setuppill').innerText(),/1 to do/i);const words=await card.innerText();
   for(const re of [/Works in the background/,/You can close this page/,/Everything is saved/,/JUPITER_API_KEY/,/3 of 200/])assert.match(words,re);assert.doesNotMatch(words,/BOT_WALLET_SECRET|Real money/,'the shared link does not tell how far real money is');
   const wide=await page.evaluate(()=>{const c=document.getElementById('setupcard').getBoundingClientRect();return [...document.querySelectorAll('#setupcard *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>c.right+.5||r.left<c.left-.5);}).map(e=>e.tagName+' '+e.textContent.slice(0,40));});assert.deepEqual(wide,[]);
+  assert.match(await page.locator('#learndata').innerText(),/^Practice data: 1234 coins saved, 0 today, 800 followed to the end/);
   const a=card.locator('a.btn');assert.ok((await a.boundingBox()).height>=44);assert.match(await a.getAttribute('href'),/^https:\/\/developers\.jup\.ag\//);
   const lefts=await page.evaluate(()=>[...document.querySelectorAll('#setuprows .row .sub')].map(e=>Math.round(e.getBoundingClientRect().left)));assert.equal(new Set(lefts).size,1,lefts.join());
   // The letters themselves, not only their boxes: every line starts at the same place, and the words of the button stand inside it.
