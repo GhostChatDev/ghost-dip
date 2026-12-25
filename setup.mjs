@@ -21,7 +21,7 @@ export function jupiter({raw,api=(...a)=>fetch(...a)}={}){
    
     // For the paper bot's price offers. With a key Jupiter counts the calls of this account; without one it counts all calls that come
     // from the server's address. A key that is refused or busy must never stop the paper bot: the same question goes once without it.
-    async fetch(url,o,side=false){ // side = for the test accounts: the coin finder does not stop for it. 'offer' = a price offer for market.mjs: Jupiter counts those apart (100, seen 2026-12-25), so they are not counted here
+    async fetch(url,o,side=false){ // side = for the test accounts: the coin finder does not stop for it. 'offer' = a price offer for market.mjs: Jupiter counts offers apart from questions (20 in 10 s, seen 2026-12-25), and market.mjs has its own limit, so they are not counted here
       if(!side&&String(url).startsWith(HOST+'swap/'))offerAt=Date.now();
       if(String(url).startsWith(HOST))count(side);
       if(!key||state==='refused'||!String(url).startsWith(HOST))return api(url,o);

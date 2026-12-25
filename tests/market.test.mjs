@@ -18,7 +18,7 @@ import {b58encode} from '../pumplogs.mjs';
 const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),id=n=>b58encode(Buffer.alloc(32,n)),[A,B,C,W]=[1,2,3,9].map(id);
 const info=(m,o={})=>({id:m,name:'Coin '+m.slice(0,3),decimals:6,mcap:1e5,usdPrice:1e-4,holderCount:900,updatedAt:new Date(Date.now()).toISOString(),...o,
   stats5m:{liquidityChange:3,numTraders:40,numNetBuyers:12,...o.stats5m},audit:{mintAuthorityDisabled:true,freezeAuthorityDisabled:true,topHoldersPercentage:20,...o.audit}});
-const pair=(m,o={})=>({mint:m,cap:1e5,price:1e-4,native:1e-6,at:Date.now(),fetchedAt:Date.now(),priceAge:'unknown',dex:'pumpswap',pair:'P1',liq:4e4,buys:60,sells:20,change:6,volume:9000,...o});
+const pair=(m,o={})=>({mint:m,cap:1e5,price:1e-4,native:1e-6,at:Date.now(),fetchedAt:Date.now(),priceAt:Date.now(),priceAge:'known',dex:'pumpswap',pair:'P1',liq:4e4,buys:60,sells:20,change:6,volume:9000,...o});
 function world(t,{offer=null,infos={[A]:{}},pairs={},room=()=>true,held=[],followed=()=>0}={}){
   const real=Date.now;let now=real();Date.now=()=>now;t.after(()=>{Date.now=real;});const w={asks:[],dex:[],infos,pairs,held,down:false};
   w.offers=0;w.m=createMarket({offer:async q=>{w.offers++;const p=offer?offer(q.mint):w.pairs[q.mint]?.price??1e-4;return p?{buy:{price:p*1.01},sell:{price:p*.99}}:null;},room,held:()=>w.held,followed,ask:async u=>{w.asks.push(u);if(w.down)throw Error('x');const all=Object.entries(w.infos).map(([m,o])=>info(m,o)),q=u.split('query=')[1];return q?all.filter(x=>q.split(',').includes(x.id)):all;},
@@ -135,7 +135,7 @@ test('K17. only Jupiter is silent: prices go on, but old numbers buy nothing; ev
 test('K18. DEX Screener keeps an answer for up to 30 seconds: its true age is told, and only a live offer makes a price new',async t=>{
   let price=1.1e-4;const w=world(t,{pairs:{[A]:{priceAt:Date.now()-25000}},offer:()=>price});await w.sec(16);
   const q=w.m.quote(A);assert.ok(Math.abs(q.price-1.1e-4)<1e-9);assert.ok(Math.abs(q.cap-1.1e5)<1);assert.ok(Date.now()-q.priceAt<=5000);assert.equal(w.why(A),null);
-  price=null;await w.sec(20);const old=w.m.quote(A);assert.equal(old.price,1e-4);assert.ok(Date.now()-old.priceAt>25000);assert.match(w.why(A),/live price/);
+  price=null;await w.sec(20);assert.equal(w.m.quote(A),null,'the stored price is older than the last live one');assert.match(w.why(A),/live price/);
   const x=world(t,{infos:{[A]:{},[B]:{stats5m:{liquidityChange:0}}}});await x.sec(60);assert.ok(x.offers<=13,'only coins it holds or could buy: '+x.offers);
   const rows=await bigRows([A],async()=>({ok:true,headers:new Headers({age:'25'}),json:async()=>[dexRow(A)]}));assert.ok(Date.now()-rows[0].priceAt>=25000&&Date.now()-rows[0].at<1000);
 });
@@ -150,6 +150,40 @@ test('K20. these offers have their own limit at Jupiter: they do not slow down t
 test('K21. without offers the pool price can still sell a held coin; with an empty pool no offer hides it',async()=>{
   const real=Date.now;let now=real(),offers=false,liq=4e4;Date.now=()=>now;try{
     const looked=[],m=createMarket({held:()=>[A],onPrice:async x=>{looked.push(x);},ask:async()=>[info(A)],dex:async l=>l.map(x=>pair(x,{liq})),offer:async q=>offers?{buy:{price:1e-4},sell:{price:1e-4}}:null});
-    const sec=async n=>{for(let i=0;i<n;i++){now+=1000;await m.round();}};await sec(30);assert.ok(looked.length>=2);offers=true;await sec(6);liq=50;await sec(25);assert.equal(m.safetyOf(A).exit,'liquidity is gone');assert.ok(m.quote(A).price<8e-5);
+    const sec=async n=>{for(let i=0;i<n;i++){now+=1000;await m.round();}};await sec(30);assert.ok(looked.length>=2);offers=true;await sec(6);liq=50;await sec(25);assert.equal(m.safetyOf(A).exit,'liquidity is gone');assert.equal(m.quote(A).price,1e-4,'sold at what Jupiter really offers');
   }finally{Date.now=real;}
 });
+// One held coin A, a clock, and rows and offers that the test sets.
+async function lab(run){
+  const real=Date.now;let now=real();Date.now=()=>now;const w={held:[A],row:()=>({}),offer:async()=>null,info:[info(A)],asked:0};
+  w.m=createMarket({held:()=>w.held,ask:async()=>w.info,dex:async l=>l.flatMap(x=>{const r=w.row(x);return r?[pair(x,r)]:[];}),offer:q=>{w.asked++;return w.offer(q.mint);}});
+  w.sec=async(n=1)=>{for(let i=0;i<n;i++){now+=1000;void w.m.round();for(let k=0;k<12;k++)await new Promise(r=>setImmediate(r));}};w.now=()=>now;
+  try{await run(w);}finally{Date.now=real;}
+}
+const at=p=>async()=>({buy:{price:p},sell:{price:p}});
+test('K22. an old pool price never takes the place of a newer live price',()=>lab(async w=>{
+  const stored=w.now()-20000;w.row=()=>({price:9.1e-5,priceAt:stored});w.offer=at(1.02e-4);await w.sec(12);assert.equal(w.m.quote(A).price,1.02e-4);w.offer=async()=>null;
+  for(let i=0;i<30;i++){await w.sec();assert.ok([undefined,1.02e-4].includes(w.m.quote(A)?.price),'second '+i);}
+  w.row=()=>({price:9.1e-5,priceAt:w.now()-1000});await w.sec(11);assert.equal(w.m.quote(A).price,9.1e-5,'a newer one does');
+}));
+test('K23. one slow offer does not hold up the other coins, and does not hang for ever',()=>lab(async w=>{
+  w.held=[A,B];w.info=[info(A),info(B)];w.row=()=>({priceAt:w.now()-29000});let b=0;w.offer=m=>m===A?at(1e-4)():(b++,new Promise(()=>{}));await w.sec(15);
+  for(let i=0;i<20;i++){await w.sec();assert.ok(w.now()-w.m.quote(A).priceAt<=9000,'second '+i);}assert.ok(b>=2,'asked again');
+}));
+test('K24. a held coin that DEX Screener does not know keeps its live price, also right after a restart, but is never bought',()=>lab(async w=>{
+  w.offer=at(1e-4);await w.sec(12);w.row=()=>null;await w.sec(90);assert.equal(w.m.quote(A)?.price,1e-4);assert.ok(w.m.safetyOf(A).verdict);assert.ok(S.valid(w.m.quote(A)));
+  await lab(async x=>{x.row=()=>null;x.offer=at(1.03e-4);await x.sec(60);assert.equal(x.m.quote(A)?.price,1.03e-4);assert.ok(x.m.safetyOf(A).verdict);});
+}));
+test('K25. after a gap a coin needs two live prices again',()=>lab(async w=>{
+  w.held=[];w.offer=at(1e-4);await w.sec(40);assert.equal(w.m.safetyOf(A).verdict,null);w.row=()=>({sells:60});await w.sec(40);w.row=()=>({});
+  const said=[];for(let i=0;i<12;i++){const n=w.asked;await w.sec();if(w.asked>n)said.push(w.m.safetyOf(A).verdict);}assert.match(said[0],/live price/);assert.equal(said[1],null);
+}));
+test('K26. without a SOL price there is no offer, and nothing breaks',()=>lab(async w=>{w.offer=()=>null;w.row=()=>({priceAt:w.now()});await w.sec(20);assert.ok(w.m.quote(A));await w.m.round();}));
+test('K27. at most half of the offers Jupiter gives (20 in 10 seconds, 2 for each look), held coins first, none forgotten',()=>lab(async w=>{
+  const many=Array.from({length:30},(_,i)=>id(i+40)),times=[];w.info=many.map(x=>info(x));w.held=many.slice(0,6);w.offer=async m=>{times.push([w.now(),m]);return {buy:{price:1e-4},sell:{price:1e-4}};};await w.sec(60);
+  for(const [t0] of times)assert.ok(times.filter(x=>x[0]>=t0&&x[0]<t0+10000).length<=5);for(const m of w.held)assert.ok(times.filter(x=>x[1]===m).length>=3,'held coin');
+  w.held=[many[0]];times.length=0;await w.sec(40);assert.ok(times.filter(x=>x[1]===many[0]).length>=6);assert.ok(many.slice(6).some(m=>w.m.safetyOf(m).verdict===null),'and room to buy');
+}));
+test('K28. an offer that comes after more than 4 seconds is not told as a new price',()=>lab(async w=>{
+  let done;w.offer=()=>new Promise(r=>{done??=r;});w.row=()=>({price:1.2e-4,priceAt:w.now()-20000});await w.sec(13);assert.ok(done);await w.sec(6);done({buy:{price:1e-4},sell:{price:1e-4}});await w.sec(1);assert.equal(w.m.quote(A).price,1.2e-4);
+}));
