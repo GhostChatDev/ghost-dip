@@ -182,26 +182,21 @@ export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
 // bot's own places by itself: it stands on an extra place instead. So do the
 // coins of apart() (the second paper account).
 const EXTRA=10;
-// thin() = the paper bot runs. A few coins can flood the free link with messages that are no trades (failed ones, trading robots): 3 coins of 24
-// made 89% of all messages, and then every price came 5 to 10 seconds late, too old to buy or to sell in time. So when the trades of the last
-// 10 seconds arrived late, the noisiest coin that hardly trades is let go for 5 minutes, one at a time. Never a coin that a book holds, and
-// never one with more than 5 trades in that time: a hot coin draws many failed messages too.
-const LOOK_MS=10000,LATE_MS=3000,NOISE=100,TRADES=5,MUTE_MS=300000,SETTLE_MS=20000;
-export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],apart=()=>[],thin=()=>false,urls=URLS,WS,wait,rand}={}){
+// timed() = the paper bot runs: then the Desk says how late the prices arrive (feed.setLag), the middle of the last 10 seconds. The free link gets slower
+// when much traffic comes in, and a price older than 5 s buys nothing.
+const LOOK_MS=10000;
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],apart=()=>[],timed=()=>false,urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set(),above=new Set(),cut=0; // cut = the first request sent after the extra places were given up
   let rpcUp=false;
-  const muted=new Map();let look=0,rest=0,heard=new Map(),delays=[]; // muted: mint -> until when. heard: mint -> [messages, trades] since look (0 = start again)
-  function hear(mint,trades){
-    if(!thin())return;
-    const now=Date.now(),took=now-look;if(!look||took<0){look=now;heard=new Map();delays=[];}
+  let look=0,delays=[]; // look = when this count began (0 = start again)
+  function time(trades){
+    if(!timed())return;
+    const now=Date.now(),took=now-look;if(!look||took<0){look=now;delays=[];}
     else if(took>=LOOK_MS&&(delays.length>=10||took>=60000)){ // hardly any trades: collect longer, at most a minute
-      const l=delays.sort((a,b)=>a-b),mid=l.length>=3?l[l.length>>1]:null,mine=[held(),...also()],per=took/LOOK_MS;if(mid!==null)feed.setLag?.(mid);
-      const worst=[...heard].filter(([m,[n,k]])=>n>=NOISE*per&&k<=TRADES*per&&!mine.includes(m)).sort((a,b)=>b[1][0]-a[1][0])[0];
-      if(mid>LATE_MS&&worst&&!(now-rest<SETTLE_MS&&now>=rest)){muted.set(worst[0],now+MUTE_MS);rest=now;sync();} // rest: what was already on its way still comes in late
-      look=now;heard=new Map();delays=[];
+      if(delays.length>=3)feed.setLag?.(delays.sort((a,b)=>a-b)[delays.length>>1]);
+      look=now;delays=[];
     }
     for(const t of trades)delays.push(now-t.time);
-    if(mint){const h=heard.get(mint)??[0,0];h[0]++;h[1]+=trades.length;heard.set(mint,h);} // no mint: a message of a watch that is closed
   }
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
   const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,talks:true,onState:(up,why)=>feed.setLink('portal',up,why),
@@ -216,10 +211,8 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],a
   function sync(){
     feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
-    if(!thin())muted.clear();
-    for(const [m,t] of muted)if(!(t>Date.now()&&t-Date.now()<=MUTE_MS))muted.delete(m);
-    const alone=apart(),quiet=new Set(muted.keys()),wish=room?[...alone,...extra()].filter(m=>!quiet.has(m)):[],mine=[held(),...also()],over=new Set(wish.filter(m=>!mine.includes(m)&&(alone.includes(m)||feed.quote(m)?.cap>PRIO_CAP.max*(above.has(m)?.7:1))).slice(0,room));above=over; // .7: a coin that moves around the limit does not change places each time
-    const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held(),new Set([...over,...quiet]))]); // held coins first: a server may refuse the last ones
+    const alone=apart(),wish=room?[...alone,...extra()]:[],mine=[held(),...also()],over=new Set(wish.filter(m=>!mine.includes(m)&&(alone.includes(m)||feed.quote(m)?.cap>PRIO_CAP.max*(above.has(m)?.7:1))).slice(0,room));above=over; // .7: a coin that moves around the limit does not change places each time
+    const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held(),over)]); // held coins first: a server may refuse the last ones
     more=new Set([...over,...wish].filter(m=>!want.has(m)).slice(0,room));for(const m of more)want.add(m);
     for(const [m,s] of subs){
       if(want.has(m))continue;
@@ -252,10 +245,10 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],a
       if(m.method!=='logsNotification')return;
       const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
       feed.touch();
-      if(!v||v.err||typeof v.signature!=='string'){hear(mint,[]);return;}
+      if(!v||v.err||typeof v.signature!=='string'){time([]);return;}
       // The trade is in the logs: Pump prints a TradeEvent. Only events printed by the Pump program count, the mint is the one
       // inside the event (not the coin we subscribed to), and each event is keyed by signature + position.
-      const {trades,refused}=parseLogs(v.logs,v.signature);hear(mint,trades);
+      const {trades,refused}=parseLogs(v.logs,v.signature);time(trades);
       for(const r of refused)feed.refuse?.(r);
       for(const t of trades){
         if(feed.ingest(t))onTrade?.(t.mint);
