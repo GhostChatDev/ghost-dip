@@ -1,23 +1,29 @@
-// The rule test: a second paper account that finds its own coins with the owner's new rules (2026-12-25), beside the first account and with
-// its own practice money. Same scans, same price offers, same safety checks. Paper only: it never counts for the lock on real money, and
-// nothing here changes a rule. The first account always goes first (its own look in engine.mjs, extra places in net.mjs, empty room in radar.mjs).
+// The rule test: a second paper account with its own practice money, beside the first account. Since 2026-12-25 it buys the bigger coins of
+// market.mjs (the owner's choice): the first try with $4k to $20k lost, and its trades stay saved in state.past. Paper only: it never counts for
+// the lock on real money, and nothing here changes a rule of the first account, which always goes first.
 import {PAPER,rollover} from './strategy.mjs';
 import {shadowBook} from './engine.mjs';
 import {closedTrades} from './learn.mjs';
 import {heldOf} from './held.mjs';
+import {LIQ} from './market.mjs';
 
 // dayLossUsd: as the other practice accounts (testbooks.mjs). With $2 it would stop after two or three losses of 15% and show nothing.
-export const WIDE=Object.freeze({...PAPER,capMin:4000,capMax:20000,takeProfitPct:30,stopLossPct:15,dayLossUsd:10});
+export const WIDE=Object.freeze({...PAPER,capMin:60000,capMax:300000,exitCap:1e9,takeProfitPct:15,stopLossPct:8,timeMs:7200000,dayLossUsd:10});
 export const TRADERS=20,GOAL=200; // different wallets that bought or sold in the last 5 minutes; finished trades in each account before a verdict
-const ALL_REST=15000,REST=45000,WINDOW=300000;
+const ALL_REST=15000,REST=45000,VERSION=2;
+// The saved account. One that was made with other rules is put away with its trades, and the count starts again.
+export function account(state,key,now){
+  const was=state[key];if(was&&was.v!==VERSION){(state.past??=[]).push({key,until:now,...was});delete state[key];}
+  return state[key]??={v:VERSION,since:now,book:shadowBook(state.paper)};
+}
 
 // quotes(q,usd) = its own price questions. calm() = the first account and the coin finder do not need Jupiter right now. save() = after a buy or a sale.
-// feed() = the live feed or null. traders(mint) = Jupiter's count or null: the live link misses some trades, so the higher number counts.
-export function createWide({state,feed,traders=()=>null,quotes=null,calm=()=>true,save=()=>{},now=()=>Date.now()}){
-  state.wide??={since:now(),book:shadowBook(state.paper)};
+// market = where its coins and prices come from (market.mjs).
+export function createWide({state,market,quotes=null,calm=()=>true,save=()=>{},now=()=>Date.now()}){
+  account(state,'wide',now());
   const resting=new Map();let until=0;
-  const people=mint=>{const t=now(),seen=new Set((feed()?.trades(mint)??[]).filter(x=>t-x.time<=WINDOW).map(x=>x.wallet)).size;return Math.max(seen,traders(mint)??0);};
-  return {people,calm,book:state.wide.book,rules:WIDE,quotes,save,job:null,
+  const people=mint=>market?.traders(mint)??0;
+  return {market,people,calm,book:state.wide.book,rules:WIDE,quotes,save,job:null,
     // Why this account may not buy the coin now, or null.
     no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':people(mint)<TRADERS?'fewer than '+TRADERS+' different traders':null,
     // May it ask for a price in this look? Asked once, before the look: its own questions must not stop its own buy halfway.
@@ -49,7 +55,7 @@ export function wideView(state){
     say=better(a.pct,b.pct,'The new rules')+(b.row.net>0?' They made a profit so far.':' They made no profit so far.');
   }
   return {since:w.since,goal:GOAL,now:a.row,next:b.row,say,
-    rules:{now:text(PAPER),next:text(WIDE)+' · '+TRADERS+' different traders'},
+    rules:{now:text(PAPER),next:text(WIDE)+' · '+TRADERS+' different traders · $'+LIQ/1000+'k liquidity'},
     rows:b.list.slice(-5).reverse().map(t=>({mint:t.mint,out:t.out,pct:r2(t.pct),net:r2(t.net),why:t.why}))};
 }
 const text=r=>'$'+r.capMin/1000+'k to $'+r.capMax/1000+'k · sell at +'+r.takeProfitPct+'% or -'+r.stopLossPct+'%';

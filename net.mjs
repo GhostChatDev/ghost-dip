@@ -147,6 +147,11 @@ const noTrade=logs=>Array.isArray(logs)&&logs.length>0&&logs.every(l=>typeof l==
 // all, and a pause of 10 s after a refusal or no answer (that is not counted as a try). At most 20 transactions in 10 s: the free server allows
 // 40, and the check before a buy needs the rest. last = the memory between the rounds. Returns the coin it worked on, or null.
 // How many tokens of the coin the creator's wallet holds now, read from the chain. null = no answer. For the coin finder, when Jupiter does not answer.
+// One question to the public Solana server (follow.mjs).
+export async function solanaRpc(method,params,{fetchFn=fetch,http=URLS.rpcHttp}={}){
+  const r=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6000),body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),d=r.ok?await r.json():null;
+  if(!d||d.error)throw Error('no answer');return d.result;
+}
 export async function creatorTokens(mint,creator,{fetchFn=fetch,http=URLS.rpcHttp}={}){
   if(!creator)return null;
   try{

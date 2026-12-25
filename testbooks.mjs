@@ -22,9 +22,10 @@ export async function exitTests(tests,feed,mint,running){
   for(const {book,rules} of tests)try{if(await exitFromTrade(book,feed,mint,running,rules,true))sold=true;}catch{} // the next scan retries
   return sold;
 }
+// The coins of the rule test and the AI account are not here: market.mjs has their prices.
 // Every coin a paper book holds, each once, without the paper book's first coin (that one has a watch slot of its own). The paper book's
 // own second and third coin come first.
-export const otherCoins=state=>[...new Set([state.paper,state.rules,state.wide?.book,state.brain?.book,...Object.values(state.tests?.books??{})].flatMap(b=>heldMints(b)))]
+export const otherCoins=state=>[...new Set([state.paper,state.rules,...Object.values(state.tests?.books??{})].flatMap(b=>heldMints(b)))]
   .filter(m=>m!==state.paper.pos?.mint);
 // DEX Screener prices for the held coins with no feed price from the last 5 seconds. A failed request keeps the last rows of
 // those coins; a row older than 12 seconds is never traded on (valid() in strategy.mjs). A coin that needs no backup price keeps none.
