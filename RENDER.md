@@ -19,7 +19,7 @@ The AI in plain words:
 - The AI is switched on by the server settings (`GHOST_AI=on` in `render.yaml`). It is paper money only: `TRADING_MODE=paper`.
 - The AI answers only when its key is set in the Render dashboard (`OPENROUTER_API_KEY`). With no key, a failed call or a charge the provider did not report, a bot that must ask the AI makes no buy and the desk card says why (the paper bot does not have to ask it, see the AI team below).
 - What the AI costs: the paper bot asks the cheap questions first and pays for one small web search last, only for a coin that passed them. A coin that the search cleared is not searched again for 30 minutes. The Bot status card says what today's web searches and quick checks cost.
-- The daily AI limit is `AI_DAILY_USD`: $5 in `render.yaml` since 2026-12-24 (the owner's choice), $0.50 when it is not set or cannot be read. It is the most the AI may spend, not what it will spend. It is read at every start, so a change in Render works after a restart. The spend resets every day (UTC), and today's spend shows on the desk.
+- The daily AI limit is `AI_DAILY_USD`: $10 in `render.yaml` since 2026-12-25 (the owner's choice), $0.50 when it is not set or cannot be read. It is the most the AI may spend, not what it will spend. It is read at every start, so a change in Render works after a restart. The spend resets every day (UTC), and today's spend shows on the desk.
 
 Leaving the page, and restarts:
 - The bot runs on the server. It goes on trading on paper when you close the page or lock your phone.
@@ -33,6 +33,8 @@ The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
 - DeepSeek looks at each open trade every 15 seconds (HOLD or SELL) and writes one lesson when it is over.
 - Autopilot: after every 10 finished trades, at most 6 times a day, Grok writes a short plan from the counted results. Both models use it in their next questions, and the desk shows how the trades went since.
 - All of it is advice. It never buys, sells, changes a rule or touches real money. It shares the daily limit above.
+
+The rule test (paper only): a second practice account buys its own coins with other rules: $4k to $20k, at least 20 different traders in 5 minutes, sell at +30% or -15%. The first account always goes first. The "Rule test" card compares both and says nothing is better before 200 finished trades in each. The new account stops for the day after losing $10 of practice money (the first one after $2). It never counts for the lock on real money.
 
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.

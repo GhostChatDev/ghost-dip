@@ -5,14 +5,16 @@ import {address,PAPER} from './strategy.mjs';
 
 const ASK='https://api.jup.ag/tokens/v2/search?query=';
 // One question every 4 s (2 s for a coin that waits for its proof): without a key Jupiter allows about 5 in 10 s, and the price offers need some of them.
-export const GAP_MS=4000,URGE_MS=2000,REST_MS=15000,MOST=100,OLD_MS=3600000,PLACES=16;
+export const GAP_MS=4000,URGE_MS=2000,REST_MS=15000,MOST=100,OLD_MS=3600000,PLACES=16,EXTRA=6;
 const BUSY={capMin:5000,capMax:PAPER.capMax,buys:8}; // a little before the buy rules, so the live trades flow when the coin gets there
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
 // feed: births() and setKept() in feed.mjs. on() = the paper bot runs. quiet() = the bot asks Jupiter for a price right now.
 // chain(mint,creator) = how many tokens the creator holds, from the Solana chain (net.mjs): asked for one coin at a time, and only when Jupiter does not answer.
+// also = {capMin,capMax}: the sizes of the second paper account (wide.mjs). Its coins (spare) stand on extra places of the live link, and only
+// fill the room that a question has left.
 // count = {day,seen,near,ok} in the saved state: how far the coins of today got.
-export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>false,count={},chain=null,now=()=>Date.now()}){
+export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>false,count={},chain=null,also=null,now=()=>Date.now()}){
   const seen=new Map(),urged=new Set();let last=-Infinity,rest=0,why='',busy=false,chainAt=-Infinity,reading=false; // seen: mint -> {at,cap,busy,near,ok}
   const tally=k=>{const d=new Date(now()).toISOString().slice(0,10);if(count.day!==d)Object.assign(count,{day:d,seen:0,near:0,ok:0});count[k]++;};
   // How overdue a coin is: a busy one and one in its first minute each time (a hot coin is in the buy range after 10 to 40 s), a new one every 10 s, one
@@ -34,7 +36,7 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       const live=cap>=BUSY.capMin&&cap<=BUSY.capMax&&buys>=BUSY.buys&&buys>=sells;
       if(!c.near&&live&&cap>=PAPER.capMin&&buys>=15){c.near=true;tally('near');}
       if(c.near&&ok===true&&!c.ok){c.ok=true;tally('ok');}
-      Object.assign(c,{at,cap,buys,busy:live&&ok!==false});
+      Object.assign(c,{at,cap,buys,busy:live&&ok!==false,traders:num(s.numTraders),also:!!also&&!live&&ok!==false&&cap>=also.capMin&&cap<=also.capMax&&buys>=BUSY.buys&&buys>=sells});
     }
   }
   // True when the chain answered. No tokens in the first 20 s may only mean that the server has not seen the launch yet.
@@ -44,9 +46,11 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
     if(num(n)===null)return false;
     feed.setKept({mint,creator:b.creator,tokens:n===0&&t-b.at<20000?null:n,at:t});return true;
   }
-  const hot=()=>on()?[...seen].filter(([,c])=>c.busy&&now()-c.at<30000).sort((a,b)=>b[1].buys-a[1].buys).slice(0,PLACES).map(x=>x[0]):[];
+  const most=(k,n)=>[...seen].filter(([,c])=>c[k]&&now()-c.at<30000).sort((a,b)=>b[1].buys-a[1].buys).slice(0,n).map(x=>x[0]);
+  const hot=()=>on()?most('busy',PLACES):[];
   return {
-    hot,
+    hot,spare:()=>on()?most('also',EXTRA):[],
+    traders(mint){const c=seen.get(mint);return c&&now()-c.at<60000?c.traders??null:null;}, // different wallets in 5 minutes, as Jupiter counts them
     // A coin that fits every rule and only waits for its proof: the next question is about it, and comes sooner.
     urge(mint){urged.delete(mint);urged.add(mint);if(urged.size>20)urged.delete(urged.values().next().value);},
     // One question about up to 100 coins, when it is time for one. true = asked and answered.
@@ -59,7 +63,9 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       const list=[],births=feed.births();for(const m of seen.keys())if(!births.has(m))seen.delete(m);
       for(const [mint,b] of births){const age=t-b.at;if(age>OLD_MS){seen.delete(mint);continue;}const d=due(seen.get(mint),age,t);if(d>=1||urged.has(mint))list.push([mint,urged.has(mint)?Infinity:seen.get(mint)?.busy?1e9:d]);}
       if(!list.length)return false;
-      const mints=list.sort((a,b)=>b[1]-a[1]).slice(0,MOST).map(x=>x[0]);urged.clear();busy=true;
+      const mints=list.sort((a,b)=>b[1]-a[1]).slice(0,MOST).map(x=>x[0]);
+      for(const [m,c] of seen)if(c.also&&t-c.at>=GAP_MS&&mints.length<MOST&&!mints.includes(m))mints.push(m);
+      urged.clear();busy=true;
       try{
         const rows=await ask(mints);if(!rows)return false;
         read(rows,t);for(const m of mints){const c=seen.get(m);if(!c)seen.set(m,{at:t});else c.at=t;} // not listed yet: it waits its turn like the others

@@ -40,7 +40,7 @@ export const aiDay=()=>new Date().toISOString().slice(0,10);
 const usdSetting=raw=>{const v=String(raw??'').replace(/^[\s"'$\u2018-\u201f]+|[\s"'$\u2018-\u201f]+$/g,''),n=Number(v);return v!==''&&n>=0&&Number.isFinite(n)?n:NaN;};
 // `limit` on the book, else AI_DAILY_USD on the server, else the old $0.10 cap (an old saved state).
 export const aiLimitOf=o=>{const n=o?.limit??usdSetting(process.env.AI_DAILY_USD);return Number.isFinite(n)&&n>=0?n:0.10;};
-// Every start: the daily limit comes from the server (AI_DAILY_USD, $5 in render.yaml, $0.50 when it is not set), so a change on Render works next start.
+// Every start: the daily limit comes from the server (AI_DAILY_USD, $10 in render.yaml, $0.50 when it is not set), so a change on Render works next start.
 export function aiStartLimit(ai,env=process.env){const n=usdSetting(env.AI_DAILY_USD);ai.limit=Number.isFinite(n)?n:0.5;return ai.limit;}
 // The all-time AI cost never resets (the profit figures and the live gate use it). Old books start from their log.
 export function aiTotal(ai){if(!Number.isFinite(ai.total))ai.total=(ai.log??[]).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0);return ai.total;}

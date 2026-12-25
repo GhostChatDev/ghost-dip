@@ -12,23 +12,23 @@ const HOST='https://api.jup.ag/',CHECK=HOST+'price/v3?ids=So11111111111111111111
 // state(): 'unset', 'broken' (it cannot be a key), 'unknown' (not tried yet, or no answer), 'ok' or 'refused' (Jupiter said no).
 export function jupiter({raw,api=(...a)=>fetch(...a)}={}){
   const clean=ownerAddress(raw),key=/^[\x21-\x7e]+$/.test(clean)?clean:'';
-  let state=!clean?'unset':key?'unknown':'broken',offerAt=0,calls=[]; // offerAt = when a price offer was last asked for
-  const count=()=>{const now=Date.now();calls=[...calls.filter(t=>t<=now&&now-t<60000),now];};
+  let state=!clean?'unset':key?'unknown':'broken',offerAt=0,calls=[],aside=[]; // offerAt = when a price offer was last asked for
+  const lately=(l,ms)=>{const now=Date.now();return l.filter(t=>t<=now&&now-t<ms);},count=side=>{if(side)aside=[...lately(aside,60000),Date.now()];else calls=[...lately(calls,60000),Date.now()];};
   const withKey=o=>({...o,headers:{...o?.headers,'x-api-key':key}}),no=r=>r.status===401||r.status===403;
   return {
     key,state:()=>state,offerAt:()=>offerAt>Date.now()?0:offerAt, // a clock that was set back
-    recent:()=>{const now=Date.now();return calls.filter(t=>t<=now&&now-t<10000).length;}, // questions to Jupiter in the last 10 s: without a key it takes about 5
+    recent:(all=false)=>lately(all?[...calls,...aside]:calls,10000).length, // questions to Jupiter in the last 10 s: without a key it takes about 5
    
     // For the paper bot's price offers. With a key Jupiter counts the calls of this account; without one it counts all calls that come
     // from the server's address. A key that is refused or busy must never stop the paper bot: the same question goes once without it.
-    async fetch(url,o){
-      if(String(url).startsWith(HOST+'swap/'))offerAt=Date.now();
-      if(String(url).startsWith(HOST))count();
+    async fetch(url,o,side=false){ // side = for the second paper account: the coin finder does not stop for it
+      if(!side&&String(url).startsWith(HOST+'swap/'))offerAt=Date.now();
+      if(String(url).startsWith(HOST))count(side);
       if(!key||state==='refused'||!String(url).startsWith(HOST))return api(url,o);
       const r=await api(url,withKey(o));
       if(r.ok)state='ok';
       if(!no(r)&&r.status!==429)return r;
-      count();const plain=await api(url,o);if(no(r)&&plain.ok)state='refused'; // a no to everybody says nothing about the key
+      count(side);const plain=await api(url,o);if(no(r)&&plain.ok)state='refused'; // a no to everybody says nothing about the key
       return plain;
     },
     // Does Jupiter know this key? Asks one price, never an order.
