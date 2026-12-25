@@ -79,7 +79,7 @@ test('T9. one early trade that never arrived is read from the chain by itself, b
   const {f,logs}=gapped(),c=chain(logs),last=new Map();assert.equal(f.safetyOf(A).creatorSold,null);
   assert.equal(await repairGaps(f,{...c,...quick,last}),null,'first the trade gets a moment to arrive');shift=2000;
   assert.equal(await repairGaps(f,{...c,...quick,last}),A);assert.equal(f.safetyOf(A).creatorSold,false);assert.equal(c.asked.filter(m=>m==='getTransaction').length,1);
-  assert.equal(await repairGaps(f,{...c,...quick,last}),null,'nothing left to repair');assert.match(src('runner.mjs'),/repairGaps\(/);
+  assert.equal(await repairGaps(f,{...c,...quick,last}),null,'nothing left to repair');assert.doesNotMatch(src('runner.mjs'),/repairGaps/,'the practice accounts trade bigger coins now: nobody waits for the repair');
 });
 test('T10. the repair stays calm: a refusal pauses it, a coin that cannot be repaired is not asked about all the time, and a missed creator sale is found',async t=>{
   const real=Date.now;let shift=2000;const {f,logs}=gapped();Date.now=()=>real()+shift;t.after(()=>{Date.now=real;});
@@ -145,8 +145,8 @@ test('T21. a very busy coin with one missed trade can still be repaired after 60
   const real=Date.now;let shift=2000;const {f,logs}=gapped(65,2);Date.now=()=>real()+shift;t.after(()=>{Date.now=real;});
   await repairGaps(f,{...chain(logs),...quick,last:new Map()});assert.equal(f.safetyOf(A).creatorSold,false);
 });
-test('T22. a creator sale that the repair finds is acted on at once, as for every trade; the rule line is not shown while the bot is stopped',()=>{
-  assert.match(src('runner.mjs'),/repairGaps\(feed,\{last\}\)\.then\(m=>m&&feed\.quote\(m\)\?\.priceAt>Date\.now\(\)-12000&&onTrade\(m\)\)/,'but never at a price older than 12 seconds');assert.match(src('runner.mjs'),/live\|\|botOn\|\|!running\?''/);
+test('T22. a new price is acted on at once in every practice account; the rule line is not shown while the bot is stopped',()=>{
+  assert.match(src('runner.mjs'),/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*exitFromTrade\(w\.book,market,mint/,'every new price of a bigger coin is acted on at once');assert.match(src('runner.mjs'),/live\|\|botOn\|\|!running\?''/);
 });
 test('T23. a recording of "yes, the price moved, bought on the next scan" is replayed as the same buy at the same time and price',async t=>{
   const T0=Date.parse('2026-12-20T10:00:00Z'),real=Date.now;let now=T0;Date.now=()=>now;t.after(()=>{Date.now=real;});

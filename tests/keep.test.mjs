@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {book,day} from '../strategy.mjs';
@@ -36,8 +36,8 @@ test('K2. the reasons for "Why no buy today" are still there after a restart; ye
   s=await server(t,newDir(t,{why:'broken'}));assert.match((await s.post('/status')).whyNot,/no coin got that far yet/);
 });
 test('K3. the bot goes on scanning with nobody on the page',async t=>{
-  const dir=newDir(t);await server(t,dir,{GHOST_RECORD:'on',NET:'empty'}); // from here on nothing is asked: no page is open
-  const scans=()=>{try{return readEvents(join(dir,'record')).filter(e=>e.type==='tick').length;}catch{return 0;}};
+  const dir=newDir(t);await server(t,dir,{NET:'empty'}); // from here on nothing is asked: no page is open
+  const at=new Set(),look=setInterval(()=>{try{at.add(statSync(join(dir,'state.json')).mtimeMs);}catch{/* being written */}},20);t.after(()=>clearInterval(look));const scans=()=>at.size; // every scan saves the state
   await sleep(1000);const was=scans();await sleep(6500);assert.ok(scans()>=was+3,was+' -> '+scans());
 });
 

@@ -58,7 +58,7 @@ export function createBrain({state,market,quotes=null,calm=()=>true,save=()=>{},
 // The third row of the rule test card.
 export function brainView(state){
   const s=state.brain;if(!s)return null;rollover(s.book);
-  const a=stats(s.book,s.since,BRAIN),y=stats(state.paper,s.since,{}),early=a.pct.length<GOAL||y.pct.length<GOAL;
+  const a=stats(s.book,s.since,BRAIN),y=stats(state.paper,Math.max(s.since,state.big?.since??0),{}),early=a.pct.length<GOAL||y.pct.length<GOAL;
   return {since:s.since,row:a.row,usd:Math.round(s.usd*1000)/1000,
     say:(early?`The AI account: ${a.pct.length} of ${GOAL} finished trades.`:'The AI account: '+better(y.pct,a.pct,'It')+(a.row.net-s.usd>0?' It made a profit after its AI cost.':' It made no profit after its AI cost.'))+' Grok decides what to buy and DeepSeek when to sell.',
     picks:s.picks.slice(-4).reverse().map(p=>({mint:p.mint,at:p.at,like:p.like??null,score:p.score??null,why:p.said?p.why:Date.now()-p.at<120000?'Asking now':'No answer',bought:!!p.bought}))};

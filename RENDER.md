@@ -34,11 +34,13 @@ The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
 - Autopilot: after every 10 finished trades, at most 6 times a day, Grok writes a short plan from the counted results. Both models use it in their next questions, and the desk shows how the trades went since.
 - All of it is advice. It never buys, sells, changes a rule or touches real money. It shares the daily limit above.
 
-The rule test (paper only): a second practice account buys bigger coins: $60k to $300k, at least $20k of liquidity, 20 different traders in 5 minutes. It buys when the liquidity grew by 2% or more in 5 minutes with at least 5 more buyers than sellers, or when a wallet you follow bought the coin in the last 10 minutes. It never buys a coin that can be printed or frozen, or that few wallets own. It sells at +15% or -8%, after 2 hours, or when the liquidity is gone. The first account keeps its own small coins and rules. The "Rule test" card compares them and says nothing is better before 200 finished trades in each. The account stops for the day after losing $10 of practice money. The trades of the first try ($4k to $20k) stay saved, and the count started again. It never counts for the lock on real money.
+Your own practice account (paper only) buys bigger coins: $60k to $300k, at least $20k of liquidity, 20 different traders in 5 minutes. It buys when the liquidity grew by 2% or more in 5 minutes with at least 5 more buyers than sellers, or when a wallet you follow bought the coin in the last 10 minutes. It never buys a coin that can be printed or frozen, that few wallets own, or that costs over 3% to buy and sell again. It sells at +15% or -8%, after 2 hours, or when the liquidity is gone. It holds 3 coins at most and stops for the day after losing $10 of practice money. After a stop the loss is a bit more than 8%, because of the fees. The trades of before the change stay saved.
 
-Followed wallets: add them on the "Smart wallets" card. The two test accounts look at them also when the switch is off. The switch itself only changes the first account.
+Real money still uses the old rules for small coins ($8k to $15k). Practice trades with bigger coins say nothing about those, so they do not open the lock on real money.
 
-The AI account (paper only): a third practice account with the same coins and limits, where the AI decides. Grok is asked before a buy, and only a LIKE lets it buy. DeepSeek's SELL sells at once. Its questions use at most 60% of `AI_DAILY_USD`, spread over the day. The all-time AI cost, which the lock on real money looks at, includes them.
+Followed wallets: add them on the "Smart wallets" card. The practice accounts look at them also when the switch is off. With the switch on, your account only buys what one of them bought.
+
+The AI account (paper only): a second practice account with the same coins and limits, where the AI decides. Grok is asked before a buy, and only a LIKE lets it buy. DeepSeek's SELL sells at once. Its questions use at most 60% of `AI_DAILY_USD`, spread over the day. The "Rule test" card shows both accounts. The all-time AI cost, which the lock on real money looks at, includes them.
 
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.

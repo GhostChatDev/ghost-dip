@@ -1,6 +1,7 @@
 // The journal and "What we learned" on the desk: the saved paper trades, read back in plain words.
 // Pure code. It only READS the paper book, the rules-only book, the test books and the AI answers. It never changes a rule, a book or a
 // setting, never calls the network, and no trading code loads it. A line that is broken or has no partner is left out, never guessed.
+import {WIDE} from './bigrules.mjs';
 import {RULES} from './strategy.mjs';
 import {inPairs} from './held.mjs';
 
@@ -26,8 +27,9 @@ function read(log){
 }
 export const closedTrades=log=>read(log).closed;
 
-const whyText=w=>w==='profit'?'reached the +'+RULES.takeProfitPct+'% target':w==='stop'?'fell '+RULES.stopLossPct+'% (stop)':w==='time'?RULES.timeMs/MIN+' minutes were over'
-  :w==='market cap'?'the coin grew past $'+RULES.exitCap/1000+'k':typeof w==='string'&&w?w:'no reason saved';
+// Each trade by the rules it was made with: small coins, or the bigger ones (bigrules.mjs).
+const whyText=(w,cap)=>{const r=cap>RULES.exitCap?WIDE:RULES,min=r.timeMs/MIN;return w==='profit'?'reached the +'+r.takeProfitPct+'% target':w==='stop'?'fell '+r.stopLossPct+'% (stop)':w==='time'?(min>=120?min/60+' hours':min+' minutes')+' were over'
+  :w==='market cap'?'the coin grew past $'+RULES.exitCap/1000+'k':typeof w==='string'&&w?w:'no reason saved';};
 const total=list=>({closed:list.length,wins:list.filter(t=>t.net>0).length,net:r6(list.reduce((n,t)=>n+t.net,0))});
 // Mean and noise of the profit in percent, so a trade with more money in it does not weigh more.
 function spread(list){
@@ -37,12 +39,12 @@ function spread(list){
 const score=(gap,se2)=>Math.abs(gap)<1e-6?0:se2>0?gap/Math.sqrt(se2):Math.sign(gap)*Infinity;
 const pc=n=>(n<0?'-':'+')+Math.abs(n).toFixed(1)+'%';
 
-const CAPS=[[0,10000,'$8k to $10k'],[10000,12000,'$10k to $12k'],[12000,Infinity,'$12k to $15k']];
+const CAPS=[[0,10000,'$8k to $10k'],[10000,12000,'$10k to $12k'],[12000,45000,'$12k to $15k'],[45000,100000,'$60k to $100k'],[100000,200000,'$100k to $200k'],[200000,Infinity,'$200k to $300k']];
 const RISES=[[-Infinity,15,'up less than 15%'],[15,40,'up 15% to 40%'],[40,100,'up 40% to 100%'],[100,Infinity,'up more than 100%']];
 const bands=(list,key,set)=>set.map(([lo,hi,name])=>({name,list:list.filter(t=>Number.isFinite(t.at?.[key])&&t.at[key]>=lo&&t.at[key]<hi)})).filter(g=>g.list.length);
 
 function groupsOf(closed){
-  const exits=new Map();for(const t of closed){const k=whyText(t.why),l=exits.get(k);if(l)l.push(t);else exits.set(k,[t]);}
+  const exits=new Map();for(const t of closed){const k=whyText(t.why,t.at?.cap),l=exits.get(k);if(l)l.push(t);else exits.set(k,[t]);}
   return [
     {id:'exit',title:'Why it sold',rows:[...exits].map(([name,list])=>({name,list})).sort((a,b)=>b.list.length-a.list.length)},
     {id:'cap',title:'Size of the coin when bought',rows:bands(closed,'cap',CAPS)},
@@ -97,7 +99,7 @@ export function learnView(state){
   return {
     journal:{...total(closed),fees:r6(closed.reduce((a,t)=>a+t.fees,0)),
       open:opens.length?item(opens.at(-1)):null,opens:opens.map(item), // open = the newest one
-      rows:closed.slice(-NEWEST).reverse().map(t=>({mint:t.mint,in:t.in,out:t.out,held:t.held,cost:t.cost,net:t.net,pct:t.pct,cap:t.at?.cap??null,why:whyText(t.why),ai:aiOf(t)}))},
+      rows:closed.slice(-NEWEST).reverse().map(t=>({mint:t.mint,in:t.in,out:t.out,held:t.held,cost:t.cost,net:t.net,pct:t.pct,cap:t.at?.cap??null,why:whyText(t.why,t.at?.cap),ai:aiOf(t)}))},
     learned:{closed:n,need:n<FIRST_LOOK?FIRST_LOOK:GOOD_LOOK,say,tips,refused:refusedOf(state,asked),
       groups:groups.map(g=>({id:g.id,title:g.title,rows:g.rows.map(r=>({name:r.name,...total(r.list)}))}))}
   };

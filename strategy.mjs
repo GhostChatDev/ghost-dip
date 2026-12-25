@@ -185,14 +185,23 @@ export async function jupQuote({mint,usd,solUsd,api=fetch}){
     return {at:Date.now(),buy:{price:usd/tokens,router:buy.router},sell:{price:back/tokens,router:sell.router}};
   }catch{return null;}
 }
+// One question only: the USD price a sale of about `usd` dollars of the coin gets now, or null. For the coins the practice accounts hold.
+export async function jupBid({mint,price,usd,solUsd,api=fetch}){
+  if(!address(mint)||!positive(price)||!positive(usd)||!positive(solUsd))return null;
+  try{
+    const amount=Math.round(usd/price*1e6),d=await request(JUP+'?'+new URLSearchParams({inputMint:mint,outputMint:WSOL,amount:String(amount)}),{},api),p=Number(d?.outAmount)/1e9*solUsd/(amount/1e6);
+    return positive(p)?p:null;
+  }catch{return null;}
+}
 // Every paper fill of every paper book is made here. The day is checked first: a sale on a trade can come before the first scan after
 // midnight UTC, and it must count for the day it is made on.
 function paper(b,q,side,reason,r=RULES,quotes=null){
   rollover(b);
-  const buy=side==='buy',price=buy&&quotes?quotes.buy.price:q.price*(buy?1.01:0.99);
+  // q.sell = what Jupiter offers for the coin right now: like a quoted buy, the pool fee is in it already.
+  const buy=side==='buy',bid=!buy&&positive(q.sell),price=buy&&quotes?quotes.buy.price:bid?q.sell:q.price*(buy?1.01:0.99);
   const gross=buy?stakeUsd(b,r):price*b.pos.qty;
-  // 2.25% = the pool fee and 1% on top. A quoted buy has the pool fee in its price; a market price (every sale, replay) does not.
-  const fee=gross*(buy&&quotes?0.0225-POOL_FEE:0.0225)+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
+  // 2.25% = the pool fee and 1% on top. A quoted buy has the pool fee in its price; a market price (a sale without an offer, replay) does not.
+  const fee=gross*(buy&&quotes||bid?0.0225-POOL_FEE:0.0225)+0.02,qty=buy?(gross-fee)/price:b.pos.qty;
   if(!positive(qty)||!positive(gross))throw Error('Invalid fill');
   const time=Date.now();
   if(buy){b.cash-=gross;b.pos={mint:q.mint,time,qty,price,cost:gross,...(quotes?{quotes}:{})};}
@@ -235,7 +244,7 @@ export const freshPrice=(q,now=Date.now())=>Number.isFinite(q?.priceAt)&&q.price
 // Why a held coin should be sold at this quote, or null. Same rules for the 15 s loop and for every trade.
 export function exitReason(b,q,live=false,r=RULES){
   const p=b.pos;
-  const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:q.price*p.qty*0.99*0.9775-0.02-p.cost;
+  const net=live?(q.native*p.qty*0.96-p.cost)*q.price/q.native:(positive(q.sell)?q.sell*0.99:q.price*0.99*0.9775)*p.qty-0.02-p.cost;
   const stop=Number.isFinite(r.stopLossPct)?r.stopLossPct:RULES.stopLossPct; // one stop: 8%; the old 12% never decides an exit
   const up=p.price>0?(q.price/p.price-1)*100:0;
   // Sell from +20%. A 1e-9 cushion covers the float miss at exactly 20%. A jump past +80% still sells.

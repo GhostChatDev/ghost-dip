@@ -11,9 +11,9 @@ function daysLeft(times,left,now){
 }
 // asked = questions to the AI so far. closes, net = the closed paper trades and their profit after fees and AI cost. times = when each one closed,
 // oldest first. open = the lock on real money is open. lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null.
-// aiWhy, aiStatus = why the AI cannot be asked now, as on the Set-up card. real = 'usdc' or 'sol' while real money is on. armed = the server
+// aiWhy, aiStatus = why the AI cannot be asked now, as on the Set-up card. real = 'usdc' or 'sol' while real money is on. fits = real money trades by the rules that were tested. armed = the server
 // has all that real money needs. A step that was reached carries its time (at): the page writes the day by the owner's own clock.
-export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,asked,closes,net,times,open=false,lowered=null,real=null,armed=false,now=Date.now()}){
+export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,asked,closes,net,times,open=false,lowered=null,real=null,armed=false,fits=true,now=Date.now()}){
   const n=Math.max(0,num(closes)),sum=num(net),at=(Array.isArray(times)?times:[]).filter(Number.isFinite),passed=n>=GOAL&&sum>0;
   // The real USDC bot does not ask the AI. A refused key and no credit need the owner; the day limit and a busy AI end by themselves.
   const needs=aiUsed&&real!=='usdc',stuck=!needs?'':!aiFrom?'It needs an AI key: see the Set-up card.':aiWhy&&[401,402,403].includes(aiStatus)?aiWhy+'. See the Set-up card.':'';
@@ -27,9 +27,10 @@ export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,ask
     ['trades',GOAL+' trades: a real test',n>=GOAL,'Reached.',n+' of '+GOAL+'. Fewer trades can be luck.',GOAL],
     ['profit','A profit after all costs',passed,usd(sum)+' after fees and AI cost.',n>=GOAL?usd(sum)+' after '+n+' trades. The rules must get better first.':'Now '+usd(sum)+' after fees and AI cost. It counts at '+GOAL+' trades.'],
     // Only this step speaks of the lock: the private link does not get it.
-    ['real','You may switch on real money',passed,
+    ['real','You may switch on real money',passed&&(fits||!!real),
       real?'Real money is ON now.'+lose:armed?'Only you can do it, in the Bot card. Start small: you can lose all of it.':'The test is passed. Something is still missing for real money: see the Set-up card.'+lose,
       real?'Real money is ON now, but the goal of '+GOAL+' trades with a profit is not reached.'+lose
+        :!fits&&!open?'Real money stays locked: it still trades small coins, and these trades are with bigger coins. Its rules must change first.'
         :lowered===null?'Real money stays locked until then. Practice money cannot be lost, real money can.'
           :open?'You set your own limit of '+lowered+' trades, so the lock is open already. '+goal
             :'Your own limit opens the lock after '+lowered+' trades, also without a profit. '+goal]

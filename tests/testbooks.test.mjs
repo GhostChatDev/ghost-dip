@@ -5,7 +5,8 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {book,PAPER,liveGate,copyBuy} from '../strategy.mjs';
+import {book,liveGate,copyBuy} from '../strategy.mjs';
+import {WIDE} from '../bigrules.mjs';
 import {scanBoth,shadowBook,installClock} from '../engine.mjs';
 import {createFeed} from '../feed.mjs';
 import {startFeed} from '../net.mjs';
@@ -37,8 +38,8 @@ const sold=b=>b.log.filter(f=>f.side==='sell').map(f=>f.reason);
 test('T1. the settings: three extra books, a $10 daily loss each, every other rule the same, and nothing can change them',()=>{
   assert.deepEqual(TEST_BOOKS.map(t=>[t.name,t.rules.takeProfitPct,t.rules.stopLossPct]),[['+30/-10',30,10],['+40/-12',40,12],['+80/-20',80,20]]);
   for(const {rules} of TEST_BOOKS){
-    assert.deepEqual({...rules,takeProfitPct:20,stopLossPct:8},{...PAPER}); // the paper bot's own rules
-    assert.equal(rules.exitCap,35000);assert.equal(rules.timeMs,600000);
+    assert.deepEqual({...rules,takeProfitPct:15,stopLossPct:8},{...WIDE}); // the paper bot's own rules
+    assert.equal(rules.exitCap,1e9);assert.equal(rules.timeMs,7200000);
     assert.throws(()=>{rules.takeProfitPct=1;},TypeError);
   }
   assert.throws(()=>{TEST_BOOKS.push({});},TypeError);
@@ -69,11 +70,11 @@ test('T4. each book sells at its own stop',()=>run({},async m=>{
   await m.at(A,entry*0.805);assert.deepEqual(held(m),[null,null,A]);
   await m.at(A,entry*0.795);assert.deepEqual(held(m),[null,null,null]);
 }));
-test('T5. the $35k cap and the 10 minutes sell every book',async()=>{
+test('T5. a coin that grows is kept, and the 2 hours sell every book',async()=>{
   await run({},async m=>{await m.at(A,0.005);await m.at(A,0.005001);await m.at(A,0.0051,35000);
-    assert.deepEqual(held(m),[null,null,null]);for(const n of NAMES)assert.deepEqual(sold(m.of(n)),['market cap']);});
+    assert.deepEqual(held(m),[A,A,A],'no size limit on a sale any more');});
   await run({},async m=>{await m.at(A,0.005);await m.at(A,0.005001);
-    m.wait(590000);await m.at(A,0.0051);assert.deepEqual(held(m),[A,A,A]);
+    m.wait(7190000);await m.at(A,0.0051);assert.deepEqual(held(m),[A,A,A]);
     await m.at(A,0.0051);assert.deepEqual(held(m),[null,null,null]);for(const n of NAMES)assert.deepEqual(sold(m.of(n)),['time']);});
 });
 test('T6. a "no" from the AI, or a paper book that still holds a coin: no test book buys',async()=>{
@@ -194,13 +195,12 @@ test('T15b. backup prices: asked only for a held coin with no price from the las
   assert.deepEqual(await backupPrices([],feed,[{mint:B}],api),[],'the paper book holds it now: its own scan asks for the price');
   assert.deepEqual(await backupPrices([B],null,[],api),[{mint:B}],'no feed at all: DEX Screener is the only price');
 });
-test('T15c. the worker watches the other books only in paper mode, and asks for backup prices on its own timer',()=>{
+test('T15c. the worker watches the other books only in paper mode, and asks for the prices of their coins too',()=>{
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
-  assert.match(src,/const others=\(\)=>live\|\|botOn\?\[\]:otherCoins\(state\);/,'real money modes watch exactly the coins they watched before');
-  assert.match(src,/also:others\}/);
-  assert.match(src,/await scanBoth\(\{[^}]*tests,heldRows,shadow:state\.rules\}\)/,'the live scan gets the test books and the backup prices');
-  assert.match(src,/async function onTrade[\s\S]{0,400}\n  if\(live\|\|botOn\|\|!running\)return;[^\n]*\n[^\n]*\n  if\(await exitTests\(tests,feed,mint,\(\)=>running\)\)save\(\);/,'every trade reaches the test books, in paper mode only');
-  assert.match(src,/backupPrices\([^\n]*heldRows=rows;/,'the backup prices are kept');assert.match(src,/setInterval\([^\n]*backupPrices\(others\(\),feed/,'a slow AI answer in the scan never makes these prices old');
+  assert.match(src,/held:\(\)=>\(botOn\?state\.bot\.pos\?\.mint:null\)\?\?null\}/,'the feed of small coins keeps a place only for the real bot');
+  assert.match(src,/await scanBoth\(\{[^}]*tests,shadow:state\.rules\}\)/,'the live scan gets the test books');
+  assert.match(src,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*\.\.\.tests,brain\]/,'every new price reaches the test books, in paper mode only');
+  assert.match(src,/held:\(\)=>\[state\.paper,brain\.book,state\.rules,\.\.\.tests\.map\(t=>t\.book\)\]/,'and the coins they still hold are always asked for');
 });
 test('T16. saved state: an older one gets the books once with the paper book\'s money; a restart keeps them',()=>{
   const state={paper:{...book(40),pos:{mint:A,cost:5}}};

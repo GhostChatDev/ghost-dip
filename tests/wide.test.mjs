@@ -82,7 +82,7 @@ test('W10. the desk compares both accounts from the same day and calls nothing b
   const l=st(200,200);[l.paper.log,l.wide.book.log]=[l.wide.book.log,l.paper.log];assert.match(wideView(l).say,/clearly worse/);
 });
 test('W11. never for real money, never for a visitor, and it does not count for the lock on real money',()=>{
-  const r=src('runner.mjs');assert.match(r,/wide:live\|\|botOn\?null:wideView\(state\)/);assert.match(r,/liveGate\(state\.paper/);assert.doesNotMatch(src('wide.mjs'),/wallet\.mjs|usdcbot|botkey/);
+  const r=src('runner.mjs');assert.match(r,/wide:live\|\|botOn\?null:wideView\(state\)/);assert.match(r,/realGate\(state,/);assert.doesNotMatch(src('wide.mjs'),/wallet\.mjs|usdcbot|botkey/);
   assert.ok(!JSON.stringify(watchView({mode:'paper',running:true,wide:{secret:1}})).includes('secret'));
   assert.ok(!/state\.wide|wide\.mjs/.test(src('usdcbot.mjs')+src('strategy.mjs')));
 });
