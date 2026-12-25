@@ -97,16 +97,19 @@ export function aiFailed(ai,e,now=Date.now()){
   ai.fails=(ai.fails??0)+1;ai.off=true;
   ai.wait={until:now+(no&&e.status!==429?10:Math.min(10,2**(ai.fails-1)))*60000,status:e?.status??null,why:(no??'The AI did not answer')+'. No entry now; it tries again by itself within 10 minutes'};
 }
+// Nobody tells the cost of a cut-off call, so it is booked high: the most this step ever cost, at least 5 cents with a web search.
+// owed = the part the AI account (brain.mjs) still has to write down as its own.
+export function bookPending(ai){
+  if(!ai.pending)return;
+  const id=ai.pending.role,r=ROLES.find(x=>x.id===id),cost=Math.max(r&&!r.web?0.02:0.05,...(ai.log??[]).filter(x=>x?.role===id&&Number.isFinite(x.cost)).map(x=>x.cost));
+  aiTotal(ai);ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((ai.total+cost).toFixed(6));setAside(ai,cost);if(ai.pending.pick)ai.owed=(ai.owed??0)+cost;ai.pending=null;
+}
 // After the rest (or at once with `boot`: a restart, or a new key) the AI may be asked again. An unknown charge is booked
 // first, so the daily limit still holds. Call it only while no AI call is running.
 export function aiRetry(ai,{now=Date.now(),boot=false}={}){
   if(!ai.pending&&!ai.off)return false;
   if(!boot&&now<(ai.wait?.until??(ai.pending?.at??0)+60000))return false;
-  if(ai.pending){
-    // Nobody tells the cost of a cut-off call, so it is booked high: the most this step ever cost, at least 5 cents with a web search.
-    const id=ai.pending.role,r=ROLES.find(x=>x.id===id),cost=Math.max(r&&!r.web?0.02:0.05,...(ai.log??[]).filter(x=>x?.role===id&&Number.isFinite(x.cost)).map(x=>x.cost));
-    aiTotal(ai);ai.spent=Number((ai.spent+cost).toFixed(6));ai.total=Number((ai.total+cost).toFixed(6));setAside(ai,cost);ai.pending=null;
-  }
+  bookPending(ai);
   ai.off=false;ai.wait=null;if(boot){ai.fails=0;delete ai.failed;}return true;
 }
 // The owner's desk key makes room for the server's own key only when OpenRouter refused that very key (`asked` = the key used last).

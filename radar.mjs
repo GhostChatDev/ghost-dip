@@ -91,6 +91,6 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
 
 // How far the coins of today got, for the status card. log = the AI's answers: coins are counted, not questions.
 export function radarLine(count,log,day){
-  const c=count?.day===day?count:{},asked=new Set(log.filter(x=>x.role&&new Date(x.at??x.time).toISOString().slice(0,10)===day).map(x=>x.mint??x.at??x.time)).size;
+  const c=count?.day===day?count:{},asked=new Set(log.filter(x=>x.role&&!x.pick&&new Date(x.at??x.time).toISOString().slice(0,10)===day).map(x=>x.mint??x.at??x.time)).size;
   return `Coin finder today: ${c.seen??0} new coins looked at → ${c.near??0} came into the $${PAPER.capMin/1000}k to $${PAPER.capMax/1000}k size with 15 buys → ${c.ok??0} whose creator still holds → the AI was asked about ${asked}`;
 }

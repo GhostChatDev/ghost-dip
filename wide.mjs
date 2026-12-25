@@ -17,7 +17,7 @@ export function createWide({state,feed,traders=()=>null,quotes=null,calm=()=>tru
   state.wide??={since:now(),book:shadowBook(state.paper)};
   const resting=new Map();let until=0;
   const people=mint=>{const t=now(),seen=new Set((feed()?.trades(mint)??[]).filter(x=>t-x.time<=WINDOW).map(x=>x.wallet)).size;return Math.max(seen,traders(mint)??0);};
-  return {book:state.wide.book,rules:WIDE,quotes,save,job:null,
+  return {people,calm,book:state.wide.book,rules:WIDE,quotes,save,job:null,
     // Why this account may not buy the coin now, or null.
     no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':people(mint)<TRADERS?'fewer than '+TRADERS+' different traders':null,
     // May it ask for a price in this look? Asked once, before the look: its own questions must not stop its own buy halfway.
@@ -29,20 +29,24 @@ export function createWide({state,feed,traders=()=>null,quotes=null,calm=()=>tru
 }
 
 const r2=x=>Math.round(x*100)/100,mean=l=>l.reduce((n,x)=>n+x,0)/l.length;
-function stats(b,since,r){
+export function stats(b,since,r){
   const list=closedTrades(b.log).filter(t=>t.in>=since),pct=list.map(t=>t.pct);let sum=0,peak=0,drop=0;
   for(const t of list){sum+=t.net;peak=Math.max(peak,sum);drop=Math.max(drop,peak-sum);}
   return {list,pct,row:{closed:list.length,wins:list.filter(t=>t.net>0).length,avg:list.length?r2(mean(pct)):null,net:r2(sum),drop:r2(drop),open:heldOf(b).length,paused:b.daily<=-(r.dayLossUsd??2)}};
 }
-// Both accounts from the moment the test began. A difference is only called one when it is twice as big as its own noise.
+// Did b do better a trade than a? A difference is only called one when it is twice as big as its own noise.
+export function better(a,b,who){
+  const v=l=>{const m=mean(l);return l.reduce((n,x)=>n+(x-m)**2,0)/(l.length-1)/l.length;},s=(mean(b)-mean(a))/Math.sqrt(v(a)+v(b)||1e-9);
+  return s>=2?who+' did clearly better a trade.':s<=-2?who+' did clearly worse a trade.':'No clear difference a trade.';
+}
+// Both accounts from the moment the test began.
 export function wideView(state){
   const w=state.wide;if(!w)return null;
   rollover(state.paper);rollover(w.book);
   const a=stats(state.paper,w.since,PAPER),b=stats(w.book,w.since,WIDE),na=a.pct.length,nb=b.pct.length;
   let say=`Too early to say which is better: ${na} of ${GOAL} finished trades with your rules, ${nb} of ${GOAL} with the new rules.`;
   if(na>=GOAL&&nb>=GOAL){
-    const v=l=>{const m=mean(l);return l.reduce((n,x)=>n+(x-m)**2,0)/(l.length-1)/l.length;},s=(mean(b.pct)-mean(a.pct))/Math.sqrt(v(a.pct)+v(b.pct)||1e-9);
-    say=(s>=2?'The new rules did clearly better a trade.':s<=-2?'The new rules did clearly worse a trade.':'No clear difference a trade.')+(b.row.net>0?' They made a profit so far.':' They made no profit so far.');
+    say=better(a.pct,b.pct,'The new rules')+(b.row.net>0?' They made a profit so far.':' They made no profit so far.');
   }
   return {since:w.since,goal:GOAL,now:a.row,next:b.row,say,
     rules:{now:text(PAPER),next:text(WIDE)+' · '+TRADERS+' different traders'},

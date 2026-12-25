@@ -36,6 +36,8 @@ The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
 
 The rule test (paper only): a second practice account buys its own coins with other rules: $4k to $20k, at least 20 different traders in 5 minutes, sell at +30% or -15%. The first account always goes first. The "Rule test" card compares both and says nothing is better before 200 finished trades in each. The new account stops for the day after losing $10 of practice money (the first one after $2). It never counts for the lock on real money.
 
+The AI account (paper only): a third practice account where the AI decides. Grok is asked before a buy about coins that fit the new sizes, 20 traders and the safety check, and only a LIKE lets it buy. DeepSeek's SELL sells at once. The code still guards it: a stop at -15%, creator sold, at most 10 minutes, at most 3 coins, and no new buys after losing $10 of practice money in a day. Its questions use at most 60% of `AI_DAILY_USD`, spread over the day. The all-time AI cost, which the lock on real money looks at, includes them.
+
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.
 2. In Render open the service, tap **Environment**, add `JUPITER_API_KEY` with the key as its value, and save. Render restarts the desk.

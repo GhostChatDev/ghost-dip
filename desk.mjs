@@ -96,7 +96,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   // Both books are compared from the day the rules-only book began (rulesBook.since). Earlier trades have no second book.
   const since=rulesBook?.since??0;
   let aiOk=false,aiClosed=0,aiWins=0,aiLosses=0,aiNet=0;
-  const asked=new Map();for(const x of aiLog)if(x?.mint)asked.set(x.mint,[...(asked.get(x.mint)??[]),x]); // the AI answers of each coin, in order
+  const asked=new Map();for(const x of aiLog)if(x?.mint&&!x.pick)asked.set(x.mint,[...(asked.get(x.mint)??[]),x]); // the AI answers of each coin, in order (not the picks of the AI account)
   for(const fill of inPairs(b.log)){
     fees+=fill.fee;
     if(fill.side==='buy'){
