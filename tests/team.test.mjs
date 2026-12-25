@@ -77,8 +77,8 @@ test('M12. Grok looks the coin up on X by its exact address, only new posts, and
 test('M13. X is dear: no X search after one that cost too much, or near the day limit; then the cheap web search is used and X is "not looked at"',async()=>{
   const eng=async over=>{const o=setup(over);buy(o);await o.go();return [o.sent[0].plugins[0].engine,o.st.rows[0].grok.x.found];};
   assert.deepEqual(await eng({ai:{spent:4.2,total:9,log:[],limit:5,day:aiDay()}}),['parallel','OFF']);
-  assert.deepEqual(await eng({st:{xDear:aiDay()}}),['parallel','OFF']);
-  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.model.includes('grok')?reply({verdict:'LIKE',x:'NONE'},.4):reply({act:'HOLD'},0);}});buy(o);await o.go();assert.equal(o.st.xDear,aiDay());assert.equal(o.st.rows[0].grok.x.found,'NONE');
+  assert.deepEqual(await eng({st:{xDear:Date.now()+9e5}}),['parallel','OFF']);
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.model.includes('grok')?reply({verdict:'LIKE',x:'NONE'},.4):reply({act:'HOLD'},0);}});buy(o);await o.go();assert.equal(o.st.xDear,o.t+36e5);assert.equal(o.st.rows[0].grok.x.found,'NONE');
   o.pos=[{mint:C,time:o.t,price:1}];await o.go();assert.equal(o.sent.filter(b=>b.model.includes('grok')).at(-1).plugins[0].engine,'parallel');
 });
 test('M14. when OpenRouter does not take the X search, the web search answers, once and without a rest',async()=>{

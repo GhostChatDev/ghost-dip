@@ -199,8 +199,8 @@ test('T15c. the worker watches the other books only in paper mode, and asks for 
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
   assert.match(src,/held:\(\)=>\(botOn\?state\.bot\.pos\?\.mint:null\)\?\?null\}/,'the feed of small coins keeps a place only for the real bot');
   assert.match(src,/await scanBoth\(\{[^}]*tests,shadow:state\.rules\}\)/,'the live scan gets the test books');
-  assert.match(src,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*\.\.\.tests,brain\]/,'every new price reaches the test books, in paper mode only');
-  assert.match(src,/held:\(\)=>\[state\.paper,brain\.book,state\.rules,\.\.\.tests\.map\(t=>t\.book\)\]/,'and the coins they still hold are always asked for');
+  assert.match(src,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*\.\.\.tests,brain,pump\]/,'every new price reaches the test books, in paper mode only');
+  assert.match(src,/held:\(\)=>\[state\.paper,brain\.book,pump\.book,state\.rules,\.\.\.tests\.map\(t=>t\.book\)\]/,'and the coins they still hold are always asked for');
 });
 test('T16. saved state: an older one gets the books once with the paper book\'s money; a restart keeps them',()=>{
   const state={paper:{...book(40),pos:{mint:A,cost:5}}};

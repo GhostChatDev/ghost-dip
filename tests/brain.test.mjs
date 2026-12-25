@@ -57,9 +57,9 @@ test('B4. a LIKE holds for one minute, and not when the price ran away or fell s
 });
 test('B5. it asks only about coins it may buy: size, 20 traders, safety check, a new price, a free place, and not while stopped for the day',async t=>{
   const asks=async(o,f)=>{const w=world(t,o);f?.(w);await w.sec(3);return w.kinds('grok').length;};
-  assert.equal(await asks({}),1);assert.equal(await asks({px:{[A]:3e-5}}),0);assert.equal(await asks({people:19}),0);assert.equal(await asks({},w=>{w.safe={...w.safe,creatorSold:true};}),0);assert.equal(await asks({},w=>{w.old=6000;}),0);assert.equal(await asks({},w=>{w.up=false;}),0);
-  assert.equal(await asks({},w=>{w.b.daily=-10;}),0);assert.equal(await asks({on:()=>false}),0);
-  const full=w=>{for(const n of [11,12,13]){const p={mint:id(n),cost:5,price:9e-5,qty:5e5,time:w.now()};if(!w.b.pos)w.b.pos=p;else (w.b.more??=[]).push(p);}};const w=world(t);full(w);await w.sec(3);assert.equal(w.kinds('grok').filter(b=>/only if you say LIKE/.test(b.messages[0].content)).length,0);
+  assert.equal(await asks({}),1);assert.equal(await asks({px:{[A]:9e-6}}),0);assert.equal(await asks({people:19}),0);assert.equal(await asks({},w=>{w.safe={...w.safe,creatorSold:true};}),0);assert.equal(await asks({},w=>{w.old=6000;}),0);assert.equal(await asks({},w=>{w.up=false;}),0);
+  assert.equal(await asks({},w=>{w.b.daily=w.state.paper.daily=-10;}),0);assert.equal(await asks({},w=>{w.b.daily=-10;}),1,'the owner\'s account can still buy it, and needs the X check');assert.equal(await asks({on:()=>false}),0);
+  const full=w=>{for(const n of [11,12,13]){const p={mint:id(n),cost:5,price:9e-5,qty:5e5,time:w.now()};if(!w.b.pos)w.b.pos=p;else (w.b.more??=[]).push(p);}};const w=world(t);full(w);w.state.paper.daily=-10;await w.sec(3);assert.equal(w.kinds('grok').filter(b=>/only if you say LIKE/.test(b.messages[0].content)).length,0);
 });
 test('B6. its questions are spread over the day and leave at least 40% of the day\'s money for the rest',async t=>{
   const px=Object.fromEntries(Array.from({length:60},(_,i)=>[id(i+20),9e-5]));
@@ -104,7 +104,7 @@ test('B14. the card: trades, profit and AI cost since it began, the last picks, 
 });
 test('B15. a fault in it never stops the first account, and the worker wires it for paper only',async t=>{
   const w=world(t,{px:{[A]:9e-5,[B]:9e-6}});w.brain.no=()=>{throw Error('x');};await w.scan({approve:async()=>true});await w.scan({approve:async()=>true});assert.deepEqual(heldMints(w.state.paper),[B]);
-  const r=src('runner.mjs');assert.match(r,/wide:brain[,}]/);assert.match(r,/tests:\[\.\.\.tests,brain\]/);assert.match(r,/createBrain\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs'])assert.doesNotMatch(src(f),/brain/);
+  const r=src('runner.mjs');assert.match(r,/wide:\[brain,pump\][,}]/);assert.match(r,/tests:\[\.\.\.tests,brain,pump\]/);assert.match(r,/createBrain\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs'])assert.doesNotMatch(src(f),/brain/);
 });
 test('B16. a pick without an answer: booked once, at its real worst case, also in the AI account; it rests only the picks',async t=>{
   const px=Object.fromEntries(Array.from({length:9},(_,i)=>[id(i+20),9e-5]));
@@ -129,7 +129,7 @@ test('B19. DeepSeek looks at the first account\'s coins as before, also when it 
   assert.ok(n.true>=15,'own coins: '+n.true);assert.ok(n.false>=12,'the AI account once a minute for each coin: '+n.false);
 });
 test('B20. not asked about a coin it may not buy: the last one it sold, one that lost',async t=>{
-  for(const f of [w=>{w.b.last=A;},w=>{const x=w.now()-6e5;w.b.log.push({mode:'paper',side:'buy',mint:A,time:x-1000,price:9e-5,qty:5e5,fee:.05},{mode:'paper',side:'sell',mint:A,time:x,price:7e-6,qty:5e5,fee:.05,reason:'stop'});}]){const w=world(t);f(w);await w.sec(3);assert.equal(w.kinds('grok').length,0);}
+  for(const f of [w=>{w.b.last=A;},w=>{const x=w.now()-6e5;w.b.log.push({mode:'paper',side:'buy',mint:A,time:x-1000,price:9e-5,qty:5e5,fee:.05},{mode:'paper',side:'sell',mint:A,time:x,price:7e-6,qty:5e5,fee:.05,reason:'stop'});}]){const w=world(t);f(w);w.state.paper.daily=-10;await w.sec(3);assert.equal(w.kinds('grok').length,0);}
 });
 test('B21. a pick is not counted in the first account\'s numbers',()=>{
   const t=Date.now()-3e5,b=S.book(100);b.log.push({side:'buy',mint:A,time:t,price:1,qty:5,fee:.05},{side:'sell',mint:A,time:t+6e4,price:.8,qty:5,fee:.05,reason:'stop'});

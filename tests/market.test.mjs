@@ -1,9 +1,9 @@
-// The bigger coins ($60k to $300k) for the two test accounts: where they come from, what stops a buy, and the wallets the owner follows. Paper only.
+// The bigger coins ($11k to $500k) for the two test accounts: where they come from, what stops a buy, and the wallets the owner follows. Paper only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as S from '../strategy.mjs';
-import {createMarket,bigRows,fairOffer,LIQ} from '../market.mjs';
+import {createMarket,bigRows,fairOffer} from '../market.mjs';
 import {createTeam} from '../team.mjs';
 import {planQuestion} from '../autopilot.mjs';
 import {aiDay} from '../roles.mjs';
@@ -29,15 +29,15 @@ test('K1. it finds coins, asks for few answers, and has a price of the last seco
   const w=world(t);await w.sec(120);assert.equal(w.m.quotes().length,1);assert.equal(w.m.status().up,true);assert.ok(Date.now()-w.m.quote(A).priceAt<=5000);
   assert.ok(w.asks.length<=12,'Jupiter: '+w.asks.length+' questions in 2 minutes');assert.ok(w.dex.length<=31);assert.equal(w.why(A),null);assert.ok(S.eligible(w.m.quote(A),WIDE));
 });
-test('K2. what stops a buy: small pool, coins can be printed or frozen, few holders own it, no jump, old numbers',async t=>{
+test('K2. what stops a buy: coins can be printed or frozen, few holders own it, not enough buyers, old numbers',async t=>{
   const no=async(i,p,rx)=>{const w=world(t,{infos:{[A]:i},pairs:{[A]:p}});await w.sec(25);assert.match(String(w.why(A)),rx);};
-  await no({},{liq:LIQ-1},/liquidity/);await no({audit:{mintAuthorityDisabled:false}},{},/print/);await no({audit:{freezeAuthorityDisabled:null}},{},/frozen/);await no({audit:{topHoldersPercentage:70}},{},/few wallets/);await no({audit:{topHoldersPercentage:null}},{},/few wallets/);
-  await no({stats5m:{liquidityChange:1}},{},/not jumping/);await no({stats5m:{numNetBuyers:2}},{},/not jumping/);await no({stats5m:{liquidityChange:null}},{},/not jumping/);
+  await no({audit:{mintAuthorityDisabled:false}},{},/print/);await no({audit:{freezeAuthorityDisabled:null}},{},/frozen/);await no({audit:{topHoldersPercentage:70}},{},/few wallets/);await no({audit:{topHoldersPercentage:null}},{},/few wallets/);
+  await no({stats5m:{numNetBuyers:2}},{},/more buyers than sellers/);await no({stats5m:{numNetBuyers:null}},{},/more buyers than sellers/);
   const w=world(t);await w.sec(25);w.down=true;await w.sec(70);assert.ok(w.why(A));assert.equal(w.m.status().up,false);assert.equal(w.m.quote(A),null);assert.equal(w.why(C),'not known');
 });
-test('K3. a coin that a followed wallet bought needs no jump, but every safety check stays',async t=>{
+test('K3. a coin that a followed wallet bought needs no crowd, but every safety check stays',async t=>{
   const quiet={stats5m:{liquidityChange:0,numNetBuyers:0}},w=world(t,{infos:{[A]:quiet},followed:()=>1});await w.sec(25);assert.equal(w.why(A),null);
-  const x=world(t,{infos:{[A]:quiet},pairs:{[A]:{liq:5000}},followed:()=>1});await x.sec(25);assert.match(x.why(A),/liquidity/);
+  const x=world(t,{infos:{[A]:{...quiet,audit:{freezeAuthorityDisabled:false}}},followed:()=>1});await x.sec(25);assert.match(x.why(A),/frozen/);
 });
 test('K4. a coin with other decimals or the wrong size is left out; a held coin always keeps its price',async t=>{
   const w=world(t,{infos:{[A]:{decimals:9},[B]:{mcap:5e6}},held:[C]});await w.sec(30);assert.equal(w.m.quote(A),null);assert.equal(w.m.quote(B),null);assert.ok(w.m.quote(C));assert.ok(w.why(C),'known only as held: no buy');
@@ -54,8 +54,8 @@ test('K7. both test accounts trade these coins and never the small ones; the fir
   const p=wide.book.pos.price;w.pairs[A]={price:p*.915};await w.sec(5);await sellPass({b:state.paper,tests:[wide,brain],feed:small,feedUp:false,rules:S.PAPER,paperSafety:true});assert.equal(wide.book.log.at(-1).reason,'stop');
 });
 test('K8. it sells at +15%, -8%, after 2 hours, and when the pool is emptied',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[60000,300000,15,8,7200000,10]);
-  for(const [k,over,later,why] of [[1.151,{},0,'profit'],[.919,{},0,'stop'],[1.1,{},0,null],[.93,{},0,null],[1,{},7200,'time'],[1,{},3600,null],[1,{liq:LIQ/2-1},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
+  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,15,8,7200000,10]);
+  for(const [k,over,later,why] of [[1.151,{},0,'profit'],[.919,{},0,'stop'],[1.1,{},0,null],[.93,{},0,null],[1,{},7200,'time'],[1,{},3600,null],[1,{liq:400},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
     const w=world(t);await w.sec(25);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()-later*1000};w.held=[A];w.pairs[A]={price:1e-4*k,...over};await w.sec(22);assert.equal(await exitFromTrade(b,w.m,A,()=>true,WIDE,true),why,String([k,why]));}
 });
 test('K9. the count starts again once, the old trades stay saved, and a restart does not start it again',()=>{
@@ -82,9 +82,9 @@ test('K10. the worker: practice only, both accounts on the bigger coins, sales o
 });
 test('K11. the status line does not claim an AI check that the first account does not have',()=>{assert.match(src('deskpage.mjs'),/s\.team\?'the rules buy and sell · the AI decides only in the AI account'/);});
 const dexRow=(m,o={})=>({chainId:'solana',dexId:'pumpswap',pairAddress:'P1',baseToken:{address:m,name:'x'},quoteToken:{address:SOLM},marketCap:1e5,priceUsd:'0.0001',priceNative:'0.000001',liquidity:{usd:4e4},txns:{m5:{buys:9,sells:3}},priceChange:{m5:1},volume:{m5:900},...o});
-test('K12. price rows: the biggest real pool; no old curve, no row without a known pool, no pair in another money',async()=>{
+test('K12. price rows: the biggest real pool; no old curve beside a pool, no row without a known pool, no pair in another money',async()=>{
   const get=async l=>(await bigRows([A],async()=>({ok:true,json:async()=>l}))).map(q=>[q.liq,q.price]);
-  assert.deepEqual(await get([dexRow(A,{dexId:'pumpfun',liquidity:undefined,priceUsd:'0.00005'}),dexRow(A)]),[[4e4,1e-4]]);assert.deepEqual(await get([dexRow(A,{dexId:'pumpfun'})]),[]);assert.deepEqual(await get([dexRow(A,{liquidity:undefined})]),[]);
+  assert.deepEqual(await get([dexRow(A,{dexId:'pumpfun',liquidity:undefined,priceUsd:'0.00005'}),dexRow(A)]),[[4e4,1e-4]]);assert.deepEqual(await get([dexRow(A,{dexId:'pumpfun',liquidity:undefined})]),[[0,1e-4]],'no pool yet: createMarket drops it when it left the curve');assert.deepEqual(await get([dexRow(A,{liquidity:undefined})]),[]);
   assert.deepEqual(await get([dexRow(A,{quoteToken:{address:B}})]),[]);assert.deepEqual(await get([dexRow(A,{liquidity:{usd:1}})]),[[1,1e-4]]);assert.deepEqual(await get([dexRow(A),dexRow(A,{liquidity:{usd:9e4},priceUsd:'0.00011'})]),[[9e4,1.1e-4]]);
 });
 test('K13. one strange row sells nothing: another pool with another price waits a minute, an empty pool must be seen twice',async t=>{
@@ -117,8 +117,8 @@ test('T1. the models get the numbers and the words of the bigger coins, once a m
   assert.ok(old.done,'the account of this trade started again');for(let i=0;i<120;i++){now+=1000;team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));}
   const watch=sent.filter(b=>b.model.includes('deepseek')),big=watch.filter(b=>/at once/.test(b.messages[0].content)),small=watch.filter(b=>!big.includes(b));
   assert.ok(big.length>=1&&big.length<=2,'once a minute: '+big.length);assert.ok(small.length>=6);
-  for(const b of big){assert.match(b.messages[0].content,/\$60k to \$300k/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
-  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$60k/);assert.ok(asked.some(x=>x[0]===A&&x[1]==='ai'));assert.ok(!asked.some(x=>x[0]===B&&x[1]));
+  for(const b of big){assert.match(b.messages[0].content,/\$11k to \$500k/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
+  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$11k/);assert.ok(asked.some(x=>x[0]===A&&x[1]==='ai'));assert.ok(!asked.some(x=>x[0]===B&&x[1]));
 });
 test('T2. the plan sees small and bigger coins apart',()=>{
   const r=(cap,pct,big)=>({mint:A,at:1,start:{capUsd:cap,...(big?{liquidityUsd:4e4}:{})},done:{at:2,pct,move:1,why:'x'}}),q=planQuestion({rows:[r(9000,5),r(2e5,7,true)]});
@@ -136,7 +136,7 @@ test('K18. DEX Screener keeps an answer for up to 30 seconds: its true age is to
   let price=1.1e-4;const w=world(t,{pairs:{[A]:{priceAt:Date.now()-25000}},offer:()=>price});await w.sec(16);
   const q=w.m.quote(A);assert.ok(Math.abs(q.price-1.1e-4)<1e-9);assert.ok(Math.abs(q.cap-1.1e5)<1);assert.ok(Date.now()-q.priceAt<=5000);assert.equal(w.why(A),null);
   price=null;await w.sec(20);assert.equal(w.m.quote(A),null,'the stored price is older than the last live one');assert.match(w.why(A),/live price/);
-  const x=world(t,{infos:{[A]:{},[B]:{stats5m:{liquidityChange:0}}}});await x.sec(60);assert.ok(x.offers<=13,'only coins it holds or could buy: '+x.offers);
+  const x=world(t,{infos:{[A]:{},[B]:{stats5m:{numNetBuyers:0}}}});await x.sec(60);assert.ok(x.offers<=13,'only coins it holds or could buy: '+x.offers);
   const rows=await bigRows([A],async()=>({ok:true,headers:new Headers({age:'25'}),json:async()=>[dexRow(A)]}));assert.ok(Date.now()-rows[0].priceAt>=25000&&Date.now()-rows[0].at<1000);
 });
 test('K19. an offer that cannot be sold again, or is far from the pool price, is not a price; a stop acts on the offer, not on the old row',async t=>{

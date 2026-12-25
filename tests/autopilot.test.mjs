@@ -83,9 +83,9 @@ test('B8. in team mode the desk does not call the paper account AI-gated or show
   const p=src('deskpage.mjs');assert.match(p,/s\.team\?'Paper account: ':'Rules\+AI: '/);assert.match(p,/rk=!s\.team&&/);assert.match(p,/jr=s\.team\?null/);
 });
 // What the second review found.
-test('C1. an X search without an answer switches X off for the day, also after a restart in the middle',async()=>{
-  const o=make({st:{},api:async()=>{throw Error('timeout');}});o.pos=[{mint:id(1),time:o.t,price:1}];await o.go();assert.equal(o.st.xDear,aiDay());
-  const r=make({st:{},ai:{spent:0,total:0,log:[],limit:5,day:aiDay(),pending:{at:T-1e6,mint:id(9),role:'analyst',x:true}}});assert.equal(r.st.xDear,aiDay());
+test('C1. an X search without an answer switches X off for an hour, also after a restart in the middle',async()=>{
+  const o=make({st:{},api:async()=>{throw Error('timeout');}});o.pos=[{mint:id(1),time:o.t,price:1}];await o.go();assert.equal(o.st.xDear,o.t+36e5);
+  const r=make({st:{},ai:{spent:0,total:0,log:[],limit:5,day:aiDay(),pending:{at:T-1e6,mint:id(9),role:'analyst',x:true}}});assert.equal(r.st.xDear,r.t+36e5);
   const w=make({st:{},api:async()=>({ok:false,status:429})});w.pos=[{mint:id(1),time:w.t,price:1}];await w.go();assert.equal(w.st.xDear,undefined,'a refusal costs nothing');
 });
 test('C2. a plan is judged by the opinions made with it, never by trades that were bought before it',async()=>{
