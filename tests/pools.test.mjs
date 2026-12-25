@@ -22,7 +22,7 @@ function world({rows={},rt=.99,fail=false,state={}}={}){
   w.set=(m,o)=>{w.rows[pairOf(m)]=row(m,o);};
   const ask=async url=>{w.asked.push(url);if(w.fail)throw Error('down');const last=url.split('/').pop().split(',');
     return url.includes('/latest/dex/pairs/')?{pairs:last.map(p=>w.rows[p]).filter(Boolean)}:Object.values(w.rows).filter(r=>last.includes(r.baseToken.address));};
-  const offer=async(q)=>{w.offers++;return w.rt<.97?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
+  const offer=async(q)=>{w.offers++;if(w.gate!==undefined){if(w.gate<=0)return undefined;w.gate--;}return w.rt<.97||w.refuse?.has(q.mint)?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
   const coins=()=>[...new Set(Object.values(w.rows).map(r=>r.baseToken.address))].filter(m=>m!==SOL);
   w.pools=createPools({state:w.state,coins,ask,offer,now:()=>w.now,on:()=>w.on});
   w.run=async(minutes,step=1)=>{for(let i=0;i<minutes;i+=step){w.now+=step*60000;await w.pools.tick();}};
@@ -108,4 +108,36 @@ test('P15. the coins it may look at: the ones the market knows that cannot be pr
   const ok={mintAuthorityDisabled:true,freezeAuthorityDisabled:true};
   const m=createMarket({ask:async()=>[{id:A,decimals:6,mcap:50000,audit:ok},{id:B,decimals:6,mcap:50000,audit:{mintAuthorityDisabled:false,freezeAuthorityDisabled:true}},{id:C,decimals:6,mcap:50000,audit:{mintAuthorityDisabled:true}},{id:D,decimals:6,mcap:5e7,audit:ok},{id:E,decimals:9,mcap:5e7,audit:ok}],dex:async()=>[]});
   await m.round();assert.deepEqual(m.safe().sort(),[A,D].sort(),'also a coin too big for the trading bot: a pool may be worth joining');assert.deepEqual(m.quotes().map(q=>q.mint).includes(D),false);
+});
+test('P16. a pool is written off only after a whole day of looks without it, never after one look that follows a long stop',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);const row0=w.rows[pairOf(A)];
+  for(let i=0;i<2;i++){w.now+=2*DAY;delete w.rows[pairOf(A)];await w.run(1);assert.deepEqual(w.held(),[A],'one look without it, after a stop');}
+  w.rows[pairOf(A)]=row0;await w.run(1);delete w.rows[pairOf(A)];await w.run(23*60,5);assert.deepEqual(w.held(),[A],'not yet a day');
+  await w.run(2*60,5);assert.deepEqual(w.held(),[]);assert.match(w.state.pools.done[0].why,/gone/);
+});
+test('P17. a row that does not say what is in the pool is not believed, and a sudden drain earns no extra fees',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);const p=w.state.pools.open.find(x=>x.mint===A);
+  w.set(A,{vol5:20000});delete w.rows[pairOf(A)].liquidity;await w.run(2);assert.deepEqual(w.held(),[A],'not a drain');near(p.fees,0,'and not all the fees');
+  w.set(A,{vol5:20000,liq:500});await w.run(1);near(p.fees,.002*20000/5*p.inPool/(50000+p.inPool),'our share of what was in it before');assert.deepEqual(w.held(),[A],'one look is not enough');
+  await w.run(1);assert.deepEqual(w.held(),[]);assert.match(w.state.pools.done[0].why,/pulled out/);
+});
+test('P18. a refused offer rests that coin, and a closed price gate uses nothing up',async()=>{
+  const w=world({rows:{[A]:{vol24:900000},[B]:{vol24:800000},[C]:{vol24:700000},[D]:{vol24:600000},[E]:{vol24:500000}}});w.refuse=new Set([A,B,C]);
+  for(let i=0;i<4;i++){w.gate=2;await w.run(10);}
+  assert.deepEqual(w.held(),[D,E].sort(),'the two that pass are reached');
+});
+test('P19. it looks at every coin it knows, not only the first 120',async()=>{
+  const key=n=>b58encode(Buffer.from([n%256,n>>8,...Array(30).fill(3)])),mints=Array.from({length:200},(_,i)=>key(i+1)),good=mints[189];
+  const state={};let now=T0;
+  const ask=async url=>url.includes('/latest/dex/pairs/')?{pairs:[calmRow()]}:url.split('/').pop().split(',').filter(m=>m===good).map(m=>row(m,{pair:key(999)}));
+  const p=createPools({state,coins:()=>mints,ask,offer:async q=>({buy:{price:q.price},sell:{price:q.price}}),now:()=>now});
+  await p.tick();assert.deepEqual(state.pools.open.filter(x=>!x.calm).map(x=>x.mint),[good]);
+});
+test('P20. moving to a better pool never sells at a price it did not believe',async()=>{
+  const w=world({rows:{[A]:{vol24:500000},[B]:{vol24:490000},[C]:{vol24:480000}}});await w.run(1);await w.run(25*60,5);
+  w.set(D,{vol24:3000000});w.set(C,{vol24:480000,native:8e-6});await w.run(10,10);
+  assert.ok(w.held().includes(C),'the one with the odd price is left alone');for(const d of w.state.pools.done)assert.ok(d.price<=0,'no made-up gain '+d.price);
+});
+test('P21. the page says what the 20% and 50% are measured against',()=>{
+  assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/20% down or 50% up against SOL/);
 });

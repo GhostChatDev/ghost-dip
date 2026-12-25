@@ -318,7 +318,7 @@ function drawPools(p){
   $('poolrows').replaceChildren(...p.open.map(x=>row(x.calm?'SOL and dollars (calm)':short(x.mint),'in since '+when(x.since)+' · pays '+(x.perDay*100).toFixed(x.perDay<.001?3:1)+'% a day','fees '+fee(x.fees),x.net)));
   $('poolleft').hidden=!p.done.length;
   $('pooldone').replaceChildren(...p.done.map(x=>row(short(x.mint),'left '+when(x.out)+' · '+x.why,'fees '+fee(x.fees),x.net)));
-  $('poolnote').textContent='A pool is not safe: if the coin falls, your share falls too. It puts 1 SOL in the big SOL and dollar pool, to compare, and 1 SOL in each of the 3 coin pools that pay most. Getting into a coin pool costs about 1.5% of half the money, and the same to get out. It leaves when the coin is 20% down or 50% up, when others pull their money out or the trading dries up, and moves only to a pool that pays twice as much. Nothing is sent on the blockchain.';
+  $('poolnote').textContent='A pool is not safe: if the coin falls, your share falls too. It puts 1 SOL in the big SOL and dollar pool, to compare, and 1 SOL in each of the 3 coin pools that pay most. Getting into a coin pool costs about 1.5% of half the money, and the same to get out. It leaves when the coin is 20% down or 50% up against SOL, when others pull their money out or the trading dries up, and moves only to a pool that pays twice as much. Nothing is sent on the blockchain.';
 }
 function draw(s){
   if(s.viewer==='public')return drawPrivate(s);

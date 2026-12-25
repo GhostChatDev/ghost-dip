@@ -9,7 +9,7 @@ export const CALM='58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2'; // Raydium's S
 // or far up is not joined. A pool is left when the coin is 20% down or 50% up, when others take 40% of the money out, or when it pays under a
 // third of that 0.5% for 6 hours. After a day it may move to a pool that pays twice as much. A coin that was left is not joined again for a
 // day. Stricter rules (1% a day, no coin 20% down or 30% up) left nothing to join on the real market.
-export const POOL={stake:SOL_USD,start:4*SOL_USD,slots:3,minAge:86400000,minLiq:20000,minVol:50000,minYield:.005,fall:.2,rise:.5,pulled:.6,dryMs:6*3600000,holdMs:86400000,better:2,coolMs:86400000,goneMs:86400000,scanMs:600000,dtMs:300000,odd:3};
+export const POOL={stake:SOL_USD,start:4*SOL_USD,slots:3,minAge:86400000,minLiq:20000,minVol:50000,minYield:.005,fall:.2,rise:.5,pulled:.6,dryMs:6*3600000,holdMs:86400000,better:2,coolMs:86400000,goneMs:86400000,restMs:3600000,scanMs:600000,dtMs:300000,odd:3,look:300};
 const SOL='So11111111111111111111111111111111111111112',API='https://api.dexscreener.com/';
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:0;
 const far=(a,b)=>a/b>POOL.odd||b/a>POOL.odd;
@@ -42,14 +42,15 @@ function poolRow(r){
   return {mint,pair,quote,native,price,dex:r.dexId,labels:r.labels,quoteUsd:price/native,solUsd:quote===SOL?price/native:price,liq:num(r.liquidity?.usd),vol5:num(r.volume?.m5),vol6:num(r.volume?.h6),vol24:num(r.volume?.h24),ch6:num(r.priceChange?.h6),ch24:num(r.priceChange?.h24),cap:num(r.marketCap),born:num(r.pairCreatedAt)||null};
 }
 
-// coins() = the coins to look at. ask(url) = DEX Screener's answer. offer(q) = an offer to buy and to sell a coin now, or null.
+// coins() = the coins to look at. ask(url) = DEX Screener's answer. offer(q) = an offer to buy and to sell a coin now; null = it was refused;
+// undefined = no offer can be asked for right now.
 export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on=()=>true,save=()=>{}}){
   let busy=false,scanAt=-Infinity;
   // What part of a dollar comes back from buying and selling at once. The dollar pool needs no offer.
-  const there=async q=>{const o=await offer(q).catch(()=>null);return o?o.sell.price/o.buy.price:null;};
+  const there=async q=>{const o=await offer(q).catch(()=>undefined);return o?o.sell.price/o.buy.price:o;};
   // The deepest pool of each coin, and of those the ones that may be joined, the best paying first.
   async function scan(t,skip){
-    const list=coins().filter(m=>!skip.has(m)).slice(0,120),best=new Map();
+    const list=coins().filter(m=>!skip.has(m)).slice(0,POOL.look),best=new Map();
     for(let i=0;i<list.length;i+=30){
       const rows=await ask(API+'tokens/v1/solana/'+list.slice(i,i+30).join(','));
       for(const q of (Array.isArray(rows)?rows:[]).map(poolRow))if(q&&q.quote===SOL&&feeRate(q)!==null&&list.includes(q.mint)&&!(best.get(q.mint)?.liq>=q.liq))best.set(q.mint,q);
@@ -61,7 +62,7 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     // Half of the money is swapped into the coin, at 1% and half the gap between buying and selling. SOL into dollars costs about 0.1%.
     const calm=q.pair===CALM,cost=stake/2*((calm?.001:.01)+(1-rt)/2)+.02;
     B.cash-=stake;
-    B.open.push({mint:q.mint,pair:q.pair,calm,joined:t,at:t,native0:q.native,quote0:q.quoteUsd,liq0:q.liq,native:q.native,ratio:1,inPool:stake-cost,cost,fees:0,yield:dailyYield(q,feeRate(q)??0),dry:null});
+    B.open.push({mint:q.mint,pair:q.pair,calm,joined:t,at:t,native0:q.native,quote0:q.quoteUsd,liq0:q.liq,liq:q.liq,native:q.native,ratio:1,inPool:stake-cost,cost,fees:0,yield:dailyYield(q,feeRate(q)??0),dry:null});
   }
   // q = the pool's row now, or null when the pool is gone: then nothing comes back.
   async function leave(p,q,t,reason){
@@ -72,17 +73,25 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     B.cool[p.mint]=t+POOL.coolMs;B.open.splice(B.open.indexOf(p),1);
   }
   async function update(p,q,t){
-    if(!q){if(!p.calm&&t-p.at>POOL.goneMs)await leave(p,null,t,'the pool is gone');return;}
+    if(!q){
+      // Gone only after a whole day of looks without it. After a break (stopped, or no answer) the count starts again.
+      if(!p.missing||t-p.missing.seen>POOL.dtMs)p.missing={from:t};
+      p.missing.seen=t;
+      if(!p.calm&&t-p.missing.from>POOL.goneMs)await leave(p,null,t,'the pool is gone');return;
+    }
+    delete p.missing;
     // A price 3 times off is believed only when it is seen twice.
     if(far(q.native,p.native)&&!(p.odd&&Math.abs(q.native/p.odd-1)<.2)){p.odd=q.native;return;}
     delete p.odd;
-    const rate=feeRate(q)??0,ratio=valueRatio(p,q),mine=p.inPool*ratio;
-    p.fees+=rate*q.vol5*Math.max(0,Math.min(POOL.dtMs,t-p.at))/POOL.dtMs*mine/(q.liq+mine); // our part of the last 5 minutes' trading
-    p.at=t;p.native=q.native;p.ratio=ratio;p.yield=dailyYield(q,rate);
+    // A row that does not say what is in the pool proves nothing about it. When half of it is suddenly gone, our share is counted as before.
+    const rate=feeRate(q)??0,ratio=valueRatio(p,q),mine=p.inPool*ratio,liq=q.liq>0?q.liq<p.liq/2?p.liq:q.liq:null;
+    if(liq!==null){p.fees+=rate*q.vol5*Math.max(0,Math.min(POOL.dtMs,t-p.at))/POOL.dtMs*mine/(liq+mine);p.yield=dailyYield(q,rate);p.liq=q.liq;} // our part of the last 5 minutes' trading
+    p.at=t;p.native=q.native;p.ratio=ratio;
     if(p.calm)return;
     const moved=q.native/p.native0-1,by=Math.round(Math.abs(moved)*100)+'%';
     p.dry=p.yield<POOL.minYield/3?p.dry??t:null;
-    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?'the coin rose '+by:q.liq<p.liq0*ratio*POOL.pulled?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':null;
+    p.thin=liq!==null&&q.liq<p.liq0*ratio*POOL.pulled?(p.thin??0)+1:0;
+    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?'the coin rose '+by:p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':null;
     if(reason)await leave(p,q,t,reason);
   }
   async function look(){
@@ -90,19 +99,22 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     const rows=new Map((d?.pairs??[]).map(poolRow).filter(Boolean).map(q=>[q.pair,q]));
     if(!rows.has(CALM)||!on())return; // no full answer: nothing changes
     const t=now(),B=state.pools??={start:POOL.start,cash:POOL.start,since:t,open:[],done:[],cool:{},sum:{fees:0,price:0,cost:0,n:0}};
+    B.no??={}; // coins whose price offer was refused
     for(const p of [...B.open])await update(p,rows.get(p.pair)??null,t);
-    for(const m in B.cool)if(B.cool[m]<=t)delete B.cool[m];
+    for(const list of [B.cool,B.no])for(const m in list)if(list[m]<=t)delete list[m];
     if(!B.open.some(p=>p.calm))join(rows.get(CALM),1,t);
     const held=()=>B.open.filter(p=>!p.calm),old=held().filter(p=>t-p.joined>=POOL.holdMs);
     if((held().length<POOL.slots||old.length)&&t-scanAt>=POOL.scanMs){
       scanAt=t;
-      const found=await scan(t,new Set([...B.open.map(p=>p.mint),...Object.keys(B.cool)]));
-      let i=0;
-      while(held().length<POOL.slots&&i<found.length&&B.cash>=POOL.stake/2){const q=found[i++],rt=await there(q);if(rt!==null)join(q,rt,t);}
+      const found=await scan(t,new Set([...B.open.map(p=>p.mint),...Object.keys(B.cool),...Object.keys(B.no)]));
+      let i=0,shut=false;
+      // The offer for one coin: a refusal rests that coin for an hour; when none can be asked for, the rest wait for the next look.
+      const offered=async q=>{const rt=await there(q);if(rt===undefined)shut=true;else if(rt===null||rt<.97)B.no[q.mint]=t+POOL.restMs;return rt;};
+      while(!shut&&held().length<POOL.slots&&i<found.length&&B.cash>=POOL.stake/2){const q=found[i++],rt=await offered(q);if(rt)join(q,rt,t);}
       // With no place free, a pool that pays twice as much takes the place of the weakest one that has had its day.
-      const weak=old.filter(p=>B.open.includes(p)).sort((a,b)=>a.yield-b.yield)[0],q=found[i];
-      if(held().length>=POOL.slots&&weak&&q&&q.yield>=POOL.better*weak.yield&&rows.has(weak.pair)){
-        const rt=await there(q);if(rt!==null){await leave(weak,rows.get(weak.pair),t,'a better pool pays more');join(q,rt,t);}
+      const weak=old.filter(p=>B.open.includes(p)&&!p.odd&&!p.missing).sort((a,b)=>a.yield-b.yield)[0],q=found[i];
+      if(!shut&&held().length>=POOL.slots&&weak&&q&&q.yield>=POOL.better*weak.yield&&rows.has(weak.pair)){
+        const rt=await offered(q);if(rt){await leave(weak,rows.get(weak.pair),t,'a better pool pays more');join(q,rt,t);}
       }
     }
     save();
