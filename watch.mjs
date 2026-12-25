@@ -27,7 +27,7 @@ export function watchView(s,{wallet=null}={}){
   if(s.mode!=='paper')return null;
   const coins=list(s.positions).map(p=>pick(p,['mint','time','cost','price','move','open']));
   return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
-    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),
+    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),
     say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};
 }
 // The value line of the paper account, without its trades and without the real-money bot.

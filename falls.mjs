@@ -8,6 +8,12 @@ import {SOL_USD} from './bigrules.mjs';
 // and 0.01% per 8 hours against the bet when it says nothing. 30 bets are needed to judge it.
 export const FALL={stake:SOL_USD,slots:2,z:6,take:.06,stop:.1,holdMs:12*3600000,fee:.001,fixed:.04,fund8h:.0001,need:30,perTick:5,gapMs:8000,freshMs:30*60000, // GeckoTerminal answers about 6 questions a minute
   readyMs:3*60000,blindMs:5*60000,voidMs:24*3600000}; // candles 3 minutes after the hour; a break of over 5 minutes is read from candles; not readable a day past the end: not counted
+// The second bet on a fall, added later the same day. A search over about 9,200 settings on futures prices picked it on the first 121 days; on
+// the last 80 it made about 2% a bet. Not proven: the best of many settings can look good by luck. A 4-hour jump of 4 times the usual, only
+// while Bitcoin is up on the day, any future with $1M a day traded in the week before; out at 6% down, 15% up or after 12 hours. All
+// prices and candles from the futures market.
+export const FALL2={...FALL,z:4,stop:.15,perTick:20,gapMs:500,minVol:1e6,perps:true};
+const perpCoin=name=>({coin:name,perp:name,mint:null,pool:name,priceAt:name});
 const C=(coin,mint,pool,perp=coin,priceAt=pool)=>({coin,mint,pool,perp,priceAt});
 // The 23 big coins and the pool of each that the rule was tested on. perp = its name on the futures market. priceAt = where DEX Screener has its price.
 export const COINS=[C('SOL','So11111111111111111111111111111111111111112','Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE'),
@@ -35,6 +41,8 @@ export const COINS=[C('SOL','So11111111111111111111111111111111111111112','Czfq3
   C('GRASS','Grass7B4RdKfBCjTKgSqnXkqjwiGvQyFbuSCUJr3XXjs','6ScK5vYV7tbe8rR6Sc8gJwDzKkotNjRFzCe6YCw8Nfkg')];
 const of=coin=>COINS.find(c=>c.coin===coin);
 const HOUR=3600000,WEEK=168;
+// Dollars traded a day in the week before the last 4 hours.
+const dayUsd=(rows,end)=>rows.reduce((n,r)=>r[0]>=end-171*3600&&r[0]<=end-4*3600?n+(r[5]||0):n,0)/7;
 
 // rows = hourly candles [start in seconds, open, high, low, close, volume]. end = the start of the hour to judge.
 // How big the last 4 hours were, in times what the coin usually moves in 4 hours (from the week before them). null = not enough to tell.
@@ -53,7 +61,7 @@ export const geckoRows=d=>(d?.data?.attributes?.ohlcv_list??[]).map(r=>r.map(Num
 // Hyperliquid's list of futures and their numbers now: name -> price and funding per hour (above 0, a bet on a fall is paid).
 export function perpList(d){
   const [meta,now]=Array.isArray(d)?d:[],out=new Map();
-  (meta?.universe??[]).forEach((u,i)=>{const c=now?.[i],price=Number(c?.midPx??c?.markPx),funding=Number(c?.funding);if(!u.isDelisted&&price>0)out.set(u.name,{price,funding:Number.isFinite(funding)?funding:0});});
+  (meta?.universe??[]).forEach((u,i)=>{const c=now?.[i],price=Number(c?.midPx??c?.markPx),funding=Number(c?.funding);if(!u.isDelisted&&price>0)out.set(u.name,{price,funding:Number.isFinite(funding)?funding:0,vol:Number(c?.dayNtlVlm)||0});});
   return out;
 }
 // ask(url, options) = the JSON answer. Candles from GeckoTerminal, futures from Hyperliquid (only its public price list), pools from DEX Screener.
@@ -72,23 +80,33 @@ export function liveSources(ask){
   };
 }
 
-export function createFalls({state,candles,perps,pools,past,now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
+// The same for the second setting: hourly candles of a future itself, volume in dollars. It has no use for pools.
+export function perpSources(ask){
+  const live=liveSources(ask);
+  return {perps:live.perps,past:live.past,pools:async()=>new Map(),
+    candles:async coin=>{const to=Date.now(),d=await ask('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin,interval:'1h',startTime:to-200*HOUR,endTime:to}})});
+      if(!Array.isArray(d))throw Error('no candles');return d.map(r=>[r.t/1000,Number(r.o),Number(r.h),Number(r.l),Number(r.c),Number(r.v)*Number(r.c)]).filter(r=>r.every(Number.isFinite));}
+  };
+}
+
+export function createFalls({state,candles,perps,pools,past,rule=FALL,key='falls',now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
   let busy=false;
+  const coins=B=>rule.perps?(B.universe??[]).map(perpCoin):COINS,coinOf=name=>rule.perps?perpCoin(name):of(name);
   const lastHour=()=>Math.floor(now()/HOUR)*3600-3600,since=end=>now()-(end+3600)*1000; // since = how long ago that hour ended
   async function prices(B,list){
-    const [f,p]=await Promise.allSettled([perps(),pools([...new Set(list.map(c=>of(c).priceAt))])]);
+    const [f,p]=await Promise.allSettled([perps(),pools([...new Set(list.map(c=>coinOf(c).priceAt))])]);
     const perp=f.status==='fulfilled'&&f.value.size?f.value:null;
-    if(perp)B.listed=COINS.filter(c=>perp.has(c.perp)).map(c=>c.coin); // the coins that can be bet on
+    if(perp&&!rule.perps)B.listed=COINS.filter(c=>perp.has(c.perp)).map(c=>c.coin); // the coins that can be bet on
     return {perp,pool:p.status==='fulfilled'?p.value:new Map()};
   }
   const move=(b,price)=>price/b.entry-1,by=m=>Math.round(Math.abs(m)*100)+'%';
   const fell=(b,price)=>'the price '+(price<b.entry?'fell ':'rose ')+by(move(b,price));
   // Funding up to "until": the market's rate now, or a cost assumed when it gives none.
   function accrue(b,f,price,until){
-    b.funding+=(b.src==='perp'&&f?f.funding:-FALL.fund8h/8)*b.stake*(price/b.entry)*Math.max(0,until-b.seenAt)/HOUR;b.seenAt=until;b.price=price;
+    b.funding+=(b.src==='perp'&&f?f.funding:-rule.fund8h/8)*b.stake*(price/b.entry)*Math.max(0,until-b.seenAt)/HOUR;b.seenAt=until;b.price=price;
   }
   function close(B,b,price,t,why){
-    const net=b.stake*(1-price/b.entry)-(b.stake*FALL.fee+FALL.fixed)+b.funding,pct=net/b.stake*100,i=B.open.indexOf(b);
+    const net=b.stake*(1-price/b.entry)-(b.stake*rule.fee+rule.fixed)+b.funding,pct=net/b.stake*100,i=B.open.indexOf(b);
     if(i<0){B.side.splice(B.side.indexOf(b),1);B.other.n++;B.other.sum+=pct;return;} // the twin: no money in it
     B.open.splice(i,1);B.n++;B.net+=net;if(net>0)B.wins++;B.pcts.push(pct);if(B.pcts.length>500)B.pcts.shift();
     B.done.unshift({coin:b.coin,at:b.at,out:t,why,src:b.stand?'pool':b.src,z:b.z,signal:b.signal,entry:b.entry,exit:price,pool:b.pool,perp:b.perp,at60:b.at60??null,funding:b.funding,net,pct});B.done.length=Math.min(B.done.length,50);
@@ -101,11 +119,11 @@ export function createFalls({state,candles,perps,pools,past,now=Date.now,on=()=>
   // The bot was not looking (stopped, or no answer). What happened in between is read from 5-minute candles of the future: the bet ends
   // where it would have ended. true = nothing ended it, so it goes on with the price now.
   async function replay(B,b,f,t){
-    const end=b.at+FALL.holdMs,unread=()=>{b.waiting=true;if(t>end+FALL.voidMs)drop(B,b);return false;};
+    const end=b.at+rule.holdMs,unread=()=>{b.waiting=true;if(t>end+rule.voidMs)drop(B,b);return false;};
     if(b.src!=='perp'){drop(B,b);return false;} // a pool gives no candles to read it back from
-    let rows;try{rows=await past(of(b.coin).perp,b.seenAt,Math.min(t,end));}catch{return unread();}
+    let rows;try{rows=await past(coinOf(b.coin).perp,b.seenAt,Math.min(t,end));}catch{return unread();}
     delete b.waiting;
-    const stop=b.entry*(1+FALL.stop),take=b.entry*(1-FALL.take);let hit=null,last=null;
+    const stop=b.entry*(1+rule.stop),take=b.entry*(1-rule.take);let hit=null,last=null;
     for(const r of rows){
       const at=r[0]*1000;if(at+300000<=b.seenAt||at>=end)continue;last=r;
       // A candle that runs past the 12 hours holds prices from after the end: the bet ends at what was known before them.
@@ -123,68 +141,80 @@ export function createFalls({state,candles,perps,pools,past,now=Date.now,on=()=>
   async function follow(B){
     const all=[...B.open,...B.side],{perp,pool}=await prices(B,all.map(b=>b.coin)),t=now();
     for(const b of all){
-      const c=of(b.coin),f=perp?.get(c.perp),q=pool.get(c.priceAt);
-      if(t-b.seenAt>FALL.blindMs&&!await replay(B,b,f,t))continue;
+      const c=coinOf(b.coin),f=perp?.get(c.perp),q=pool.get(c.priceAt);
+      if(t-b.seenAt>rule.blindMs&&!await replay(B,b,f,t))continue;
       // A bet is counted in the prices it began with. When the futures market is silent, the pool's move since then stands in.
       const price=b.src==='perp'?f?.price??(q&&b.pool?b.entry*q/b.pool:null):q;
-      if(!(price>0)){if(t-b.at>FALL.holdMs+FALL.voidMs)drop(B,b);continue;}
+      if(!(price>0)){if(t-b.at>rule.holdMs+rule.voidMs)drop(B,b);continue;}
       if(b.src==='perp'&&!f)b.stand=true; // the page says so
       accrue(b,f,price,t);
       if(!b.at60&&t-b.at>=HOUR)b.at60={perp:f?.price??null,pool:q??null};
-      const m=move(b,price),why=m<=-FALL.take||m>=FALL.stop?fell(b,price):t-b.at>=FALL.holdMs?'12 hours were up':null;
+      const m=move(b,price),why=m<=-rule.take||m>=rule.stop?fell(b,price):t-b.at>=rule.holdMs?'12 hours were up':null;
       if(why)close(B,b,price,t,why);
     }
   }
   // The hour that just ended, coin by coin, a few each minute so GeckoTerminal is not asked too fast. Those not asked lately come first.
   async function scan(B){
-    const end=lastHour();if(since(end)<FALL.readyMs)return; // the candle is not surely finished
-    // Once an hour: which of the coins have a future to bet on.
-    if(B.listedFor!==end){try{const f=await perps();if(f.size){B.listed=COINS.filter(c=>f.has(c.perp)).map(c=>c.coin);B.listedFor=end;}}catch{/* asked again the next minute */}}
-    B.tried??={};B.fail??={};let asked=0;
-    for(const c of [...COINS].sort((a,b)=>(B.tried[a.coin]??0)-(B.tried[b.coin]??0))){
-      if(B.seen[c.coin]>=end||asked>=FALL.perTick)continue;
-      if(asked++)await wait(FALL.gapMs);
+    const end=lastHour();if(since(end)<rule.readyMs)return; // the candle is not surely finished
+    // Once an hour: which of the coins have a future to bet on. The second setting takes its coins from that list: those trading enough today.
+    if(B.listedFor!==end){try{const f=await perps();if(f.size){
+      if(rule.perps)B.universe=['BTC',...[...f].filter(([name,v])=>name!=='BTC'&&v.vol>=rule.minVol/10).map(([name])=>name)];
+      else B.listed=COINS.filter(c=>f.has(c.perp)).map(c=>c.coin);
+      B.listedFor=end;
+    }}catch{/* asked again the next minute */}}
+    B.tried??={};B.fail??={};B.liquid??={};let asked=0;
+    const turn=c=>rule.perps&&c.coin==='BTC'?-1:B.tried[c.coin]??0; // Bitcoin says how the market is going: it is read first
+    for(const c of [...coins(B)].sort((a,b)=>turn(a)-turn(b))){
+      if(B.seen[c.coin]>=end||asked>=rule.perTick)continue;
+      if(asked++)await wait(rule.gapMs);
       B.tried[c.coin]=now();
       let rows;
       try{rows=await candles(c.pool,c.mint);}catch(e){
         if(e?.status===429)break;
         const n=(B.fail[c.coin]?.[0]===end?B.fail[c.coin][1]:0)+1;B.fail[c.coin]=[end,n];
-        if(n>=2)B.seen[c.coin]=end; // twice no candles: given up for this hour
+        if(n>=2&&!(rule.perps&&c.coin==='BTC'))B.seen[c.coin]=end; // twice no candles: given up for this hour, but never Bitcoin's
         continue;
       }
       if(!rows.some(r=>r[0]>=end)&&since(end)<10*60000)continue; // the site has not written that hour down yet
       B.seen[c.coin]=end;
+      if(rule.perps){
+        if(c.coin==='BTC'){const at=t=>rows.find(r=>r[0]===t)?.[4],close=at(end),was=at(end-86400);if(close>0&&was>0)B.market={end,up:close>was};}
+        if(dayUsd(rows,end)<rule.minVol)continue;
+        B.liquid[c.coin]=end;
+      }
       const z=jumpScore(rows,end);
-      if(z>FALL.z)B.wait.push({coin:c.coin,z,end,signal:rows.find(r=>r[0]===end)[4]});
+      if(z>rule.z)B.wait.push({coin:c.coin,z,end,signal:rows.find(r=>r[0]===end)[4]});
     }
   }
   // The jumps of that hour, once all coins were looked at (or 10 minutes past it), the biggest first. After half an hour it is too late.
   async function act(B){
     const end=lastHour();
-    B.wait=B.wait.filter(w=>w.end===end&&since(end)<=FALL.freshMs);
-    if(!B.wait.length||COINS.some(c=>!(B.seen[c.coin]>=end))&&since(end)<10*60000)return;
-    const {perp,pool}=await prices(B,COINS.map(c=>c.coin)),t=now(),list=B.wait.sort((a,b)=>b.z-a.z);
+    B.wait=B.wait.filter(w=>w.end===end&&since(end)<=rule.freshMs);
+    const all=coins(B);
+    if(!B.wait.length||all.some(c=>!(B.seen[c.coin]>=end))&&since(end)<10*60000)return;
+    if(rule.perps){if(B.market?.end!==end)return;if(!B.market.up){B.wait=[];return;}} // only while Bitcoin is up on the day
+    const {perp,pool}=await prices(B,all.map(c=>c.coin)),t=now(),list=B.wait.sort((a,b)=>b.z-a.z);
     if(!perp&&!pool.size)return; // no price at all: the next minute tries again
     B.wait=[];
     // Whether it can be bet on at all: by the futures list, or by the last one seen when it does not answer.
-    const can=coin=>perp?perp.has(of(coin).perp):!B.listed||B.listed.includes(coin);
+    const can=coin=>perp?perp.has(coinOf(coin).perp):!B.listed||B.listed.includes(coin);
     const bet=(into,coin,more)=>{
-      const c=of(coin),f=perp?.get(c.perp),q=pool.get(c.priceAt),entry=f?.price??(perp?null:q);
+      const c=coinOf(coin),f=perp?.get(c.perp),q=pool.get(c.priceAt),entry=f?.price??(perp?null:q);
       if(!(entry>0))return false;
-      into.push({coin,at:t,seenAt:t,entry,price:entry,src:f?'perp':'pool',perp:f?.price??null,pool:q??null,stake:FALL.stake,funding:0,...more});return true;
+      into.push({coin,at:t,seenAt:t,entry,price:entry,src:f?'perp':'pool',perp:f?.price??null,pool:q??null,stake:rule.stake,funding:0,...more});return true;
     };
     for(const s of list){
-      if(B.open.length>=FALL.slots)break;
+      if(B.open.length>=rule.slots)break;
       if(B.open.some(b=>b.coin===s.coin))continue;
       if(!can(s.coin)){B.skipped++;continue;} // nowhere to bet on it
       if(!bet(B.open,s.coin,{z:s.z,signal:s.signal}))continue;
       // Its twin, to compare: another coin that did not jump, at the same moment.
-      const rest=COINS.filter(c=>!list.some(x=>x.coin===c.coin)&&![...B.open,...B.side].some(b=>b.coin===c.coin)&&can(c.coin));
+      const rest=all.filter(c=>!list.some(x=>x.coin===c.coin)&&![...B.open,...B.side].some(b=>b.coin===c.coin)&&(!rule.perps||B.liquid[c.coin]===end)&&can(c.coin));
       if(rest.length)bet(B.side,rest[Math.floor(pick()*rest.length)].coin,{});
     }
   }
   async function round(){
-    const B=state.falls??={since:now(),open:[],side:[],done:[],seen:{},wait:[],skipped:0,pcts:[],n:0,wins:0,net:0,other:{n:0,sum:0}};
+    const B=state[key]??={since:now(),open:[],side:[],done:[],seen:{},wait:[],skipped:0,pcts:[],n:0,wins:0,net:0,other:{n:0,sum:0}};
     if(B.open.length||B.side.length)await follow(B);
     await scan(B);
     await act(B);
@@ -196,12 +226,12 @@ export function createFalls({state,candles,perps,pools,past,now=Date.now,on=()=>
   };
 }
 // For the page. Money in dollars, pct in percent of the bet.
-export function fallsView(state,running){
-  const B=state.falls;if(!B)return null;
+export function fallsView(state,running,key='falls'){
+  const B=state[key],rule=key==='falls2'?FALL2:FALL;if(!B)return null;
   const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
   const avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),other=B.other.n?B.other.sum/B.other.n:null;
-  const open=B.open.map(b=>{const net=b.stake*(1-b.price/b.entry)-(b.stake*FALL.fee+FALL.fixed)+b.funding;return {coin:b.coin,at:b.at,src:b.stand?'pool':b.src,waiting:!!b.waiting,net,pct:net/b.stake*100};});
-  return {since:B.since,stake:FALL.stake,running:!!running,coins:COINS.length,can:B.listed?.length??null,n:B.n,wins:B.wins,net:B.net,avg,avgWo3,other,need:FALL.need,skipped:B.skipped,
-    void:B.void??0,verdict:B.n<FALL.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
+  const open=B.open.map(b=>{const net=b.stake*(1-b.price/b.entry)-(b.stake*rule.fee+rule.fixed)+b.funding;return {coin:b.coin,at:b.at,src:b.stand?'pool':b.src,waiting:!!b.waiting,net,pct:net/b.stake*100};});
+  return {since:B.since,stake:rule.stake,running:!!running,coins:rule.perps?B.universe?.length??null:COINS.length,can:rule.perps?null:B.listed?.length??null,n:B.n,wins:B.wins,net:B.net,avg,avgWo3,other,need:rule.need,skipped:B.skipped,
+    void:B.void??0,verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
     open,done:B.done.slice(0,10).map(d=>({coin:d.coin,at:d.at,out:d.out,why:d.why,src:d.src,net:d.net,pct:d.pct}))};
 }
