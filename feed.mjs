@@ -70,6 +70,7 @@ export function createFeed({max=FEED}={}){
   let solUsd=null,lastMsgAt=0,lastTradeAt=0;
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
+  let quietFrom=0; // the last new coin, or when the link first opened
   const births=new Map(); // launch messages, kept longer than the coins themselves: mint -> {at,creator,curve,born,name,bought,sold,kept}
   let slots=Infinity,most=()=>max.maxSubs;
   let heldMint=null,alsoHeld=[]; // the paper book's coin, and the coins of the other paper books
@@ -123,6 +124,7 @@ export function createFeed({max=FEED}={}){
         for(const x of s.trades)link1(s,x); // trades that arrived before the launch message
       }
       if(!t.prio&&address(t.creator)){
+        quietFrom=Date.now();
         const b=births.get(t.mint)??{at:Date.now()};births.delete(t.mint);births.set(t.mint,b);
         Object.assign(b,{creator:s.creator,curve:s.curve,born:s.born,name:s.name,launch:s.launch,bought:t.bought??b.bought,...(s.creatorSold?{sold:true}:{})});
         while(births.size>max.maxBirths)births.delete(births.keys().next().value);
@@ -293,7 +295,10 @@ export function createFeed({max=FEED}={}){
           paid:p&&p.status!=='unknown'&&now-p.at<max.paidMs?p.status:'unknown'};
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },
-    setLink(name,up,why=''){link[name]={up,why};},
+    setLink(name,up,why=''){if(name==='portal'&&up&&!link.portal.up)quietFrom=Math.max(quietFrom,Date.now()-(quietFrom?120000:0));link[name]={up,why};},
+    // The new-coin link is open, but no new coin came for 3 minutes. Pump has several a minute: then no creator is known and no coin can be bought.
+    // The link is opened again each time it is silent, and that alone does not start the 3 minutes again.
+    noNewCoins:(now=Date.now())=>link.portal.up&&quietFrom>0&&now-quietFrom>180000,
     refuse(why){refusals.set(why,(refusals.get(why)||0)+1);},
     refusals(){return Object.fromEntries(refusals);},
     touch(){lastMsgAt=Date.now();},

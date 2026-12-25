@@ -9,6 +9,7 @@ import {learnView} from '../learn.mjs';
 import {setupView} from '../setup.mjs';
 import {gatherLine} from '../gather.mjs';
 import {goalsView} from '../goals.mjs';
+import {teamView} from '../team.mjs';
 
 let chromium;
 try{({chromium}=await import('playwright'));}
@@ -21,7 +22,8 @@ const jlog=Array.from({length:60},(_,i)=>{const at={cap:i%2?13500:9100,buys:31,s
 const learn=learnView({paper:{log:[...jlog,{...jlog[0],time:t0-6e4}]},rules:{log:jlog.slice(0,8)},ai:{log:jlog.filter(f=>f.at).map(f=>({at:f.time-3e3,mint:f.mint,pass:f.mint[0]<'C',cost:.004}))},tests:{since:0,books:{}}});
 const setup=setupView({running:true,ownerSet:true,ownerWhy:'',aiFrom:'server',aiWhy:'',jup:'unset',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:3,net:-1.2,reason:'Need 200 paper closes (have 3)'}});
 const practice=gatherLine({n:1234,whole:800,day:'2020-01-01',today:5,since:1});
-const snap=()=>({testBooks:books,learn,practice,setup,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
+let extra={};
+const snap=()=>({...extra,testBooks:books,learn,practice,setup,...report({...book(58.1),log:[{side:'buy',mint:coin,price:1e-5,qty:1e6,fee:0.12,time:t0-9e5,reason:'rising'},{side:'sell',mint:coin,price:1.2e-5,qty:1e6,fee:0.12,time:t0-6e5,reason:'take profit'}]},
   [{mint:coin,cap:11200,buys:31,sells:9,change:18,volume:2300,price:1.1e-5,priceAt:t0,at:t0}],null,null,[],[],null,[{mint:coin,role:'decision',said:'WAIT',pass:false,reason:'few buyers',cost:0.003,at:t0-6e4}],null,true,{spent:0.05,limit:0.5}),
   running:true,busy:false,message:'Scanning',plain:'Running. Checking 14 coins. None fit the buy rules yet.',whyNot:'Why no buy today: creator unknown 2×',runFor:3700,smart:{on:true,list:[{name:'A long wallet name of forty characters!!!',address:coin}],max:20},at:t0,ai:0.05,paperSafetyActive:true,safety:null,bot:null});
 const history=()=>({points:Array.from({length:60},(_,i)=>({t:t0-(60-i)*6e4,total:55+Math.sin(i/6)})),start:55,now:56,change:1,changePct:1.8,high:56,low:54,maxDrawdownPct:3.4});
@@ -357,4 +359,17 @@ test('L9. the page gives out its lanes without one notice of the browser about s
     assert.deepEqual(await page.evaluate(()=>window.oops),[],String(width));await page.context().close();}
   const page=await (await browser.newContext({viewport:{width:1440,height:800}})).newPage();let free;const gate=new Promise(f=>{free=f;});await page.route('**/vendor/*',async r=>{await gate;await r.continue();});await page.goto(url+'#'+KEY,{waitUntil:'commit'});
   await page.waitForFunction(()=>document.body?.classList.contains('lanes'),null,{timeout:4000});free();await page.context().close();
+});
+
+// The AI team card: both models with their job, the newest trades, nothing cut off or wider than the screen; a stranger never gets it.
+test('T1. the AI team card is readable on a phone and a computer, and private',async()=>{
+  const st={day:'d',grok:{n:4,usd:.031},deep:{n:61,usd:.0012},rows:[{mint:coin,at:1,done:{pct:14.2,move:18},grok:{like:true,score:81,why:'Many different buyers and steady buying, nothing bad on the web'},looks:9,last:{act:'HOLD',why:'x'},lesson:'Broad buying carried it to the target within two minutes.'},{mint:coin,at:2,done:{pct:-11.4,move:-9},grok:{like:false,score:22,why:'W'.repeat(140)},sell:{move:3.1},lesson:'It fell when the biggest buyer sold.'},{mint:coin,at:3,grok:null,last:{act:'HOLD',why:'Buyers still outnumber sellers'}}]};
+  const team=teamView(st,{ai:{day:'d',limit:5}});extra={team};
+  try{for(const o of [PHONE,WIDE]){const page=await openDesk(o),card=page.locator('#teamcard');await card.waitFor({state:'visible'});const text=await card.innerText();
+    for(const x of ['Grok','DeepSeek','Watches each open trade','Too early to judge','likes it','would avoid it','is looking','said SELL at +3.1%'])assert.ok(text.toLowerCase().includes(x.toLowerCase()),x);
+    assert.deepEqual(await card.evaluate(c=>[...c.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>c.getBoundingClientRect().right+1).map(e=>e.className)),[]);
+    assert.equal(new Set(await card.evaluate(c=>[...c.querySelectorAll('.row')].flatMap(r=>[...r.querySelectorAll('b,.sub')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return Math.round(g.getClientRects()[0].left);})))).size,1,'every line starts at the same place');
+    if(process.env.SHOT)await card.screenshot({path:process.env.SHOT+(o===PHONE?'-phone':'-wide')+'.png'});await page.context().close();}
+    const page=await openDesk(PHONE,{owner:false,details:false});assert.equal(await page.locator('#teamcard').isVisible(),false);assert.equal(await page.locator('#teamcard').evaluate(c=>/grok|deepseek/i.test(c.textContent)),false);await page.context().close();
+  }finally{extra={};}
 });
