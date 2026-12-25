@@ -31,6 +31,7 @@ export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,ask
       real?'Real money is ON now.'+lose:armed?'Only you can do it, in the Bot card. Start small: you can lose all of it.':'The test is passed. Something is still missing for real money: see the Set-up card.'+lose,
       real?'Real money is ON now, but the goal of '+GOAL+' trades with a profit is not reached.'+lose
         :!fits&&!open?'Real money stays locked: it still trades small coins, and these trades are with bigger coins. Its rules must change first.'
+        :lowered===null&&open?'The lock is already open from your earlier trades with small coins. The rules in use now have not passed the test yet.'+lose
         :lowered===null?'Real money stays locked until then. Practice money cannot be lost, real money can.'
           :open?'You set your own limit of '+lowered+' trades, so the lock is open already. '+goal
             :'Your own limit opens the lock after '+lowered+' trades, also without a profit. '+goal]

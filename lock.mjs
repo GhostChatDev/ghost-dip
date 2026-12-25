@@ -16,4 +16,4 @@ export function sinceMove(state){
   return log;
 }
 // For the page: how the new rules do. other = while real money is locked: these trades do not open it, because it trades by other rules.
-export function pageGate(state,aiSpent=0){const real=realGate(state,aiSpent),now=liveGate({log:sinceMove(state)},aiSpent);return {...now,ok:real.ok,...(real.ok?{}:{other:true})};}
+export function pageGate(state,aiSpent=0){const real=realGate(state,aiSpent),now=liveGate({log:sinceMove(state)},Math.max(0,aiSpent-(state.big?.aiFrom??0)));return {...now,ok:real.ok,...(real.ok?{}:{other:true})};}

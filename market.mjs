@@ -34,7 +34,7 @@ export async function bigRows(mints,api=(...a)=>fetch(...a)){
 // ask(url) = one question to Jupiter. dex(mints) = up to 30 price rows (bigRows). room() = Jupiter has room for a question now.
 // held() = the coins the two accounts hold. followed(mint) = how many followed wallets bought it lately, wanted() = those coins.
 // offer(q) = Jupiter's offer to buy and to sell a few dollars of it (2 questions), bid(q) = what a sale pays (1 question).
-export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
+export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,seek=()=>true,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
   const coins=new Map();let listAt=-Infinity,infoAt=-Infinity,priceAt=-Infinity,okAt=0,turn=0,asking=false,pricing=false;
   const looks=[]; // when a live price was asked and with how many questions (n): at most 10 in 10 seconds, that is half of the 20 offers Jupiter gives a server without a key
   const slot=m=>{let c=coins.get(m);if(!c)coins.set(m,c={seen:Date.now()});return c;};
@@ -79,20 +79,24 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
     const t=Date.now(),all=[...new Set(held())],own=[...new Set(main())],copies=all.filter(m=>!own.includes(m)),last=m=>coins.get(m)?.lookAt??-Infinity,cost=m=>bid&&all.includes(m)&&coins.get(m)?.skim?1:2;
     while(looks.length&&t-looks[0].t>=10000)looks.shift();
     // main = the coins of the owner's and the AI account. They get up to 6 of the 10 questions, so one coin is looked at every 2 seconds, three every 5 and six every 10. The rest is for new coins,
-    // and what is still left then for the coins that only the copies hold (every 8 seconds at best; else they go by the pool price).
+    // and what is still left then for the coins that only the copies hold (every 8 seconds at best; between two looks they go by the pool price).
     const need=own.reduce((n,m)=>n+cost(m),0),gap=Math.max(2000,need*1667),used=f=>looks.filter(f).reduce((n,x)=>n+x.n,0);
     // Then a coin that needs its second price, a followed wallet's coin, the most traders.
     const half=m=>{const c=coins.get(m);return c.looks===1&&!!c.live&&t-c.live.at<12000;};
-    const more=[...coins.keys()].filter(m=>!all.includes(m)&&t-last(m)>=LIVE_MS&&row(m)&&!stop(m)&&eligible({...row(m),change:row(m).change||.01},size))
+    // seek = is there an account with a free place? If not, no new coin is asked about.
+    const more=!seek()?[]:[...coins.keys()].filter(m=>!all.includes(m)&&t-last(m)>=LIVE_MS&&row(m)&&!stop(m)&&eligible({...row(m),change:row(m).change||.01},size))
       .sort((a,b)=>half(b)-half(a)||followed(b)-followed(a)||last(a)-last(b)||coins.get(b).info.traders-coins.get(a).info.traders);
     const due=(l,ms)=>l.filter(m=>t-last(m)>=ms&&base(m)&&!(t-(coins.get(m).asked??-Infinity)<WAIT_MS)).sort((a,b)=>last(a)-last(b)),mine=due(own,gap),list=[];
-    let left=ROOM-used(()=>true),share=Math.min(6,Math.ceil(need*10000/gap)),spare=ROOM-share-used(x=>x.kind==='new');
+    let left=ROOM-used(()=>true),share=Math.min(6,Math.ceil(need*10000/gap)),spare=ROOM-share-used(x=>x.kind!=='own'); // what the copies used comes off the part for new coins
     for(const m of mine)if(list.length<2&&cost(m)<=left){list.push(m);left-=cost(m);}
     // A new coin starts only when there is room for its second price too: two prices over 12 seconds apart say nothing.
     let waits=more.filter(half).length+[...coins.keys()].filter(m=>!all.includes(m)&&t-last(m)<LIVE_MS&&coins.get(m).live&&half(m)).length;
-    for(const m of more){if(list.length>1||left<2)break;const second=half(m);if(spare<(second?2:2*waits+4))continue;list.push(m);left-=2;spare-=2;waits+=second?-1:1;}
-    const keep=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)+2*Math.max(0,waits);
-    for(const m of due(copies,8000))if(list.length<2&&left-cost(m)>=keep){list.push(m);left-=cost(m);}
+    const start=m=>{const second=half(m);if(list.length<2&&left>=2&&spare>=(second?2:2*waits+4)){list.push(m);left-=2;spare-=2;waits+=second?-1:1;}};
+    const copy=ms=>{const keep=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)+2*Math.max(0,waits),m=due(copies,ms).find(x=>!list.includes(x));if(m&&spare>=cost(m)&&list.length<2&&left-cost(m)>=keep){list.push(m);left-=cost(m);spare-=cost(m);}};
+    // Second prices first. Then 10 seconds for the copies and 20 seconds for new coins, in turn. With no new coin in sight the copies go every 8 seconds.
+    more.filter(half).forEach(start);
+    if(!more.length&&!waits)copy(8000);else if(Math.floor(t/10000)%3===0){copy(12000);copy(12000);}
+    more.filter(m=>!half(m)).forEach(start);
     await Promise.all(list.map(async m=>{
       const c=coins.get(m),q=base(m),n=cost(m);
       looks.push({t,kind:own.includes(m)?'own':all.includes(m)?'copy':'new',n});c.asked=c.lookAt=t;let b,s;
@@ -107,10 +111,10 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
   // One strange row must not sell a coin: another pool with another price waits a minute, and an empty pool must be seen twice in a row.
   function take(c,q){
     if(!c)return;
-    const was=c.q,empty=q.liq<Math.min(LIQ/2,q.cap/4); // a small coin has a small pool: that alone is not empty
+    const was=c.q,empty=q.liq<Math.min(LIQ/2,(c.goodCap??q.cap)/4); // a small coin has a small pool: that alone is not empty
     if(was&&q.pair!==was.pair&&q.at-was.at<60000&&Math.abs(q.price/was.price-1)>.1)return;
     const told=q.priceAt??q.at; // the same stored answer twice is one look
-    if(!empty){c.low=0;c.good=q.price;}else if(!c.low||told-c.lowAt>5000){c.low=(c.low??0)+1;c.lowAt=told;}
+    if(!empty){c.low=0;c.good=q.price;c.goodCap=q.cap;}else if(!c.low||told-c.lowAt>5000){c.low=(c.low??0)+1;c.lowAt=told;}
     if(empty&&c.good&&c.low<2)return;
     // What an empty pool pays for a $10 sale: never more than the last good price.
     c.q=empty&&c.good?{...q,price:Math.max(1e-15,Math.min(q.price,c.good)*(q.liq/2)/(q.liq/2+10))}:q;

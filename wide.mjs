@@ -3,6 +3,7 @@
 // keeps its own rules, so these trades never open its lock (lock.mjs).
 import {rollover} from './strategy.mjs';
 import {WIDE,TRADERS} from './bigrules.mjs';
+import {aiTotal} from './roles.mjs';
 import {shadowBook} from './engine.mjs';
 import {closedTrades} from './learn.mjs';
 import {heldOf} from './held.mjs';
@@ -22,7 +23,7 @@ export function account(state,key,now){
 export function moveUp(state,now=Date.now()){
   if(state.big)return;
   for(const key of ['wide','rules','tests'])if(state[key]){(state.past??=[]).push({key,until:now,...state[key]});delete state[key];}
-  state.big={since:now};
+  state.big={since:now,aiFrom:state.ai?aiTotal(state.ai):0}; // aiFrom = the AI money of before, so the cards do not take it off the new rules
 }
 
 // book = the account; without it a second one of its own (state.wide). quotes(q,usd) = its own price questions. calm() = the first account and the coin finder do not need Jupiter right now. save() = after a buy or a sale.

@@ -89,7 +89,7 @@ test('V1. losses with bigger coins keep real money locked too, whatever the smal
 test('V2. your own coins and those of the AI account keep their quick look when the copies hold many others',async()=>{
   const real=Date.now;let now=real();Date.now=()=>now;try{for(const n of [0,3,9,12]){
     const mine=[1,2,3].map(i=>id(i+20)),others=Array.from({length:n},(_,i)=>id(i+40)),at=[];
-    const m=createMarket({held:()=>[...others,...mine],main:()=>mine,ask:async()=>[],dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now-20000})),offer:async q=>{at.push([now,2,q.mint]);return {buy:{price:1.01e-4},sell:{price:.99e-4}};},bid:async q=>{at.push([now,1,q.mint]);return .99e-4;}});
+    const m=createMarket({held:()=>[...others,...mine],main:()=>mine,seek:()=>true,ask:async()=>[],dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now-20000})),offer:async q=>{at.push([now,2,q.mint]);return {buy:{price:1.01e-4},sell:{price:.99e-4}};},bid:async q=>{at.push([now,1,q.mint]);return .99e-4;}});
     let gap=0,none=0;for(let i=0;i<300;i++){now+=1000;await m.round();if(i>30)for(const x of mine){const q=m.quote(x);if(!q?.sell)none++;else gap=Math.max(gap,now-q.at);}}
     for(const [t] of at)assert.ok(at.filter(x=>x[0]>=t&&x[0]<t+10000).reduce((a,x)=>a+x[1],0)<=10);
     assert.equal(none,0,n+' others');assert.ok(gap<=7000,n+' others: '+gap);if(n)assert.ok(at.some(x=>x[2]===others.at(-1)&&x[0]>now-120000),'the others get what is left');
@@ -124,4 +124,27 @@ test('V7. the words on the cards: what opens real money, the $10 a day, the 10 m
 });
 test('V8. the first prices are asked for as soon as the first list is there',async()=>{
   const real=Date.now;let now=real(),n=0;Date.now=()=>now;try{const m=createMarket({ask:async()=>[{id:A,decimals:6,mcap:1e5,usdPrice:1e-4}],dex:async l=>{n++;return l.map(x=>row(x,{pair:'p'}));}});for(let i=0;i<3;i++){now+=1000;await m.round();}assert.ok(n>=1&&m.status().up);}finally{Date.now=real;}
+});
+test('V9. every switch to real money asks the strict lock; the count for the page opens nothing, also with a lowered limit',()=>{
+  const r=src('runner.mjs');assert.equal(r.match(/pageGate/g).length,3,'the import, the status and the cards');assert.doesNotMatch(r,/botGate\((?!realGate\(state,)/);
+  assert.match(r,/nextMode\(\{live,armedOk:!!armed\(env\),gate:realGate\(state,/);assert.match(r,/nextBot\(\{bot:botOn,armedOk:botArmed,gate:botGate\(realGate\(state,/);assert.match(r,/const g=realGate\(state,Math\.max/);
+});
+test('V10. one strange row with a tiny size, price and pool does not sell a coin',async()=>{
+  const real=Date.now;let now=real(),k=0;Date.now=()=>now;try{const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:now};
+    const m=createMarket({held:()=>[A],ask:async()=>[],onPrice:x=>exitFromTrade(b,m,x,()=>true,WIDE,true),dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now,...(++k===4?{cap:1000,price:1e-6,liq:400}:{})}))});
+    for(let i=0;i<90;i++){now+=1000;await m.round();}assert.ok(k>5);assert.equal(b.log.length,0);}finally{Date.now=real;}
+});
+test('V11. coins of the copies get a live price now and then, also while many new coins wait',async()=>{
+  const real=Date.now;let now=real();Date.now=()=>now;const infos=l=>l.map(x=>({id:x,decimals:6,mcap:1e5,usdPrice:1e-4,name:'x',stats5m:{numTraders:30,numNetBuyers:9,liquidityChange:9},audit:{mintAuthorityDisabled:true,freezeAuthorityDisabled:true,topHoldersPercentage:9}}));
+  try{for(const [own,n] of [[0,4],[0,8],[3,8],[6,8]]){const mine=Array.from({length:own},(_,i)=>id(i+20)),news=Array.from({length:n},(_,i)=>id(i+60)),at=[];let ready=0,gap=0;
+    const m=createMarket({held:()=>[...mine,B],main:()=>mine,seek:()=>own<6,ask:async()=>infos([...news,...mine,B]),dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now-20000})),offer:async q=>{at.push([now,2,q.mint]);return {buy:{price:1.01e-4},sell:{price:.99e-4}};},bid:async q=>{at.push([now,1,q.mint]);return .99e-4;}});
+    for(let i=0;i<300;i++){now+=1000;await m.round();if(i>60){ready+=news.some(x=>m.safetyOf(x).verdict===null);for(const x of mine)gap=Math.max(gap,now-m.quote(x).at);}}
+    const seen=[...at.filter(x=>x[2]===B).map(x=>x[0]),now],most=Math.max(...seen.slice(1).map((t,i)=>t-seen[i]));assert.ok(most<=40000,own+': '+most);assert.ok(own===6?!news.some(x=>at.some(y=>y[2]===x)):ready>60,'new coins can be bought: '+ready);assert.ok(gap<=(own===6?11000:7000),'own '+gap);
+    for(const [t] of at)assert.ok(at.filter(x=>x[0]>=t&&x[0]<t+10000).reduce((a,x)=>a+x[1],0)<=10);
+  }}finally{Date.now=real;}
+});
+test('V12. old AI money is not taken off the new rules, and an open lock is not called locked',async()=>{
+  const {goalsView}=await import('../goals.mjs'),state={paper:S.book(100),ai:{total:40,spent:0,log:[]}};moveUp(state,1000);trade(state.paper,A,1e5,true,2000);
+  assert.ok(pageGate(state,40).net>0);assert.ok(Math.abs(pageGate(state,41).net-pageGate(state,40).net+1)<1e-9);assert.equal(realGate(state,40).ok,false);
+  const g=goalsView({running:true,aiFrom:'server',asked:1,closes:0,net:0,times:[],open:true,fits:true});assert.doesNotMatch(g.steps.at(-1).say,/stays locked/);assert.match(g.steps.at(-1).say,/already open/);
 });
