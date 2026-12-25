@@ -34,7 +34,7 @@ services:
         value: "on"
       # The most the AI may spend in one day (USD), reset every day. Change it here or in the dashboard.
       - key: AI_DAILY_USD
-        value: "5"
+        value: "10"
       # Paper only. "team" = the rules buy at once and the two AI models work beside the trade: Grok researches each coin, DeepSeek watches it.
       # Without it (or "strict") a paper buy waits for five yes answers from the AI, and new coins are gone by then. Real money never uses this.
       - key: AI_PAPER
