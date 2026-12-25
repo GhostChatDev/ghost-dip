@@ -57,7 +57,7 @@ export async function tradeFromSignature(ctx,mint,signature){
     let tx=null;
     try{
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:1}]})});
       if(!res.ok)return fail('retry');
       tx=(await res.json()).result;
     }catch{return fail('retry');}
@@ -128,7 +128,7 @@ export async function backfill(feed,mint,missing,{fetchFn=fetch,http=URLS.rpcHtt
   for(const sig of missing){
     try{
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:1}]})});
       if(!res.ok)return done;
       const meta=(await res.json()).result?.meta,logs=meta?.logMessages;
       const trades=Array.isArray(logs)?parseLogs(logs,sig).trades.filter(t=>t.mint===mint):[];
