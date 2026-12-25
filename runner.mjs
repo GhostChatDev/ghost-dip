@@ -30,6 +30,7 @@ import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbook
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView,paperMoney} from './portfolio.mjs';
+import {createTeam,teamView,teamBill} from './team.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit,aiBill} from './roles.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
@@ -188,7 +189,8 @@ const historyTimer=setInterval(()=>{if(observe())save();},5000);
 let userKey=null,proof=null; // proof = what OpenRouter said last about a key
 const serverAi=aiKeyOf(env.OPENROUTER_API_KEY),aiKey=()=>userKey||serverAi.key,aiFrom=()=>userKey?serverAi.key?'both':'desk':serverAi.key?'server':null;
 // Why the AI cannot be asked now, in words. A call that is on its way is no problem: then nothing is said.
-const asking=()=>busy&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':!aiKey()&&serverAi.broken?'The key saved in Render cannot be a key: it has a space or a strange letter inside. Copy it again':aiState(state.ai,aiKey()).why;
+const teamOn=env.AI_PAPER==='team'&&strictAi(env,false);let team=null; // the AI team (team.mjs): paper only, beside the trades
+const asking=()=>(busy||!!team?.busy())&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':!aiKey()&&serverAi.broken?'The key saved in Render cannot be a key: it has a space or a strange letter inside. Copy it again':aiState(state.ai,aiKey()).why;
 // One loop of the USDC bot: prices like the paper loop, then botCycle (settle, funds, rules, limits, send once, save).
 async function botTick(){
   busy=true;const b=state.bot;
@@ -219,7 +221,7 @@ async function tick(){
   busy=true;
   const b=live?state.live:state.paper;
   const enabled=()=>running&&live&&!closing;
-  if(strictAi(env,paid)){
+  if(strictAi(env,paid)&&!team?.busy()){ // never while Grok is still answering: its call would be booked twice
     const refused=refusedKey(state.ai,userKey,askedKey,serverAi.key);
     if(refused)userKey=null;
     if(aiRetry(state.ai,{boot:refused||newKey}))save();
@@ -257,9 +259,11 @@ async function tick(){
     // With the AI on, a failed or off AI means NO buy (strict). It was never switched on: the old rules-only path.
     // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
     // means NO buy, and the card says why (aiWhy).
-    askedKey=aiKey();
+    if(!(teamOn&&!live))askedKey=aiKey(); // the team says itself which key it asked with
     const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0}});
-    asked=restGate(aiGate,state.ai,resting,live?null:yes);
+    // With the AI team a paper buy waits for nobody. The scan is still recorded with a yes, so a replay makes the same buy.
+    const beside=teamOn&&!live,waved=[];
+    asked=beside?{approve:async q=>{waved.push({mint:q.mint,cost:0});return true;},done(){}}:restGate(aiGate,state.ai,resting,live?null:yes);
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
     const smart=smartApprove(asked.approve,!live,follow.length>0,smartState),approve=live?smart:q=>smart(rule.mark(q));
     const refresh=async mint=>(feed&&!live?feed.quote(mint):null)??(await scan([mint],fetch,!!b.pos))[0];
@@ -276,13 +280,14 @@ async function tick(){
       const confirm=async mint=>{const k=await radar?.look(mint);return k===true||k!==false&&await confirmTrades(feed,mint);};
       result=await scanBoth({rec:recorder,b,rules:PAPER,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
     if(!live&&result==='Review blocked entry'&&state.ai.log.length>aiRows&&state.ai.log.at(-1).cut)result='The AI gave no full answer: no buy';
     if(!live&&feed?.status().up&&!feed.status().solUsd&&/^Watching/.test(result))result='No SOL price yet: no buys. It asks again every 5 seconds';
-    if(!live)countWhy(whyNot,result,day(),whyNoAi());
+    if(!live&&/^Watching|creator unknown/.test(result)&&feed?.noNewCoins())result='No new coins are coming in from PumpPortal, so nothing can be bought. It connects again by itself';
+    if(!live)countWhy(whyNot,result,day(),beside?'':whyNoAi());
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){say(b.pending?'Submitted, awaiting confirmation':result);lastSaid=result;}
@@ -295,6 +300,18 @@ async function tick(){
     else say('Data unavailable. No new order. Check open positions; retry next cycle.');
   } finally {asked?.done([...heldMints(b),b.pending?.mint]);if(paid)proof=keyProof(proof,askedKey,state.ai,state.ai.log.length>aiRows,strictAi(env,paid));busy=false;if(!running&&!(state.live.pos||state.live.pending))live=false;} // real stays on while real money is open
 }
+// The AI team looks once a second. What it reads: the open paper trades, their sales, and the live numbers of those coins.
+const aboutCoin=mint=>{
+  const q=feed?.quote(mint)??sample.find(r=>r.mint===mint);if(!q)return null;
+  const t=Date.now(),s=feed?.safetyOf(mint),b=feed?.births().get(mint),tape=(feed?.trades(mint)??[]).filter(x=>t-x.time<=30000),buys=tape.filter(x=>x.side==='buy').length,r=x=>Number.isFinite(x)?Number(x.toFixed(2)):null;
+  const base={capUsd:Math.round(q.cap),ageSeconds:b?Math.round((t-b.at)/1000):null,differentBuyers30s:s?.buyers30??null,biggestBuyerShare:r(s?.topShare)};
+  return {price:t-(q.priceAt??q.at)<=12000?q.price:null,name:q.name??b?.name??'',start:{...base,buys5min:q.buys,sells5min:q.sells,changePct5min:r(q.change),volumeUsd5min:Math.round(q.volume)},now:{...base,buys30s:buys,sells30s:tape.length-buys}};
+};
+if(teamOn)team=createTeam({st:state.team??={},ai:state.ai,key:aiKey,save,on:()=>running&&!live&&!botOn,facts:aboutCoin,
+  held:()=>heldOf(state.paper).map(p=>({mint:p.mint,time:p.time,price:p.price,tp:PAPER.takeProfitPct,sl:PAPER.stopLossPct})),
+  sold:row=>{const d=closedTrades(state.paper.log).find(t=>t.mint===row.mint&&t.in===row.at);if(!d)return null;const s=state.paper.log.find(f=>f.side==='sell'&&f.mint===row.mint&&f.time===d.out);return {at:d.out,net:d.net,pct:d.pct,why:d.why,move:s&&row.price>0?Number(((s.price/row.price-1)*100).toFixed(2)):null};},
+  answered:(ok,k)=>{const s=state.ai.wait?.status;askedKey=k;proof=ok?{key:k,ok:true}:[401,402,403].includes(s)?{key:k,no:s}:proof;}});
+const teamTimer=setInterval(()=>{try{team?.turn();}catch{/* the trades never depend on it */}},1000);
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
 const paperMs=paperScanMs(env.SCAN_MS);
 function schedule(){
@@ -302,7 +319,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearInterval(gatherTimer);clearInterval(jupTimer);clearInterval(radarTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(gatherTimer);clearInterval(jupTimer);clearInterval(radarTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(repairTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(backupTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -333,17 +350,19 @@ if(dashboard){
     else if(!serverAi.key||state.ai.pending||aiRoom(state.ai)<0.01)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or daily limit reached. Rules only.');
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
+  const besideNow=()=>teamOn&&!live&&!botOn;
   const paperGate=()=>liveGate(state.paper,aiTotal(state.ai));
   // For the page: the AI rests 10 minutes after a refused key and then tries again, but the key is still the refused one until an answer comes.
   const said=()=>proof&&proof.key===aiKey()?proof:null,aiNo=()=>whyNoAi()?state.ai.wait?.status:said()?.no;
   const aiSays=()=>whyNoAi()||(!said()?.no?'':(said().no===402?'OpenRouter had no credit left at the last question: add credit there':'OpenRouter refused the AI key at the last question: check the key')+'. It asks again with the next coin that fits');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:paid||env.GHOST_AI==='on'?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),
-    goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid,asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(state.paper.log).map(t=>t.out),open:botGate(paperGate(),env).ok,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
+    goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(state.paper.log).map(t=>t.out),open:botGate(paperGate(),env).ok,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
+    team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&env.GHOST_AI==='on'?aiSays():'',asking:!botOn&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(aiBill(state.ai,day())?' · '+aiBill(state.ai,day()):'')+(radar?.text()?' · '+radar.text():'')),
+    plain:plainStatus({running,message,aiWhy:!botOn&&!besideNow()&&env.GHOST_AI==='on'?aiSays():'',asking:!botOn&&!besideNow()&&asking(),rules:live||botOn?null:PAPER,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,PAPER)+' · '+radarLine(state.radar,state.ai.log??[],day())+(besideNow()?(teamBill(state.team??{},state.ai)?' · '+teamBill(state.team,state.ai):''):aiBill(state.ai,day())?' · '+aiBill(state.ai,day()):'')+(radar?.text()?' · '+radar.text():'')),
     show:state.show===true,liveWallet:live?env.WALLET_ADDRESS:null,
     setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),pw:!auth.needsPassword?'unset':auth.shortPassword?'short':'ok',aiFrom:aiFrom(),aiWorks:!!said()?.ok,aiBroken:serverAi.broken,aiWhy:aiSays(),aiStatus:aiNo(),aiUsed:paid,jup:jup.state(),
       real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
@@ -359,10 +378,11 @@ if(dashboard){
       // Hosted: an accepted key is always kept. The gate still refuses while the limit is reached or a call is unanswered.
       const typed=extra.key; // the desk has cleaned it
       if(hosted){userKey=typed===serverAi.key?null:typed;paid=true; // the key that Render holds already is simply the saved one
-        if(busy)newKey=true;else aiRetry(state.ai,{boot:true});save();say('Your AI key is on ('+(userKey?'kept in memory only':'saved in Render')+', daily limit $'+state.ai.limit+').'+(aiRoom(state.ai)<0.01?' Today\'s limit is reached: the AI goes on tomorrow.':''));}
+        if(busy||team?.busy())newKey=true;else aiRetry(state.ai,{boot:true});save();say('Your AI key is on ('+(userKey?'kept in memory only':'saved in Render')+', daily limit $'+state.ai.limit+').'+(aiRoom(state.ai)<0.01?' Today\'s limit is reached: the AI goes on tomorrow.':''));}
       else if(state.ai.pending||aiRoom(state.ai)<0.01)say('AI key not used: unknown charge (type ai clear in the terminal) or daily limit reached.');
       else {userKey=typed;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, daily limit $'+state.ai.limit+').');}
     }
+    else if(!busy&&team?.busy()&&!running&&!closing&&['bot','mode'].includes(cmd))say('Grok is still answering. Nothing was changed: press again in a minute or two.');
     else if(busy&&!running&&!closing&&['start','bot','mode'].includes(cmd))say('Still finishing the last scan. Nothing was changed: press again in a few seconds.');
     else if(cmd==='start'&&!closing&&!busy&&!running){
       // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).

@@ -8,9 +8,10 @@ import {parseLogs,PUMP_ID} from './pumplogs.mjs';
 
 export const URLS={portal:'wss://pumpportal.fun/api/data',rpcWs:'wss://api.mainnet-beta.solana.com',rpcHttp:'https://api.mainnet-beta.solana.com'};
 
-// One socket that reconnects forever with growing waits. Waits reset after a good open.
+// One socket that reconnects forever with growing waits. Waits reset after a good open; with `talks` only after a message, because a server
+// that opens the link and then says nothing would be asked again every minute, for ever.
 export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d),rand=Math.random,onOpen,onMessage,onState,
-  idleMs=0,now=()=>Date.now(),every=(fn,ms)=>setInterval(fn,ms)}){
+  idleMs=0,talks=false,now=()=>Date.now(),every=(fn,ms)=>setInterval(fn,ms)}){
   let fails=0,sock=null,closed=false,lastAt=0;
   // A socket that sends nothing for idleMs (or never opens) is let go and a new one is started. Its onclose is not waited for: on a
   // dead link close() waits for an answer that never comes.
@@ -25,8 +26,8 @@ export function connect({url,WS=globalThis.WebSocket,wait=(f,d)=>setTimeout(f,d)
     if(closed)return;
     lastAt=now();
     sock=new WS(url);
-    sock.onopen=()=>{fails=0;lastAt=now();onState?.(true,'open');onOpen?.(sock);};
-    sock.onmessage=e=>{lastAt=now();try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
+    sock.onopen=()=>{if(!talks)fails=0;lastAt=now();onState?.(true,'open');onOpen?.(sock);};
+    sock.onmessage=e=>{lastAt=now();if(talks)fails=0;try{onMessage?.(e.data);}catch{/* a bad message never stops the feed */}};
     sock.onerror=()=>{};
     sock.onclose=()=>{sock=null;again('closed');};
   };
@@ -184,7 +185,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],u
   const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set(),above=new Set(),cut=0; // cut = the first request sent after the extra places were given up
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
-  const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,onState:(up,why)=>feed.setLink('portal',up,why),
+  const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,talks:true,onState:(up,why)=>feed.setLink('portal',up,why),
     onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
     onMessage:raw=>{
       const t=parseNewToken(JSON.parse(raw));

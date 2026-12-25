@@ -88,7 +88,7 @@ table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid 
 #booktable{margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}#booktable th{color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;vertical-align:bottom;padding:0 0 8px 8px}#booktable td{white-space:nowrap;padding:11px 0 11px 8px;border-top:1px solid var(--line)}#booktable th,#booktable td{text-align:right;overflow-wrap:normal}#booktable th:first-child,#booktable td:first-child{text-align:left;padding-left:0}#booktable td:first-child{font-weight:600}#booktable .ok{color:var(--ok)}#booktable .bad{color:var(--bad)}#booknote{margin-top:12px;font-size:13px}
 @media(min-width:641px){#booktable th{width:20%}}
 :is(#setuprows,#goalrows){margin-top:10px}:is(#setuprows,#goalrows) .row{line-height:1.5}:is(#setuprows,#goalrows) .row>div{text-indent:0}#goalbar .bar{grid-template-columns:minmax(0,1fr) auto}#goalbar .bar>span{display:none}#goalbar{margin-top:10px}#goalpill{white-space:nowrap;flex:none}#setuprows .btn{margin-top:10px}#jnet{flex:none;white-space:nowrap}.jrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.jrow>.sub{grid-column:1/-1}.jrow b.ok,.lrow b.ok{color:var(--ok)}.jrow b.bad,.lrow b.bad{color:var(--bad)}.jrow .tag{width:58px}#jsum:not(:empty){margin-bottom:6px}#jrows{max-height:420px}
-.lgroup{margin-top:16px}.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(84px,auto);gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}.lgroup>.sub{padding-bottom:6px}.lrow>.sub{white-space:nowrap}.lrow b{text-align:right}#learnnote{margin-top:16px}#learntips:not(:empty){margin-top:12px}
+.lgroup{margin-top:16px}.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(84px,auto);gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}.lgroup>.sub{padding-bottom:6px}.lrow>.sub{white-space:nowrap}.lrow b{text-align:right}#learnnote{margin-top:16px}#teamcard .row .sub{text-indent:0}#teamnote{margin-top:16px}#learntips:not(:empty){margin-top:12px}
 #botcard>.sub{margin-top:8px}#botcard .sub b,#legal b{color:var(--text)}#botlog{max-height:340px}
 footer{margin:24px 0 16px;text-align:center}
 #legal{margin-top:0}#legal summary{margin-top:12px;list-style:none;cursor:pointer}#legal summary::-webkit-details-marker,#legal details[open] .more,#legal details:not([open]) .less{display:none}#legal p{margin-top:10px;font-size:13px}
@@ -174,6 +174,7 @@ body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax
 <div class="acts" id="gmlinks" hidden><a class="btn" id="gmopen" target="_blank" rel="noopener noreferrer">Open on GMGN</a><button type="button" id="gmclose">Close chart</button></div></section>
  <section class="card wide" id="bookscard" hidden><div class="cap">Paper books<small>Same buys, other exits</small></div><table id="booktable"><thead><tr><th scope="col">Book</th><th scope="col">Trades</th><th scope="col">Wins</th><th scope="col">Profit after fees and AI cost</th><th scope="col">Worst drop</th></tr></thead><tbody id="bookrows"></tbody></table><p class="sub" id="booknote"></p></section>
  <section class="card wide" id="journalcard" hidden><div class="flow"><span class="cap">Journal<small>Every paper trade, newest first</small></span><span class="pill" id="jnet">-</span></div><div class="sub" id="jsum"></div><div class="scroll" id="jrows" tabindex="0" role="region" aria-label="Paper trades, newest first"></div></section>
+ <section class="card wide" id="teamcard" hidden><div class="cap">AI team<small>Autopilot, beside the paper trades</small></div><p class="sub" id="teamsay"></p><div class="lgroup" id="teamwho"></div><div id="teamrows"></div><p class="sub" id="teamnote"></p></section>
  <section class="card wide" id="learncard" hidden><div class="cap">What we learned<small>From the paper trades</small></div><p class="sub" id="learnsay"></p><div id="learntips"></div><div id="learnrows"></div><p class="sub" id="learndata"></p><p class="sub" id="learnnote"></p></section>
  <section class="card wide" id="papersafety" hidden><div class="cap">Paper entry safety</div><div class="sub" id="papersafetytext" role="status"></div></section>
  <section class="card wide" id="feedflow"><div class="flow"><span class="cap">Live flow · hard handoffs · one job each</span><span class="sub" id="last">-</span></div><div class="tabs" id="tabs"></div><div class="steps" id="steps"></div></section>
@@ -255,9 +256,9 @@ function drawPrivate(s){
   $('foot').textContent='Private desk. Not financial advice.';
   $('run').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(canStop?'<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>')+'</svg>';
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
-  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','journalcard','learncard','setupcard','goalcard','showcard','watchcard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
+  for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','journalcard','learncard','teamcard','setupcard','goalcard','showcard','watchcard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
   closeChart();
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','learndata','learnnote','setuprows','goalsay','goalrows','goalbar','showstate','showmsg','watchsum','watchnet','watchkind','watchhead','botpill','botlimits'])$(id).textContent='';
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','teamsay','teamnote','learndata','learnnote','setuprows','goalsay','goalrows','goalbar','showstate','showmsg','watchsum','watchnet','watchkind','watchhead','botpill','botlimits'])$(id).textContent='';
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill','setuppill','goalpill'])$(id).textContent='-';
   setupSeen='';goalsSeen='';
@@ -266,7 +267,7 @@ function drawPrivate(s){
   $('cash').style.color='';$('move').className='move none';$('ring').style.setProperty('--v',0);
   $('coin').textContent='EXEC · -';$('poscoin').textContent='-';$('pospill').textContent='PRIVATE';
   for(const id of ['spark','wgline','pfline'])$(id).setAttribute('points','');
-  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','heldrows','smartlist','smartpick','jrows','learnrows','learntips','watchcoins','watchrows','watchwallet'])$(id).replaceChildren();
+  for(const id of ['tabs','steps','signals','pos','scan','traders','zone','botlog','pfrec','usdclog','bookrows','heldrows','smartlist','smartpick','jrows','learnrows','learntips','teamwho','teamrows','watchcoins','watchrows','watchwallet'])$(id).replaceChildren();
   $('walletgraph').hidden=false;
   for(const id of ['chart','stats','log'])$(id).replaceChildren(el('p','sub','Private'));
   $('usdcgo').disabled=true;$('signinwc').hidden=!last.wc;$('signtop').hidden=false;
@@ -378,14 +379,14 @@ function draw(s){
   else{$('cash').textContent=usd(s.cash);$('started').textContent='balance · started at '+usd(s.start)+' · paper';}
   $('wl').textContent=(s.closed===1?'1 trade':s.closed+' trades')+' · '+s.wins+' W · '+s.losses+' L';
   const bk=s.books,costTxt=n=>n===0?'$0.00':'$'+Number(n).toFixed(Math.abs(n)<0.01?4:2);
-  $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?'Rules+AI: '+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
+  $('books').textContent=bk?(bk.rules?'Rules: '+bk.rules.closed+' closed · '+bk.rules.wins+' wins · net '+usd(bk.rules.net)+' · AI '+costTxt(bk.rules.aiCost)+' · after AI '+usd(bk.rules.netAfterAi):'Rules: not shown here (the AI gates this book; run replay.mjs for both books on one tape)')+' · '+(bk.ai?(s.team?'Paper account: ':'Rules+AI: ')+bk.ai.closed+' closed · '+bk.ai.wins+' wins · net '+usd(bk.ai.net)+' · AI '+costTxt(bk.ai.aiCost)+' · after AI '+usd(bk.ai.netAfterAi):'Rules+AI: AI is off, so there is no AI book'):'-';
   const bt=s.testBooks;$('bookscard').hidden=!bt;
   if(bt){
     $('bookrows').replaceChildren(...bt.rows.map(r=>{const tr=el('tr'),drop=usd(-r.drop||0);
       tr.append(el('td','',r.name+(r.main?' *':'')),el('td','num',String(r.closed)),el('td','num',String(r.wins)),el('td','num '+(r.netAfterAi>0?'ok':r.netAfterAi<0?'bad':''),usd(r.netAfterAi)),el('td','num',drop));return tr;}));
     $('booknote').textContent='+20/-8 = sell at 20% up or 8% down. * the book in use. Finished trades since '+new Date(bt.since).toLocaleDateString()+'. All books share one AI cost, '+costTxt(bt.aiCost)+': it was paid once but is taken off every row, so do not add the rows up. Worst drop = the biggest fall of the profit from its best point, before AI cost. A test book buys only when the book in use buys. The bot never changes a setting by itself.';
   }
-  drawLearn(s.learn);
+  drawLearn(s.learn);drawTeam(s.team);
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
   // The line under the balance: in bot mode it is the bot wallet's real USDC balance (up and down with the wallet); otherwise settled paper profit.
   const botLine=s.bot&&s.bot.on&&Array.isArray(s.botWallet)&&s.botWallet.length>1?s.botWallet:null,sc=botLine||c,slo=Math.min(...sc),srange=Math.max(...sc)-slo||1;
@@ -407,10 +408,10 @@ function draw(s){
   const svc=[
    ['feed','PumpPortal + Solana RPC · free','coins watched '+s.liveTotal+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':'bad',s.feedText.startsWith('Feed live')?'STREAM':'DOWN'],
    ['scan','$8k–15k · 15+ buys · '+s.rules.buyRatio+':1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai',real?'web research first · numbers decide':'numbers first · web check last','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
-   ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
+   ['ai',real?'web research first · numbers decide':s.team?'works beside the trade':'numbers first · web check last','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
+   ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%',(()=>{const rk=!s.team&&roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||!s.team&&roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':!s.team&&roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
    ['exec','paper fills with fees + slippage','orders '+(s.fills??s.journal.length)+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
-   ['ledger','journal + AI costs','fills '+(s.fills??s.journal.length)+' · AI '+usd5(s.ai)+(s.aiOn?' · AI gates each entry':''),'ok','LOGGING'],
+   ['ledger','journal + AI costs','fills '+(s.fills??s.journal.length)+' · AI '+usd5(s.ai)+(s.aiOn?(s.team?' · AI looks beside each entry':' · AI gates each entry'):''),'ok','LOGGING'],
    ['you','standing order: check once a day, change nothing','paper closes '+s.closed+' of 200 to unlock real','','ASLEEP']];
   $('svc').replaceChildren(...svc.map(([k,hl,detail,cls,pill])=>svcCard(k,hl,detail,cls,pill,k==='exec'&&s.position)));
   const ICON_OF={FEED:'feed',SCAN:'scan',ANALYST:'ai',RISK:'risk',EXEC:'exec',LEDGER:'ledger'};
@@ -435,8 +436,8 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('verdict').textContent=t?(t.filter?'passes the rules → risk → execution':'below the entry rules → no trade'):'no coin in range';
   $('verdict').className='pill '+(t&&t.filter?'ok':'bad');
   // The analyst's own last decision, as it was logged (its word, and whether that passed).
-  const jr=roles.find(r=>r.role==='decision');
-  $('decide').textContent=jr?'AI analyst last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy')+(jr.reason?' · '+jr.reason:''):(s.aiWhy?'No entry: '+s.aiWhy:'AI analyst has not decided on a coin yet.');
+  const jr=s.team?null:roles.find(r=>r.role==='decision');
+  $('decide').textContent=jr?'AI analyst last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy')+(jr.reason?' · '+jr.reason:''):(s.aiWhy?'No entry: '+s.aiWhy:(s.team?'The rules buy at once: see the AI team card.':'AI analyst has not decided on a coin yet.'));
   // Position card: price line of the held coin with the entry and stop levels marked.
   const p=s.position;
   $('poscoin').textContent=short(s.traded);
@@ -532,6 +533,28 @@ function drawSetup(rows){
 const plusUsd=n=>(n>0?'+':'')+usd(n),count2=(n,w)=>n+' '+w+(n===1?'':'s');
 const heldFor=ms=>ms<90000?Math.round(ms/1000)+' s':Math.round(ms/60000)+' min';
 const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+// The AI team (team.mjs): one model researches, one watches. Shown only: neither can buy or sell.
+let teamSeen='';
+function drawTeam(t){
+  $('teamcard').hidden=!t;if(!t)return;
+  const now=JSON.stringify(t);if(now===teamSeen&&$('teamwho').firstChild)return;teamSeen=now;
+  const pct=n=>n==null?'-':(n>0?'+':'')+n.toFixed(1)+'%',cents=n=>n>0&&n<.01?'under $0.01':usd(n),tone=n=>n>0?'ok':n<0?'bad':null;
+  $('teamsay').textContent='Your rules buy at once. The two models look at the same trade beside it, and nothing waits for them.'+(t.why?' Now: '+t.why+'.':'');
+  const who=(name,job,today,say)=>{const d=el('div','row');d.append(el('span','tag ai',name),el('b',null,job),el('div','sub',today),el('div','sub',say));return d;};
+  $('teamwho').replaceChildren(
+    who(t.analyst.name,'Analyses each coin and looks it up on X','Today '+count2(t.analyst.today.n,'coin')+' · '+cents(t.analyst.today.usd),'Liked '+t.analyst.like.n+' ('+pct(t.analyst.like.avg)+' on average) · avoided '+t.analyst.avoid.n+' ('+pct(t.analyst.avoid.avg)+'). '+t.analyst.say+'.'),
+    who(t.watcher.name,'Watches each open trade and writes the lesson','Today '+count2(t.watcher.today.n,'quick check')+' · '+cents(t.watcher.today.usd),t.watcher.sell.n+' finished with a SELL call before the end'+(t.watcher.sell.n?' ('+pct(t.watcher.sell.avg)+' against the real sale)':'')+'. '+t.watcher.say+'.'));
+  const p=t.plan,pd=el('div','row');pd.append(el('span','tag ai','PLAN'),el('b',null,p.v?'Plan '+p.v+', written from your own trades':'No plan yet'),...p.list.map(x=>el('div','sub',x)),
+    el('div','sub',p.v?(p.after&&p.after.liked.trades+p.after.avoided.trades?'Since then: liked '+p.after.liked.trades+' ('+pct(p.after.liked.averagePct)+'), avoided '+p.after.avoided.trades+' ('+pct(p.after.avoided.averagePct)+'). ':'')+'Next check: '+p.since+' of '+p.every+' finished trades.':'The first one comes after '+p.every+' finished trades ('+p.since+' so far).'));
+  $('teamwho').append(pd);
+  $('teamrows').replaceChildren(...(t.rows.length?t.rows.map(r=>{
+    const d=el('div','row'),g=r.analyst;d.append(el('span','tag '+(r.open||r.pct==null?'ai':r.pct>0?'ok':'bad'),r.open?'OPEN':r.pct==null?'ENDED':r.pct>0?'WIN':'LOSS'),el('b',r.open?null:tone(r.pct),r.open?short(r.mint):pct(r.pct)+' · '+short(r.mint)));
+    d.append(el('div','sub',t.analyst.name+': '+(g?(g.like===true?'likes it':g.like===false?'would avoid it':'no clear answer')+(g.score==null?'':' ('+g.score+' of 100)')+(g.why?' · '+g.why:''):r.failed?'did not answer':r.open?'is looking':'was not asked')));
+    const x=g&&g.x;if(x)d.append(el('div','sub'+(x.found==='WARNING'?' bad':''),'On X: '+({POSTS:'confirmed, real accounts post this coin',WARNING:'warning',NONE:'nothing found',OFF:'not looked at (to save money)'}[x.found]||'no clear answer')+(x.why?' · '+x.why:'')));
+    d.append(el('div','sub',t.watcher.name+': '+(r.lesson||(r.watch?r.watch.act+(r.watch.why?' · '+r.watch.why:''):r.open?'starts watching':'no lesson'))+(r.sell?' · said SELL at '+pct(r.sell.move):'')));return d;
+  }):[el('p','sub','No paper trade yet. Each new one is looked at here by itself.')]));
+  $('teamnote').textContent='Advice only. After enough trades you see here if an AI is worth following.'+(t.limit==null?'':' Together they may spend '+usd(t.limit)+' a day.');
+}
 let learnSeen='';
 function drawLearn(l){
   $('journalcard').hidden=$('learncard').hidden=!l;if(!l)return;

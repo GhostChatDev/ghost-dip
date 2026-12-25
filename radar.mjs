@@ -30,7 +30,7 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       const cap=num(x.mcap)??0,s=x.stats5m??{},buys=num(s.numBuys)??0,sells=num(s.numSells)??0,share=num(x.audit?.devBalancePercentage),supply=num(x.circSupply);
       const asOf=Date.parse(x.updatedAt);
       const ok=x.audit?feed.setKept({mint:x.id,creator:x.dev,tokens:share===null||supply===null?null:share/100*supply,at,asOf:Number.isFinite(asOf)?asOf:at}):null;
-      let c=seen.get(x.id);if(!c){seen.set(x.id,c={});tally('seen');}
+      let c=seen.get(x.id);if(!c)seen.set(x.id,c={});if(!c.told){c.told=true;tally('seen');} // a coin may be listed only at the second question
       const live=cap>=BUSY.capMin&&cap<=BUSY.capMax&&buys>=BUSY.buys&&buys>=sells;
       if(!c.near&&live&&cap>=PAPER.capMin&&buys>=15){c.near=true;tally('near');}
       if(c.near&&ok===true&&!c.ok){c.ok=true;tally('ok');}

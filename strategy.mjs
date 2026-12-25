@@ -81,7 +81,7 @@ export function gate(ai,key,save,paid,api=fetch,strict=false,opts={}){
   };
 }
 // Money booked for a call without an answer, by day: the cost line on the desk names it (aiBill in roles.mjs).
-const setAside=(ai,usd)=>{const d=ai.day??day();ai.aside={day:d,usd:Number(((ai.aside?.day===d?ai.aside.usd:0)+usd).toFixed(6))};};
+export const setAside=(ai,usd)=>{const d=ai.day??day();ai.aside={day:d,usd:Number(((ai.aside?.day===d?ai.aside.usd:0)+usd).toFixed(6))};};
 // Clears an unknown charge. The worst-case $0.01 is added to spend; AI stays off until `ai on`.
 export function clearAi(ai){
   if(!ai.pending)return false;
