@@ -7,7 +7,7 @@ import {mergeRows,entryOpts,createFeed} from './feed.mjs';
 import {report} from './desk.mjs';
 import {safety} from './safety.mjs';
 
-const creatorExit=feed=>mint=>feed?.safetyOf(mint)?.creatorSold===true?'creator sold':null;
+const creatorExit=feed=>mint=>{const s=feed?.safetyOf(mint);return s?.creatorSold===true?'creator sold':s?.exit??null;}; // exit = the pool is empty (market.mjs)
 
 // DEX Screener rows are kept only when they can matter: in the $6k-15k range (the feed's priority range) or the held coin.
 // The same filter runs when recording and when deciding, so live and replay see the same rows.
@@ -123,6 +123,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
 // after 10 seconds it may not buy any more.
 function lookWide(w,{feed,dex,feedUp,dexOk=true,running,canBuy=true,paperSafety,confirm=null,skipped}){
   if(w.job)return;
+  if(w.market){feed=w.market;dex=[];feedUp=feed.status().up;dexOk=true;confirm=null;skipped=new Set();} // its own coins, prices and checks
   const until=Date.now()+10000,d=keepDex(dex,heldMints(w.book)),n=w.book.log.length,turn=w.turn();let asked=null;
   w.job=(async()=>{
     const said=await scanBook({b:w.book,rules:w.rules,feed,dex:d,feedUp,dexOk,running:()=>running()&&Date.now()<until,canBuy,quotes:w.quotes?async(q,usd)=>{asked=q.mint;return w.quotes(q,usd);}:null,paperSafety,
@@ -166,11 +167,11 @@ export async function sellPass({rec=null,b,shadow=null,tests=[],feed,dex=[],feed
   if(!running()||![b,shadow,...tests.map(t=>t.book)].some(x=>heldOf(x).length))return null;
   const own=[...new Set([...heldMints(b),...heldMints(shadow)])],d=dex.filter(r=>own.includes(r?.mint));
   if(own.length)rec?.record('tick',{rows:d,feedUp:!!feedUp,blocked:[],sellOnly:true,dexOk:false,...(paperSafety?{paperSafety:true}:{}),...ruleNote(rules)});
-  const go=(book,r)=>sellFirst({b:book,feed,dex,feedUp,dexOk:false,running,rules:r,paperSafety});
+  const go=(book,r,own=null)=>sellFirst({b:book,feed:own??feed,dex:own?[]:dex,feedUp:own?own.status().up:feedUp,dexOk:false,running,rules:r,paperSafety});
   let said=null;
   try{said=await go(b,rules);}finally{
     if(shadow)try{await go(shadow,rules);}catch{}
-    for(const t of tests)try{await go(t.book,t.rules);}catch{}
+    for(const t of tests)try{await go(t.book,t.rules,t.market);}catch{}
   }
   return said?.startsWith('Sell')?said:null;
 }
