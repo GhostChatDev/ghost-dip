@@ -187,3 +187,6 @@ test('K27. at most half of the offers Jupiter gives (20 in 10 seconds, 2 for eac
 test('K28. an offer that comes after more than 4 seconds is not told as a new price',()=>lab(async w=>{
   let done;w.offer=()=>new Promise(r=>{done??=r;});w.row=()=>({price:1.2e-4,priceAt:w.now()-20000});await w.sec(13);assert.ok(done);await w.sec(6);done({buy:{price:1e-4},sell:{price:1e-4}});await w.sec(1);assert.equal(w.m.quote(A).price,1.2e-4);
 }));
+test('K29. it looks in five lists: the busy coins of the last 5 minutes and of the last hour',async t=>{
+  const w=world(t);await w.sec(200);const l=new Set(w.asks.filter(u=>!u.includes('query=')).map(u=>u.split('/v2/')[1].split('?')[0]));assert.deepEqual([...l].sort(),['toporganicscore/5m','toptraded/1h','toptraded/5m','toptrending/1h','toptrending/5m']);
+});

@@ -6,7 +6,7 @@
 // buy and to sell: that is the live price, and it proves the coin can be sold.
 import {eligible,request,valid} from './strategy.mjs';
 export const LIQ=20000,JUMP=2,CROWD=5; // the least money in the pool; the pool grew by this many percent in 5 minutes; more buyers than sellers by this many
-const LISTS=['toptrending/5m','toptraded/5m','toporganicscore/5m'],API='https://api.jup.ag/tokens/v2/';
+const LISTS=['toptraded/5m','toptraded/1h','toptrending/5m','toporganicscore/5m','toptrending/1h'],API='https://api.jup.ag/tokens/v2/';
 const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,LOOKS=5,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=60,NEAR=[45000,350000]; // a little around the sizes, so a price is there when a coin gets in
 // The size of coin the two accounts buy (wide.mjs has the full rules).
 const SIZE={capMin:60000,capMax:300000,buyRatio:1.5,maxRise:0};
