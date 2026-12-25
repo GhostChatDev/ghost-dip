@@ -2,6 +2,7 @@
 // Pure code. It only READS the paper book, the rules-only book, the test books and the AI answers. It never changes a rule, a book or a
 // setting, never calls the network, and no trading code loads it. A line that is broken or has no partner is left out, never guessed.
 import {WIDE} from './bigrules.mjs';
+import {sinceMove} from './lock.mjs';
 import {RULES} from './strategy.mjs';
 import {inPairs} from './held.mjs';
 
@@ -90,7 +91,7 @@ function refusedOf(state,asked){
   return {...total(list),say:x.n<GROUP_MIN||o.n<GROUP_MIN?'Too few to judge the AI':s<=-HINT?'Did worse than the other coins: the AI helped':s>=HINT?'Did better than the other coins: the AI was wrong':'No clear difference yet'};
 }
 export function learnView(state){
-  const {closed,opens}=read(state.paper?.log),asked=answers(state.ai?.log),groups=groupsOf(closed),tips=tipsOf(state,closed,groups),n=closed.length;
+  const {closed,opens}=read(state.paper?.log),recent=closedTrades(sinceMove(state)),asked=answers(state.ai?.log),groups=groupsOf(recent),tips=tipsOf(state,recent,groups),n=recent.length; // what we learn: from the rules in use only
   const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,Math.max(t.in+1000,Math.min(t.out,t.in+MIN)));return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
   const item=o=>({mint:o.mint,in:o.time,cost:r6(o.qty*o.price+o.fee),cap:o.at?.cap??null});
   const say=n<FIRST_LOOK?n+' of '+FIRST_LOOK+' trades for a first look. Too few to say what works: it can all be luck.'

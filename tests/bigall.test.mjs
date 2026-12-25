@@ -81,3 +81,47 @@ test('A11. Smart wallets on: a bigger coin that a followed wallet bought is let 
   assert.equal(rule.rest(A),null);assert.match(rule.rest(B),/no wallet you follow/);assert.equal(await ok(rule.mark(row(A))),true);assert.equal(await ok(rule.mark(row(B))),false);
   assert.match(src('runner.mjs'),/smartRule\(list,\[\],live\?null:follow\.count\)/);
 });
+// What two independent reviewers found in the change.
+const small=(b,n,win,from=0)=>{for(let i=0;i<n;i++)trade(b,A,9000,win,from+i*10);};
+test('V1. losses with bigger coins keep real money locked too, whatever the small coins earned',()=>{
+  const b=S.book(100);small(b,210,true);assert.equal(realGate({paper:b},0).ok,true);for(let i=0;i<900;i++)trade(b,B,1e5,false,1e6+i*10);assert.equal(S.liveGate(b,0).ok,false);const g=realGate({paper:b},0);assert.equal(g.ok,false);assert.match(g.reason,/net/i);
+});
+test('V2. your own coins and those of the AI account keep their quick look when the copies hold many others',async()=>{
+  const real=Date.now;let now=real();Date.now=()=>now;try{for(const n of [0,3,9,12]){
+    const mine=[1,2,3].map(i=>id(i+20)),others=Array.from({length:n},(_,i)=>id(i+40)),at=[];
+    const m=createMarket({held:()=>[...others,...mine],main:()=>mine,ask:async()=>[],dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now-20000})),offer:async q=>{at.push([now,2,q.mint]);return {buy:{price:1.01e-4},sell:{price:.99e-4}};},bid:async q=>{at.push([now,1,q.mint]);return .99e-4;}});
+    let gap=0,none=0;for(let i=0;i<300;i++){now+=1000;await m.round();if(i>30)for(const x of mine){const q=m.quote(x);if(!q?.sell)none++;else gap=Math.max(gap,now-q.at);}}
+    for(const [t] of at)assert.ok(at.filter(x=>x[0]>=t&&x[0]<t+10000).reduce((a,x)=>a+x[1],0)<=10);
+    assert.equal(none,0,n+' others');assert.ok(gap<=7000,n+' others: '+gap);if(n)assert.ok(at.some(x=>x[2]===others.at(-1)&&x[0]>now-120000),'the others get what is left');
+  }}finally{Date.now=real;}
+});
+test('V3. the 20 different traders are asked for in every account, also in the copy without the AI',async()=>{
+  const infos=n=>[{id:A,decimals:6,mcap:1e5,usdPrice:1e-4,name:'x',stats5m:{numTraders:n,numNetBuyers:9,liquidityChange:9},audit:{mintAuthorityDisabled:true,freezeAuthorityDisabled:true,topHoldersPercentage:9}}];
+  const real=Date.now;let now=real();Date.now=()=>now;try{for(const [n,want] of [[4,/20 different traders/],[25,null]]){const m=createMarket({ask:async()=>infos(n),dex:async l=>l.map(x=>row(x,{pair:'p'})),offer:async()=>({buy:{price:1e-4},sell:{price:1e-4}})});
+    for(let i=0;i<40;i++){now+=1000;await m.round();}const v=m.safetyOf(A).verdict;if(want)assert.match(v,want);else assert.equal(v,null);}}finally{Date.now=real;}
+});
+test('V4. an old small coin with its small pool is not sold as "liquidity is gone"; a pool that is really empty is',async()=>{
+  const real=Date.now;let now=real();Date.now=()=>now;try{for(const [liq,want] of [[9000,undefined],[300,'liquidity is gone']]){const m=createMarket({held:()=>[A],ask:async()=>[],dex:async l=>l.map(x=>row(x,{pair:'p',cap:1e4,liq,priceAt:now}))});for(let i=0;i<60;i++){now+=1000;await m.round();}assert.equal(m.safetyOf(A).exit,want);}}finally{Date.now=real;}
+});
+test('V5. the counts on every card begin with the new rules; the journal stays whole',async()=>{
+  const {learnView}=await import('../learn.mjs'),b=S.book(100);small(b,60,false,1000);const state={paper:b,big:{since:1e6}};
+  let l=learnView(state);assert.equal(l.learned.closed,0);assert.deepEqual(l.learned.tips,[]);assert.equal(l.journal.closed,60);assert.equal(pageGate(state,0).closes,0);assert.equal(pageGate(state,0).other,true);
+  trade(b,A,1e5,true,2e6);l=learnView(state);assert.equal(l.learned.closed,1);assert.equal(pageGate(state,0).closes,1);assert.match(src('runner.mjs'),/times:closedTrades\(sinceMove\(state\)\)/);
+});
+test('V6. Stop is not an outage, and without a SOL price nothing pretends to work',()=>{
+  const b={...S.book(100),rules:WIDE},f={up:false,big:true,mints:9,lastMsgAt:1,why:()=>null};
+  assert.match(feedLine({...f,idle:true}),/^Stopped/);assert.doesNotMatch(feedLine({...f,idle:true})+picks(b,[],{...f,idle:true}).why,/down/i);
+  assert.match(feedLine({...f,up:true,noSol:true}),/^FEED DOWN.*SOL/);assert.match(picks(b,[row(A)],{...f,up:true,noSol:true}).why,/SOL price/);
+  assert.match(src('runner.mjs'),/idle:!running/);assert.match(src('runner.mjs'),/noSol:/);
+});
+test('V7. the words on the cards: what opens real money, the $10 a day, the 10 minutes, the book in use',async()=>{
+  const {setupView}=await import('../setup.mjs'),{ruleOf}=await import('../serviceRules.mjs'),{smartEdit}=await import('../zone.mjs'),{portfolioView}=await import('../portfolio.mjs');
+  const v=o=>setupView({running:true,ownerSet:true,pw:'ok',aiFrom:'server',jup:'ok',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:60,net:-42},...o}),say=(rows,id)=>rows.find(r=>r.id===id).say;
+  const r=v({practice:{closes:30,net:5,other:true}});assert.match(say(r,'trades'),/^30 /);assert.match(say(r,'real'),/small coins/);assert.doesNotMatch(say(r,'real'),/opens after/);assert.match(say(v({}),'real'),/opens after 200/);
+  assert.match(ruleOf('risk'),/-\$10 a day/);assert.match(smartEdit({on:false,list:[{}]},{on:true}).say,/10 minutes/);const off=smartEdit({on:true,list:[{}]},{on:false}).say;assert.match(off,/helps a coin/);
+  const p=src('deskpage.mjs');assert.doesNotMatch(p,/bought it in the last 5 minutes|\+20\/-8 = sell|of 200 to unlock real/);
+  const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:1};assert.ok(Math.abs(portfolioView({paper:b}).position.takeProfit-1.15e-4)<1e-9);
+});
+test('V8. the first prices are asked for as soon as the first list is there',async()=>{
+  const real=Date.now;let now=real(),n=0;Date.now=()=>now;try{const m=createMarket({ask:async()=>[{id:A,decimals:6,mcap:1e5,usdPrice:1e-4}],dex:async l=>{n++;return l.map(x=>row(x,{pair:'p'}));}});for(let i=0;i<3;i++){now+=1000;await m.round();}assert.ok(n>=1&&m.status().up);}finally{Date.now=real;}
+});

@@ -4,6 +4,7 @@
 // Jupiter's public lists find the coins and say how the pool and the buyers changed; DEX Screener tells what is in the pool and who trades,
 // but it keeps an answer for up to 30 seconds. So for each coin that is held or could be bought, Jupiter is asked every few seconds for an offer to
 // buy and to sell: that is the live price, and it proves the coin can be sold.
+import {TRADERS} from './bigrules.mjs';
 import {eligible,request,valid} from './strategy.mjs';
 export const LIQ=20000,JUMP=2,CROWD=5; // the least money in the pool; the pool grew by this many percent in 5 minutes; more buyers than sellers by this many
 const LISTS=['toptraded/5m','toptraded/1h','toptrending/5m','toporganicscore/5m','toptrending/1h'],API='https://api.jup.ag/tokens/v2/';
@@ -33,7 +34,7 @@ export async function bigRows(mints,api=(...a)=>fetch(...a)){
 // ask(url) = one question to Jupiter. dex(mints) = up to 30 price rows (bigRows). room() = Jupiter has room for a question now.
 // held() = the coins the two accounts hold. followed(mint) = how many followed wallets bought it lately, wanted() = those coins.
 // offer(q) = Jupiter's offer to buy and to sell a few dollars of it (2 questions), bid(q) = what a sale pays (1 question).
-export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
+export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
   const coins=new Map();let listAt=-Infinity,infoAt=-Infinity,priceAt=-Infinity,okAt=0,turn=0,asking=false,pricing=false;
   const looks=[]; // when a live price was asked and with how many questions (n): at most 10 in 10 seconds, that is half of the 20 offers Jupiter gives a server without a key
   const slot=m=>{let c=coins.get(m);if(!c)coins.set(m,c={seen:Date.now()});return c;};
@@ -63,7 +64,8 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
     for(const [m,c] of coins)if(t-c.seen>KEEP_MS&&!own.includes(m))coins.delete(m);
     for(const m of [...own,...wanted()])slot(m).seen=t;
     const list=[...new Set([...own,...wanted(),...[...coins].filter(x=>near(x[1])).sort((a,b)=>b[1].info.traders-a[1].info.traders).map(x=>x[0])])].slice(0,MOST);
-    priceAt=t;if(!list.length)return;
+    if(!list.length)return;
+    priceAt=t;
     pricing=true;
     try{
       const parts=[];for(let i=0;i<list.length;i+=30)parts.push(list.slice(i,i+30));
@@ -74,35 +76,38 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
   // The live price: the middle of the two offers. An offer that loses over 15% there and back, or is over 3 times off the pool, is no price.
   // Each coin waits for its own offer only, 4 seconds at most.
   async function look(size){
-    const t=Date.now(),own=[...new Set(held())],last=m=>coins.get(m)?.lookAt??-Infinity,cost=m=>bid&&own.includes(m)&&coins.get(m)?.skim?1:2;
+    const t=Date.now(),all=[...new Set(held())],own=[...new Set(main())],copies=all.filter(m=>!own.includes(m)),last=m=>coins.get(m)?.lookAt??-Infinity,cost=m=>bid&&all.includes(m)&&coins.get(m)?.skim?1:2;
     while(looks.length&&t-looks[0].t>=10000)looks.shift();
-    // Held coins get up to 6 of the 10 questions, so one coin is looked at every 2 seconds, three every 5 and six every 10. The rest is for new coins.
+    // main = the coins of the owner's and the AI account. They get up to 6 of the 10 questions, so one coin is looked at every 2 seconds, three every 5 and six every 10. The rest is for new coins,
+    // and what is still left then for the coins that only the copies hold (every 8 seconds at best; else they go by the pool price).
     const need=own.reduce((n,m)=>n+cost(m),0),gap=Math.max(2000,need*1667),used=f=>looks.filter(f).reduce((n,x)=>n+x.n,0);
     // Then a coin that needs its second price, a followed wallet's coin, the most traders.
     const half=m=>{const c=coins.get(m);return c.looks===1&&!!c.live&&t-c.live.at<12000;};
-    const more=[...coins.keys()].filter(m=>!own.includes(m)&&t-last(m)>=LIVE_MS&&row(m)&&!stop(m)&&eligible({...row(m),change:row(m).change||.01},size))
+    const more=[...coins.keys()].filter(m=>!all.includes(m)&&t-last(m)>=LIVE_MS&&row(m)&&!stop(m)&&eligible({...row(m),change:row(m).change||.01},size))
       .sort((a,b)=>half(b)-half(a)||followed(b)-followed(a)||last(a)-last(b)||coins.get(b).info.traders-coins.get(a).info.traders);
-    const mine=own.filter(m=>t-last(m)>=gap&&base(m)&&!(t-(coins.get(m).asked??-Infinity)<WAIT_MS)).sort((a,b)=>last(a)-last(b)),list=[];
-    let left=ROOM-used(()=>true),spare=ROOM-Math.min(6,Math.ceil(need*10000/gap))-used(x=>!x.own);
+    const due=(l,ms)=>l.filter(m=>t-last(m)>=ms&&base(m)&&!(t-(coins.get(m).asked??-Infinity)<WAIT_MS)).sort((a,b)=>last(a)-last(b)),mine=due(own,gap),list=[];
+    let left=ROOM-used(()=>true),share=Math.min(6,Math.ceil(need*10000/gap)),spare=ROOM-share-used(x=>x.kind==='new');
     for(const m of mine)if(list.length<2&&cost(m)<=left){list.push(m);left-=cost(m);}
     // A new coin starts only when there is room for its second price too: two prices over 12 seconds apart say nothing.
-    let waits=more.filter(half).length+[...coins.keys()].filter(m=>!own.includes(m)&&t-last(m)<LIVE_MS&&coins.get(m).live&&half(m)).length;
+    let waits=more.filter(half).length+[...coins.keys()].filter(m=>!all.includes(m)&&t-last(m)<LIVE_MS&&coins.get(m).live&&half(m)).length;
     for(const m of more){if(list.length>1||left<2)break;const second=half(m);if(spare<(second?2:2*waits+4))continue;list.push(m);left-=2;spare-=2;waits+=second?-1:1;}
+    const keep=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)+2*Math.max(0,waits);
+    for(const m of due(copies,8000))if(list.length<2&&left-cost(m)>=keep){list.push(m);left-=cost(m);}
     await Promise.all(list.map(async m=>{
       const c=coins.get(m),q=base(m),n=cost(m);
-      looks.push({t,own:own.includes(m),n});c.asked=c.lookAt=t;let b,s;
+      looks.push({t,kind:own.includes(m)?'own':all.includes(m)?'copy':'new',n});c.asked=c.lookAt=t;let b,s;
       try{if(n===1){s=await bid(q);b=s/c.skim*(2-c.skim);}else{const o=await offer(q);b=o?.buy?.price;s=o?.sell?.price;}}catch{/* no offer */}finally{if(c.asked===t)c.asked=null;}
       const now=Date.now();
       if(now-t>WAIT_MS||!(b>0&&s>0&&s/b>=.85)||!(b/q.price<3&&b/q.price>1/3)){c.looks=0;return;}
       const mid=(b+s)/2;if(n===2)c.skim=s/mid; // how far a sale is under the middle, so that one question is enough the next time
       c.looks=c.live&&now-c.live.at<12000?(c.looks??0)+1:1;c.live={price:mid,sell:s,at:now};
-      (c.line??=[]).push(mid);if(c.line.length>60)c.line.shift();if(own.includes(m))await onPrice(m);
+      (c.line??=[]).push(mid);if(c.line.length>60)c.line.shift();if(all.includes(m))await onPrice(m);
     }));
   }
   // One strange row must not sell a coin: another pool with another price waits a minute, and an empty pool must be seen twice in a row.
   function take(c,q){
     if(!c)return;
-    const was=c.q,empty=q.liq<LIQ/2;
+    const was=c.q,empty=q.liq<Math.min(LIQ/2,q.cap/4); // a small coin has a small pool: that alone is not empty
     if(was&&q.pair!==was.pair&&q.at-was.at<60000&&Math.abs(q.price/was.price-1)>.1)return;
     const told=q.priceAt??q.at; // the same stored answer twice is one look
     if(!empty){c.low=0;c.good=q.price;}else if(!c.low||told-c.lowAt>5000){c.low=(c.low??0)+1;c.lowAt=told;}
@@ -123,7 +128,7 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
   const why=m=>stop(m)??(coins.get(m).looks>=2&&Date.now()-coins.get(m).live.at<12000?null:'waiting for a live price');
   function stop(m){
     const c=coins.get(m),i=c?.info,q=row(m);if(!i||!q)return 'not known';
-    return Date.now()-i.at>OLD_MS?'its numbers are too old':!(q.liq>=LIQ)?'liquidity under $'+LIQ/1000+'k':!i.mint?'more of it can be printed':!i.freeze?'it can be frozen':!(i.top!==null&&i.top<=50)?'few wallets own most of it'
+    return Date.now()-i.at>OLD_MS?'its numbers are too old':!(q.liq>=LIQ)?'liquidity under $'+LIQ/1000+'k':!(i.traders>=TRADERS)?'fewer than '+TRADERS+' different traders':!i.mint?'more of it can be printed':!i.freeze?'it can be frozen':!(i.top!==null&&i.top<=50)?'few wallets own most of it'
       :followed(m)>0||i.jump>=JUMP&&i.more>=CROWD?null:'its liquidity is not jumping';
   }
   return {

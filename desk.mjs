@@ -26,7 +26,7 @@ const vendor={__proto__:null,'solana-web3.min.js':lib('solana-web3.min.js'),'wal
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
-  if(f.big)return f.up?'Feed live: '+f.mints+' bigger coins with a price.':'FEED DOWN (DEX Screener does not answer): no new buys. Sales go on with the offers of Jupiter.';
+  if(f.big)return f.idle?'Stopped: no prices are asked, and nothing is bought or sold.':f.up&&f.noSol?'FEED DOWN (no SOL price yet): no new buys.':f.up?'Feed live: '+f.mints+' bigger coins with a price.':'FEED DOWN (DEX Screener does not answer): no new buys. Sales go on with the offers of Jupiter.';
   if(f.blind)return 'FEED BLIND: connected, but no trades (last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'): no new buys. Exits keep running on DEX Screener prices.';
   if(!f.up)return 'FEED DOWN ('+(f.portal.up?'':'PumpPortal: '+f.portal.why+'. ')+(f.rpc.up?'':'Solana RPC: '+f.rpc.why+'. ')+'): no new buys. Exits keep running on DEX Screener prices.';
   return 'Feed live: '+f.mints+' coins watched, last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'.'
@@ -60,6 +60,8 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   let why;
   if(held.length>=r.hold)why='holding '+(held.length>1?held.length+' coins':'a coin')+': no new buys until '+(held.length>1?'one':'it')+' is sold';
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
+  else if(feed.idle)why='the bot is stopped: nothing is bought or sold';
+  else if(feed.big&&feed.up&&feed.noSol)why='no SOL price yet: no new buys';
   else if(!feed.up)why='feed is down: no new buys';
   else if(!(b.cash>=10))why='cash is below $10: no new buys';
   else if(b.day===day()&&!(b.daily>-(r.dayLossUsd??2)))why='daily limit reached: no new buys today';

@@ -1,5 +1,6 @@
 // The desk's value over time, and what GET /portfolio returns. Pure code: no network, no wallet.
 // Every number comes from the saved books and the prices the worker saw. A value that is not known is null.
+import {WIDE} from './bigrules.mjs';
 import {RULES} from './strategy.mjs';
 import {heldOf,inPairs} from './held.mjs';
 
@@ -89,10 +90,10 @@ function line(all){
     high,low,maxDrawdownPct:all.length?round(down):null};
 }
 
-function position(pos,price,unrealized){
+function position(pos,price,unrealized,rules=RULES){
   if(!pos)return null;
   return {coin:pos.mint,entry:pos.price,size:round(pos.cost),
-    stop:round(pos.price*(100-RULES.stopLossPct)/100),takeProfit:round(pos.price*(100+RULES.takeProfitPct)/100),
+    stop:round(pos.price*(100-rules.stopLossPct)/100),takeProfit:round(pos.price*(100+rules.takeProfitPct)/100),
     unrealized:num(price)?round(unrealized(price)):null};
 }
 
@@ -120,15 +121,15 @@ function stats(trades,aiCost){
 export function portfolioView(state,range='all',{now=Date.now(),owner=false}={}){
   const from=now-RANGES[range],inRange=(state.history??[]).filter(p=>p.t>=from);
   const at=(name,pos)=>pos&&state.marks?.[name]?.mint===pos.mint?state.marks[name].price:null;
-  const view=(points,pos,price,unrealized,trades,aiCost)=>({...line(points),position:position(pos,price,unrealized),
+  const view=(points,pos,price,unrealized,trades,aiCost,rules)=>({...line(points),position:position(pos,price,unrealized,rules),
     trades:trades.slice(-50).reverse(),stats:stats(trades,aiCost)});
   const b=state.paper;
   const out={range,...view(inRange.map(p=>({t:p.t,total:p.total})),b.pos,at('paper',b.pos),
     // The same estimate the desk shows for an open paper position: sold now, after slippage and fees.
     q=>q*b.pos.qty*0.99*0.9775-0.02-b.pos.cost,
-    closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee),state.ai?.total??((state.ai?.log??[]).some(x=>Number.isFinite(x?.cost))?Number((state.ai.log).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0).toFixed(6)):state.ai?.spent??0))};
+    closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee),state.ai?.total??((state.ai?.log??[]).some(x=>Number.isFinite(x?.cost))?Number((state.ai.log).reduce((n,x)=>n+(Number.isFinite(x?.cost)&&x.cost>=0?x.cost:0),0).toFixed(6)):state.ai?.spent??0),WIDE)};
   // Every coin the paper book holds (`position` is the first of them).
-  out.positions=heldOf(b).map(p=>position(p,p===b.pos?at('paper',p):state.marks?.more?.[p.mint]?.price??null,q=>q*p.qty*0.99*0.9775-0.02-p.cost));
+  out.positions=heldOf(b).map(p=>position(p,p===b.pos?at('paper',p):state.marks?.more?.[p.mint]?.price??null,q=>q*p.qty*0.99*0.9775-0.02-p.cost,WIDE));
   if(owner&&state.bot){
     const bot=state.bot;
     out.bot=view(inRange.filter(p=>num(p.bot)).map(p=>({t:p.t,total:p.bot})),bot.pos,at('bot',bot.pos),
