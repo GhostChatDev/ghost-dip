@@ -158,7 +158,7 @@ function ensureFeed(){
   // Print every change of a feed link once, so the Terminal says WHY the feed is down (the old log only said "Feed down").
   const setLink=feed.setLink;
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
-  feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],apart:()=>live||botOn?[]:radar?.spare()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
+  feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],apart:()=>live||botOn?[]:radar?.spare()??[],thin:()=>!live&&!botOn,onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
   // The coin finder (radar.mjs): paper only, and it lets the price offers for a buy go first.
   radar=createRadar({feed,api:jup.fetch,chain:creatorTokens,also:WIDE,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000||jup.recent()>=(jup.state()==='ok'?5:2)});
   radarTimer=setInterval(()=>void radar.round().then(ok=>{if(ok)feedLink.sync();}).catch(()=>{}),1000);
