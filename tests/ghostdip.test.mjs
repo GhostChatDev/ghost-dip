@@ -38,8 +38,8 @@ function world(t,{votes=['BUY','BUY','BUY','BUY'],x='NONE',watch=['HOLD','HOLD']
 }
 const trade=(b,mint,pct,time)=>b.log.push({mode:'paper',side:'buy',mint,time,price:1,qty:5,fee:0,at:{cap:9e4}},{mode:'paper',side:'sell',mint,time:time+1,price:1+pct/100,qty:5,fee:0,reason:'time'});
 
-test('G1. the rules: a sudden jump of 15% in 2 minutes, sold at +8%, -8% or after 5 minutes; sizes, 3 coins and $10 a day stay',()=>{
-  assert.deepEqual([JUMP,JUMP_MS],[15,120000]);assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.hold,WIDE.dayLossUsd,WIDE.stake],[11000,500000,8,8,300000,3,10,5]);
+test('G1. the rules: a sudden jump of 15% in 2 minutes, sold at +8%, -8% or after 5 minutes; sizes, 2 coins at once and 1 SOL ($61) a day',()=>{
+  assert.deepEqual([JUMP,JUMP_MS],[15,120000]);assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.hold,WIDE.dayLossUsd,WIDE.stake],[11000,500000,8,8,300000,2,61,61]);
   assert.ok(TEST_BOOKS.every(b=>b.rules.timeMs===7200000),'the copies still show what holding longer does');assert.deepEqual([S.RULES.takeProfitPct,S.RULES.stopLossPct,S.RULES.timeMs],[20,8,600000],'real money keeps its own');
 });
 test('G2. five models of five makers, each with its own job; four vote on numbers only',()=>{
@@ -72,7 +72,7 @@ test('G8. the vote holds a minute, and not when the price ran away or fell since
 });
 test('G9. it asks only about a coin it could buy now: a jump, a free place, not one that just lost, not after the loss of the day',async t=>{
   const n=async f=>{const w=world(t);f(w);await w.sec(3);return w.kinds('vote').length;};
-  assert.equal(await n(()=>{}),4);assert.equal(await n(w=>{w.ok=false;}),0);assert.equal(await n(w=>{w.people=19;}),0);assert.equal(await n(w=>{w.state.paper.daily=-10;}),0);assert.equal(await n(w=>{w.state.paper.last=A;}),0);
+  assert.equal(await n(()=>{}),4);assert.equal(await n(w=>{w.ok=false;}),0);assert.equal(await n(w=>{w.people=19;}),0);assert.equal(await n(w=>{w.state.paper.daily=-61;}),0);assert.equal(await n(w=>{w.state.paper.last=A;}),0);
   assert.equal(await n(w=>{for(const k of [11,12,13]){const p={mint:id(k),cost:5,price:9e-5,qty:5e5,time:w.now()};if(!w.state.paper.pos)w.state.paper.pos=p;else (w.state.paper.more??=[]).push(p);}}),0);
 });
 test('G10. right after a buy Grok looks on X; a warning there sells the coin at once and keeps it out for 30 minutes',async t=>{

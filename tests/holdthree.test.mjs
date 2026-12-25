@@ -67,10 +67,10 @@ test('H7. the AI is asked while there is a free place, never about a coin it alr
 test('H8. the day limit of $2 counts for all places together',async()=>{
   const {b,f}=await three();b.daily=-2.5;f.px[heldMints(b)[0]]*=.8;await scan(b,f);assert.equal(heldOf(b).length,2);up(f,1.01);assert.match(await scan(b,f),/Limit reached|Holding/);assert.equal(heldOf(b).length,2);
 });
-test('H9. the comparison books follow: the rules-only book and the test books also hold up to three',async()=>{
-  const state={paper:S.book(100),ai:{log:[]}};state.rules=shadowBook(state.paper);const tests=testBooks(state,0),f=market({[A]:9e-6,[B]:9.1e-6,[C]:9.2e-6,[D]:9.3e-6}),go=()=>scanBoth({b:state.paper,shadow:state.rules,tests,feed:f,feedUp:true,rules:S.PAPER});
+test('H9. the comparison books follow: the rules-only book and the test books hold as many as the account, two',async()=>{
+  const state={paper:S.book(100),ai:{log:[]}};state.rules=shadowBook(state.paper);const tests=testBooks(state,0),f=market({[A]:9e-6,[B]:9.1e-6,[C]:9.2e-6,[D]:9.3e-6}),go=()=>scanBoth({b:state.paper,shadow:state.rules,tests,feed:f,feedUp:true,rules:{...S.PAPER,hold:2}});
   await go();for(let i=0;i<4;i++){up(f,1.01);await go();}
-  assert.equal(heldOf(state.rules).length,3);for(const t of tests){assert.equal(t.rules.hold,3);assert.deepEqual(heldMints(t.book).sort(),heldMints(state.paper).sort(),t.name);}
+  assert.equal(heldOf(state.rules).length,2);for(const t of tests){assert.equal(t.rules.hold,2);assert.deepEqual(heldMints(t.book).sort(),heldMints(state.paper).sort(),t.name);}
   const m=state.paper.more[0].mint;f.px[m]*=1.25;await go();assert.ok(!heldMints(state.paper).includes(m));assert.ok(tests.every(t=>heldMints(t.book).includes(m)),'+30 and more: not yet');
   f.px[m]*=1.1;assert.equal(await exitTests(tests,f,m,()=>true),true);assert.ok(!heldMints(tests[0].book).includes(m));assert.ok(heldMints(tests[2].book).includes(m));
   assert.ok(otherCoins(state).includes(m));for(const p of state.paper.more??[])assert.ok(otherCoins(state).includes(p.mint),'every coin it holds keeps a live price');assert.ok(!otherCoins(state).includes(state.paper.pos.mint));

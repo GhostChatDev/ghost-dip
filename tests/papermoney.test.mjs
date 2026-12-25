@@ -21,14 +21,14 @@ test('M2. an account that never had $55 at the start, or already has the amount,
   const h=state();h.paper={...book(55),cash:50,pos:{mint:M,time:now,qty:1000,price:.005,cost:5},log:[trades()[0]]};assert.equal(paperMoney(h,100),true);assert.equal(h.paper.cash,95);assert.equal(h.paper.pos.cost,5);
   assert.equal(paperMoney({paper:book(100),ai:{log:[]}},100),false);
 });
-test('M3. the real hosted worker: a saved $55 account shows $100 after the start, and a restart adds nothing more',async t=>{
+test('M3. the real hosted worker: a saved $55 account shows the 10 SOL ($610) after the start, and a restart adds nothing more',async t=>{
   const {spawn}=await import('node:child_process'),{mkdtempSync,rmSync,writeFileSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
   const dir=mkdtempSync(join(tmpdir(),'gd-money-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));writeFileSync(join(dir,'state.json'),JSON.stringify({paper:book(55),live:book(0),ai:{spent:0,pending:null,log:[]}}));
   const KEY='test-admin-key-0123456789abcdef'; // made up
   for(let i=0;i<2;i++){
     const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_LOCK_FILE:join(dir,'l.lock'),GHOST_DATA_DIR:dir,PORT:'0',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_AUTOSTART:'on',GHOST_ADMIN_KEY:KEY}});
     t.after(()=>child.kill('SIGKILL'));let out='';const port=await new Promise((ok,no)=>{const x=setTimeout(()=>no(Error(out)),10000);child.stdout.on('data',d=>{out+=d;const m=/Hosted desk on port (\d+)/.exec(out);if(m){clearTimeout(x);ok(m[1]);}});});
-    const s=await (await fetch('http://127.0.0.1:'+port+'/status',{method:'POST',headers:{authorization:'Bearer '+KEY}})).json();assert.equal(s.cash,100);assert.equal(s.start,100);assert.equal(s.realized,0);
+    const s=await (await fetch('http://127.0.0.1:'+port+'/status',{method:'POST',headers:{authorization:'Bearer '+KEY}})).json();assert.equal(s.cash,610);assert.equal(s.start,610);assert.equal(s.realized,0);
     await new Promise(r=>{child.on('exit',r);child.kill('SIGTERM');});
   }
 });

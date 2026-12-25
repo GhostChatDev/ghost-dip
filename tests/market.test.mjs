@@ -54,7 +54,7 @@ test('K7. an account with these rules trades these coins and never the small one
   const p=wide.book.pos.price;w.pairs[A]={price:p*.915};await w.sec(5);await sellPass({b:state.paper,tests:[wide],feed:small,feedUp:false,rules:S.PAPER,paperSafety:true});assert.equal(wide.book.log.at(-1).reason,'stop');
 });
 test('K8. it sells at +8%, -8%, after 5 minutes, and when the pool is emptied',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,8,8,300000,10]);
+  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,8,8,300000,61]);
   for(const [k,over,later,why] of [[1.081,{},0,'profit'],[.919,{},0,'stop'],[1.07,{},0,null],[.93,{},0,null],[1,{},300,'time'],[1,{},200,null],[1,{liq:400},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
     const w=world(t);await w.sec(25);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()-later*1000};w.held=[A];w.pairs[A]={price:1e-4*k,...over};await w.sec(22);assert.equal(await exitFromTrade(b,w.m,A,()=>true,WIDE,true),why,String([k,why]));}
 });
