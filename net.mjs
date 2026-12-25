@@ -179,9 +179,10 @@ export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
 // top of those slots, so they never push out a coin the bot looks at, and each book keeps a live price to sell at.
 // extra() = coins worth watching on top (practice data, gather.mjs). They come last, at most EXTRA of them, and they never cost the bot a place of its
 // own: when the server refuses a watch, they go first. A followed coin that rose out of the buy range trades a lot, so it would win one of the
-// bot's own places by itself: it stands on an extra place instead.
+// bot's own places by itself: it stands on an extra place instead. So do the
+// coins of apart() (the second paper account).
 const EXTRA=10;
-export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],urls=URLS,WS,wait,rand}={}){
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],apart=()=>[],urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set(),above=new Set(),cut=0; // cut = the first request sent after the extra places were given up
   let rpcUp=false;
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
@@ -197,7 +198,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],u
   function sync(){
     feed.setHeld?.(held(),also());
     if(!rpc||!rpcUp)return; // never record a watch while the link is down: it would be skipped after the reconnect
-    const wish=room?extra():[],mine=[held(),...also()],over=new Set(wish.filter(m=>!mine.includes(m)&&feed.quote(m)?.cap>PRIO_CAP.max*(above.has(m)?.7:1)).slice(0,room));above=over; // .7: a coin that moves around the limit does not change places each time
+    const alone=apart(),wish=room?[...alone,...extra()]:[],mine=[held(),...also()],over=new Set(wish.filter(m=>!mine.includes(m)&&(alone.includes(m)||feed.quote(m)?.cap>PRIO_CAP.max*(above.has(m)?.7:1))).slice(0,room));above=over; // .7: a coin that moves around the limit does not change places each time
     const want=new Set([...(held()?[held()]:[]),...also(),...feed.subs(held(),over)]); // held coins first: a server may refuse the last ones
     more=new Set([...over,...wish].filter(m=>!want.has(m)).slice(0,room));for(const m of more)want.add(m);
     for(const [m,s] of subs){

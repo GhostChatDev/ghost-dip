@@ -259,7 +259,7 @@ function drawPrivate(s){
   $('run').disabled=!canStop;$('run').setAttribute('aria-label',canStop?'Stop the loop':'Watch only: starting the bot needs the owner key');
   for(const id of ['real','ackbox','aikey','aisave','portfolio','botcard','papersafety','bookscard','widecard','journalcard','learncard','teamcard','setupcard','goalcard','showcard','watchcard','wgempty','usdcdrop','mywallet','modewhy','aikeynote','smartcard','chartcard'])$(id).hidden=true;
   closeChart();
-  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','teamsay','teamnote','learndata','learnnote','setuprows','goalsay','goalrows','goalbar','showstate','showmsg','watchsum','watchnet','watchkind','watchhead','botpill','botlimits'])$(id).textContent='';
+  for(const id of ['proof','audit','wgmsg','papersafetytext','usdcmsg','botmsg','botfunds','botday','botbooks','pfnet','pfrisk','zonesum','last','wl','books','booknote','wgstats','mywallet','modewhy','aikeynote','whynot','tech','smartstate','smartmsg','jnet','jsum','learnsay','teamsay','teamnote','widesay','widenote','learndata','learnnote','setuprows','goalsay','goalrows','goalbar','showstate','showmsg','watchsum','watchnet','watchkind','watchhead','botpill','botlimits'])$(id).textContent='';
   $('started').textContent='balance hidden';
   for(const id of ['cash','wgchange','score','verdict','decide','move','aicost','usdclimits','usdcpill','setuppill','goalpill'])$(id).textContent='-';
   setupSeen='';goalsSeen='';

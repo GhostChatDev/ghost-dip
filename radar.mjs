@@ -11,14 +11,15 @@ const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
 // feed: births() and setKept() in feed.mjs. on() = the paper bot runs. quiet() = the bot asks Jupiter for a price right now.
 // chain(mint,creator) = how many tokens the creator holds, from the Solana chain (net.mjs): asked for one coin at a time, and only when Jupiter does not answer.
-// also = {capMin,capMax}: the sizes of the second paper account (wide.mjs). Its coins only get places that the first one leaves free, at most EXTRA.
+// also = {capMin,capMax}: the sizes of the second paper account (wide.mjs). Its coins (spare) stand on extra places of the live link, and only
+// fill the room that a question has left.
 // count = {day,seen,near,ok} in the saved state: how far the coins of today got.
 export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>false,count={},chain=null,also=null,now=()=>Date.now()}){
   const seen=new Map(),urged=new Set();let last=-Infinity,rest=0,why='',busy=false,chainAt=-Infinity,reading=false; // seen: mint -> {at,cap,busy,near,ok}
   const tally=k=>{const d=new Date(now()).toISOString().slice(0,10);if(count.day!==d)Object.assign(count,{day:d,seen:0,near:0,ok:0});count[k]++;};
   // How overdue a coin is: a busy one and one in its first minute each time (a hot coin is in the buy range after 10 to 40 s), a new one every 10 s, one
   // that has grown every 20 s, the others every 45 s for ten minutes.
-  const due=(c,age,t)=>{const wait=c?.busy?1:age<60000?GAP_MS:age<180000?10000:c?.also?GAP_MS:c?.cap>=3500?20000:age<600000?45000:0;const since=t-(c?.at??-1e7);return wait?(since<0?1e7:since)/wait:0;};
+  const due=(c,age,t)=>{const wait=c?.busy?1:age<60000?GAP_MS:age<180000?10000:c?.cap>=3500?20000:age<600000?45000:0;const since=t-(c?.at??-1e7);return wait?(since<0?1e7:since)/wait:0;};
   async function ask(mints){
     last=now();let rows=null,status=0;
     try{const r=await api(ASK+mints.join(','),{redirect:'error',signal:AbortSignal.timeout(8000)});status=r.status;if(r.ok)rows=await r.json();}catch{/* no answer */}
@@ -46,9 +47,9 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
     feed.setKept({mint,creator:b.creator,tokens:n===0&&t-b.at<20000?null:n,at:t});return true;
   }
   const most=(k,n)=>[...seen].filter(([,c])=>c[k]&&now()-c.at<30000).sort((a,b)=>b[1].buys-a[1].buys).slice(0,n).map(x=>x[0]);
-  const hot=()=>{if(!on())return [];const l=most('busy',PLACES);return [...l,...most('also',Math.min(EXTRA,PLACES-l.length))];};
+  const hot=()=>on()?most('busy',PLACES):[];
   return {
-    hot,
+    hot,spare:()=>on()?most('also',EXTRA):[],
     traders(mint){const c=seen.get(mint);return c&&now()-c.at<60000?c.traders??null:null;}, // different wallets in 5 minutes, as Jupiter counts them
     // A coin that fits every rule and only waits for its proof: the next question is about it, and comes sooner.
     urge(mint){urged.delete(mint);urged.add(mint);if(urged.size>20)urged.delete(urged.values().next().value);},
@@ -62,7 +63,9 @@ export function createRadar({feed,api=(...a)=>fetch(...a),on=()=>true,quiet=()=>
       const list=[],births=feed.births();for(const m of seen.keys())if(!births.has(m))seen.delete(m);
       for(const [mint,b] of births){const age=t-b.at;if(age>OLD_MS){seen.delete(mint);continue;}const d=due(seen.get(mint),age,t);if(d>=1||urged.has(mint))list.push([mint,urged.has(mint)?Infinity:seen.get(mint)?.busy?1e9:d]);}
       if(!list.length)return false;
-      const mints=list.sort((a,b)=>b[1]-a[1]).slice(0,MOST).map(x=>x[0]);urged.clear();busy=true;
+      const mints=list.sort((a,b)=>b[1]-a[1]).slice(0,MOST).map(x=>x[0]);
+      for(const [m,c] of seen)if(c.also&&t-c.at>=GAP_MS&&mints.length<MOST&&!mints.includes(m))mints.push(m);
+      urged.clear();busy=true;
       try{
         const rows=await ask(mints);if(!rows)return false;
         read(rows,t);for(const m of mints){const c=seen.get(m);if(!c)seen.set(m,{at:t});else c.at=t;} // not listed yet: it waits its turn like the others

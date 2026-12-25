@@ -119,6 +119,18 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     ...(paperSafety&&said&&!heldMints(b).includes(said)?{notBought:[said]}:{}),...ruleNote(rules)},start); // yes, but the price moved meanwhile: replay does not buy here either
   return result;
 }
+// One look of the second paper account (wide.mjs). Nobody waits for it: it has its own price questions, one look runs at a time (job), and
+// after 10 seconds it may not buy any more.
+function lookWide(w,{feed,dex,feedUp,dexOk=true,running,canBuy=true,paperSafety,confirm=null,skipped}){
+  if(w.job)return;
+  const until=Date.now()+10000,d=keepDex(dex,heldMints(w.book)),n=w.book.log.length,turn=w.turn();let asked=null;
+  w.job=(async()=>{
+    const said=await scanBook({b:w.book,rules:w.rules,feed,dex:d,feedUp,dexOk,running:()=>running()&&Date.now()<until,canBuy,quotes:w.quotes?async(q,usd)=>{asked=q.mint;return w.quotes(q,usd);}:null,paperSafety,
+      confirm:paperSafety?confirm:null,skip:{has:m=>!turn||skipped.has(m)||!!w.no(m)},skipWhy:m=>w.no(m)??(turn?'creator unknown':'waits for its turn to ask for a price'),
+      refresh:async mint=>rowsFor(feed,d).find(r=>r.mint===mint)??null});
+    if(asked)w.after(said,asked);if(w.book.log.length!==n)w.save();
+  })().catch(()=>{}).finally(()=>{w.job=null;});
+}
 // One live paper scan for BOTH books. The paper book runs first, with its AI review, and asks for its quote exactly as before
 // (after the review approves). The rules-only shadow book then decides on the same rows with no AI gate, and reuses the paper
 // book's quote when that was a good one (a buy and a sell price); otherwise it asks for its own, so one failed quote never
@@ -126,7 +138,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
 // tests = the test books (testbooks.mjs), [{book,rules,lossUsd}]. First each one that holds a coin checks its own exits. Then, when the
 // paper book bought, each free one makes the same buy. They never pick a coin, so they add no AI call and no quote.
 // heldRows = backup prices (DEX Screener) of the coins the other books hold. The paper book never sees them.
-// wide = the second paper account (wide.mjs). It comes last and picks its own coins; an error in it stops nothing.
+// wide = the second paper account (wide.mjs). It picks its own coins, and the scan does not wait for it.
 export async function scanBoth({shadow=null,wide=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
   const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=heldOf(scan.b),rules=scan.rules??RULES;
   for(const {book:t,rules:own} of tests)
@@ -144,14 +156,7 @@ export async function scanBoth({shadow=null,wide=null,quotesFor:qf=null,tests=[]
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
-  if(wide)try{
-    const own=heldMints(wide.book),d=keepDex(own.length?also:scan.dex??[],own);let asked=null;
-    const priced=qf?async(q,usd)=>{asked=q.mint;const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
-    const said=await scanBook({b:wide.book,rules:wide.rules,feed:scan.feed,dex:d,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running,canBuy:scan.canBuy??true,quotes:priced,paperSafety:scan.paperSafety,
-      confirm:scan.paperSafety?scan.confirm:null,skip:{has:m=>skipped.has(m)||!!wide.no(m)},skipWhy:m=>wide.no(m)??'creator unknown',
-      refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
-    wide.after(said,asked);
-  }catch{}
+  if(wide)lookWide(wide,{...scan,dex:heldOf(wide.book).length?also:scan.dex??[],running,skipped});
   return result;
 }
 // Sales only, for the coins every paper book holds. The worker runs it while a scan waits for the AI (that can take a minute): without it

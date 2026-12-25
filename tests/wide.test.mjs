@@ -9,6 +9,8 @@ import {otherCoins} from '../testbooks.mjs';
 import {paperMoney} from '../portfolio.mjs';
 import {createRadar} from '../radar.mjs';
 import {createFeed} from '../feed.mjs';
+import {startFeed} from '../net.mjs';
+import {jupiter} from '../setup.mjs';
 import {watchView} from '../watch.mjs';
 import {heldMints,heldOf} from '../held.mjs';
 import {b58encode} from '../pumplogs.mjs';
@@ -17,7 +19,7 @@ const row=(mint,price)=>({mint,cap:price*1e9,price,native:price/100,at:Date.now(
 const market=(px,people={})=>({px,people,quotes(){return Object.entries(px).map(([m,p])=>row(m,p));},quote:m=>px[m]?row(m,px[m]):null,coins:()=>[],births:()=>new Map(),
   trades:m=>Array.from({length:people[m]??25},(_,i)=>({time:Date.now(),side:i%4?'buy':'sell',wallet:m+i})),safetyOf:()=>({creatorSold:false,buyers30:20,topShare:.1}),status:()=>({up:true,solUsd:100})});
 const make=(px,people,over={})=>{const f=market(px,people),state={paper:S.book(100),ai:{log:[]}};const wide=createWide({state,feed:()=>f});
-  const go=(k=1.01,o={})=>{for(const m of Object.keys(px))px[m]*=k;return scanBoth({b:state.paper,rules:S.PAPER,feed:f,dex:[],feedUp:true,paperSafety:true,wide,...over,...o});};return {f,state,wide,go,b:state.wide.book};};
+  const go=async(k=1.01,o={})=>{for(const m of Object.keys(px))px[m]*=k;const r=await scanBoth({b:state.paper,rules:S.PAPER,feed:f,dex:[],feedUp:true,paperSafety:true,wide,...over,...o});await (o.wide??wide).job;return r;};return {f,state,wide,go,b:state.wide.book};};
 
 test('W1. the new rules are the owner\'s; everything else is as the first paper account; real money and the first account are untouched',()=>{
   const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,...paper}=S.PAPER;
@@ -39,9 +41,18 @@ test('W4. it sells at +30% or -15%, not at +20% or -8%, also between two scans',
   assert.equal(await at(1.25),null);assert.equal(await at(.9),null);assert.equal(await at(1.301),'profit');
   const n=make({[A]:5e-6});await n.go();await n.go();n.f.px[A]=n.b.pos.price*.84;await sellPass({b:n.state.paper,tests:[n.wide],feed:n.f,feedUp:true,rules:S.PAPER});assert.equal(n.b.pos,null);assert.equal(n.b.log.at(-1).reason,'stop');
 });
-test('W5. a coin whose price offer failed rests a moment, so it cannot take the questions of the first account',async()=>{
-  const asked=[],m=make({[A]:5e-6,[B]:5.1e-6},{},{quotesFor:async q=>{asked.push(q.mint);return q.mint===A?null:{buy:{price:q.price},sell:{price:q.price*.98}};}});
-  await m.go();for(let i=0;i<4;i++)await m.go();assert.equal(asked.filter(x=>x===A).length,1);assert.deepEqual(heldMints(m.b),[B]);
+test('W5. it asks for a price at most once in 15 seconds, only when nobody else needs Jupiter, and a coin that failed waits longer',async()=>{
+  const real=Date.now;let t=real();Date.now=()=>t;try{
+    const asked=[],m=make({[A]:5e-6,[B]:5.1e-6},{},{});let calm=false;m.wide=createWide({state:m.state,feed:()=>m.f,calm:()=>calm,quotes:async q=>{asked.push([q.mint,t]);return q.mint===A?null:{buy:{price:q.price},sell:{price:q.price*.98}};}});
+    const go=async()=>{t+=5000;await m.go(1.005,{wide:m.wide,quotesFor:async()=>{throw Error('the first account has its own questions');}});};
+    for(let i=0;i<4;i++)await go();assert.equal(asked.length,0);calm=true;for(let i=0;i<12;i++)await go();
+    assert.ok(asked.length>=2);for(let i=1;i<asked.length;i++)assert.ok(asked[i][1]-asked[i-1][1]>=15000);assert.ok(heldMints(m.wide.book).includes(B));
+  }finally{Date.now=real;}
+});
+test('W5b. a scan of the first account never waits for the new one, and only one look of the new one runs at a time',async()=>{
+  let n=0,free;const m=make({[A]:5e-6});m.wide=createWide({state:m.state,feed:()=>m.f,quotes:()=>{n++;return new Promise(r=>{free=r;});}});
+  const go=()=>{m.f.px[A]*=1.01;return scanBoth({b:m.state.paper,rules:S.PAPER,feed:m.f,dex:[],feedUp:true,paperSafety:true,wide:m.wide});};
+  await go();await m.wide.job;await go();await new Promise(r=>setTimeout(r,5));assert.equal(n,1);assert.ok(m.wide.job);await go();await go();assert.equal(n,1);free({buy:{price:m.f.px[A]},sell:{price:m.f.px[A]}});await m.wide.job;assert.equal(m.wide.job,null);
 });
 test('W6. its own daily loss limit; the first account keeps its $2',async()=>{
   const m=make({[A]:9e-6});m.b.daily=-9;m.state.paper.daily=-2.5;await m.go();await m.go();assert.equal(heldOf(m.b).length,1);assert.equal(heldOf(m.state.paper).length,0);
@@ -60,7 +71,7 @@ test('W9. the coin finder watches the wider sizes only on places that are free, 
   // 5,500 is already near the old range, 4,500 and 18,000 are new.
   for(let i=15;i<=30;i++)caps[id(i)]=i%2?4500:18000;
   const r=over=>createRadar({feed:f,now:()=>t,count:{},api:async()=>({ok:true,status:200,json:async()=>Object.entries(caps).map(([m,cap])=>({id:m,dev:id(99),mcap:cap,circSupply:1e9,updatedAt:new Date(t).toISOString(),stats5m:{numBuys:40,numSells:5,numTraders:33},audit:{devBalancePercentage:0}}))}),...over});
-  const a=r({}),b=r({also:WIDE});await a.round();await b.round();const first=a.hot();assert.equal(first.length,14);assert.deepEqual(b.hot().slice(0,14).sort(),[...first].sort());assert.equal(b.hot().length,16);
+  const a=r({}),b=r({also:WIDE});await a.round();await b.round();assert.equal(a.hot().length,14);assert.deepEqual(b.hot(),a.hot());assert.deepEqual(a.spare(),[]);assert.equal(b.spare().length,6);assert.ok(b.spare().every(m=>caps[m]!==9000));
   assert.equal(b.traders(id(20)),33);assert.equal(b.traders(A+'x'),null);t+=61000;assert.equal(b.traders(id(20)),null,'an old number is no number');
 });
 test('W10. the desk compares both accounts from the same day and calls nothing better before 200 trades each',()=>{
@@ -74,4 +85,25 @@ test('W11. never for real money, never for a visitor, and it does not count for 
   const r=src('runner.mjs');assert.match(r,/wide:live\|\|botOn\?null:wideView\(state\)/);assert.match(r,/liveGate\(state\.paper/);assert.doesNotMatch(src('wide.mjs'),/wallet\.mjs|usdcbot|botkey/);
   assert.ok(!JSON.stringify(watchView({mode:'paper',running:true,wide:{secret:1}})).includes('secret'));
   assert.ok(!/state\.wide|wide\.mjs/.test(src('usdcbot.mjs')+src('strategy.mjs')));
+});
+test('W12. the new account costs the coin finder no question about another coin: its coins only fill empty room',async()=>{
+  const real=Date.now,T=real(),run=async also=>{let t=T;Date.now=()=>t;const f=createFeed();const asks=[];for(let i=1;i<=120;i++)f.addToken({mint:id(i),creator:id(200),reserve:1e9,bought:0});
+    const r=createRadar({feed:f,now:()=>t,also,api:async u=>{const l=decodeURIComponent(String(u).split('query=')[1]).split(',');asks.push(l.filter(m=>m!==id(5)));return {ok:true,status:200,json:async()=>l.map(m=>({id:m,dev:id(200),mcap:m===id(5)?4500:2500,circSupply:1e9,updatedAt:new Date(t).toISOString(),stats5m:{numBuys:40,numSells:5},audit:{devBalancePercentage:0}}))};}});
+    for(let i=0;i<120;i++){t+=4000;await r.round();}return asks.flat().length;};
+  try{const w=await run(WIDE),o=await run(null);assert.ok(w>=o,w+' against '+o);}finally{Date.now=real;}
+});
+test('W13. its coins stand on the extra places of the live link, never on one of the first account',async()=>{
+  const f=createFeed();f.capSubs(()=>24);const seen=[];class WS{constructor(u){this.u=u;this.readyState=1;setTimeout(()=>this.onopen?.(),1);}send(x){const m=JSON.parse(x);if(m.method==='logsSubscribe'){const c=m.params[0].mentions[0];seen.push(c);setTimeout(()=>this.onmessage?.({data:JSON.stringify({id:m.id,result:m.id})}),1);}}close(){}}
+  for(let i=1;i<=30;i++)f.addToken({mint:id(i),creator:id(200),reserve:1e9});f.setSolUsd(100);
+  const spare=[id(40),id(41)];for(const m of spare)for(let i=0;i<30;i++)f.ingest({sig:m+i,mint:m,wallet:id(100+i),side:'buy',sol:.5,tokens:1e6,price:5e-8,time:Date.now()});
+  assert.ok(f.subs().includes(spare[0]),'by itself it would take a place of the first account');
+  const link=startFeed(f,{WS,apart:()=>spare});await new Promise(r=>setTimeout(r,30));link.sync();await new Promise(r=>setTimeout(r,10));const w=link.watching();link.stop();
+  assert.ok(spare.every(m=>w.has(m)));assert.equal([...w].filter(m=>!spare.includes(m)).length,24);
+});
+test('W14. its price questions do not silence the coin finder',async()=>{
+  const j=jupiter({raw:'',api:async()=>({ok:true,status:200})});await j.fetch('https://api.jup.ag/swap/v1/quote',{},true);assert.equal(j.offerAt(),0);assert.equal(j.recent(),0,'the coin finder goes on');assert.equal(j.recent(true),1,'but the new account sees every question');await j.fetch('https://api.jup.ag/swap/v1/quote',{});assert.ok(j.offerAt()>0);
+});
+test('W15. its own price question does not count as "Jupiter is busy" halfway through its buy',async()=>{
+  let calls=0;const m=make({[A]:5e-6});m.wide=createWide({state:m.state,feed:()=>m.f,calm:()=>calls===0,quotes:async q=>{calls++;return {buy:{price:q.price},sell:{price:q.price*.98}};}});
+  for(let i=0;i<3;i++)await m.go(1.01,{wide:m.wide});assert.deepEqual(heldMints(m.wide.book),[A]);
 });
