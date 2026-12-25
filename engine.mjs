@@ -126,7 +126,8 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
 // tests = the test books (testbooks.mjs), [{book,rules,lossUsd}]. First each one that holds a coin checks its own exits. Then, when the
 // paper book bought, each free one makes the same buy. They never pick a coin, so they add no AI call and no quote.
 // heldRows = backup prices (DEX Screener) of the coins the other books hold. The paper book never sees them.
-export async function scanBoth({shadow=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
+// wide = the second paper account (wide.mjs). It comes last and picks its own coins; an error in it stops nothing.
+export async function scanBoth({shadow=null,wide=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
   const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=heldOf(scan.b),rules=scan.rules??RULES;
   for(const {book:t,rules:own} of tests)
     try{await sellFirst({b:t,feed:scan.feed,dex:also,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running,rules:own,paperSafety:scan.paperSafety});}catch{}
@@ -143,6 +144,14 @@ export async function scanBoth({shadow=null,quotesFor:qf=null,tests=[],heldRows=
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
+  if(wide)try{
+    const own=heldMints(wide.book),d=keepDex(own.length?also:scan.dex??[],own);let asked=null;
+    const priced=qf?async(q,usd)=>{asked=q.mint;const hit=await got.get(q.mint+':'+usd);return hit?.buy&&hit?.sell?hit:qf(q,usd);}:null;
+    const said=await scanBook({b:wide.book,rules:wide.rules,feed:scan.feed,dex:d,feedUp:scan.feedUp,dexOk:scan.dexOk??true,running,canBuy:scan.canBuy??true,quotes:priced,paperSafety:scan.paperSafety,
+      confirm:scan.paperSafety?scan.confirm:null,skip:{has:m=>skipped.has(m)||!!wide.no(m)},skipWhy:m=>wide.no(m)??'creator unknown',
+      refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
+    wide.after(said,asked);
+  }catch{}
   return result;
 }
 // Sales only, for the coins every paper book holds. The worker runs it while a scan waits for the AI (that can take a minute): without it

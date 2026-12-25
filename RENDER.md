@@ -34,6 +34,8 @@ The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
 - Autopilot: after every 10 finished trades, at most 6 times a day, Grok writes a short plan from the counted results. Both models use it in their next questions, and the desk shows how the trades went since.
 - All of it is advice. It never buys, sells, changes a rule or touches real money. It shares the daily limit above.
 
+The rule test (paper only): a second practice account buys its own coins with other rules: $4k to $20k, at least 20 different traders in 5 minutes, sell at +30% or -15%. The first account always goes first. The "Rule test" card compares both and says nothing is better before 200 finished trades in each. The new account stops for the day after losing $10 of practice money (the first one after $2). It never counts for the lock on real money.
+
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.
 2. In Render open the service, tap **Environment**, add `JUPITER_API_KEY` with the key as its value, and save. Render restarts the desk.

@@ -30,6 +30,7 @@ import {testBooks,exitTests,otherCoins,backupPrices,booksTable} from './testbook
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView,paperMoney} from './portfolio.mjs';
+import {createWide,wideView,WIDE} from './wide.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit,aiBill} from './roles.mjs';
 
@@ -60,6 +61,7 @@ aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 if(!state.rules)state.rules=shadowBook(state.paper);
 // state.tests = the test books (testbooks.mjs): the paper book's buys with other exits. They never count for the live gate.
 const tests=testBooks(state,aiTotal(state.ai));
+const wide=createWide({state,feed:()=>feed,traders:mint=>radar?.traders(mint)}); // the second paper account with the new rules
 if(hosted&&paperMoney(state,initial))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
@@ -136,6 +138,7 @@ async function onTrade(mint){
   if(live||botOn||!running)return; // the bot's exits run in its own loop (botTick), never on the paper book
   if(heldMints(state.rules).includes(mint)){try{if(await exitFromTrade(state.rules,feed,mint,()=>running,PAPER,true))save();}catch{}}
   if(await exitTests(tests,feed,mint,()=>running))save();
+  if(heldMints(wide.book).includes(mint)){try{if(await exitFromTrade(wide.book,feed,mint,()=>running,WIDE,true))save();}catch{}}
   if(!heldMints(b).includes(mint))return;
   try{const why=await exitFromTrade(b,feed,mint,()=>running,PAPER,true);if(why){
     yes.delete(mint); // bought and sold: the AI's yes is used up
@@ -156,7 +159,7 @@ function ensureFeed(){
   feed.setLink=(name,up,why)=>{const was=feed.status()[name].up;setLink(name,up,why);if(name==='rpc'&&!up)gather?.lost();if(was!==up)console.log('[PAPER USD] Feed link '+name+': '+(up?'up':'DOWN ('+why+')'));};
   feedLink=startFeed(feed,{extra:()=>live||botOn?[]:gather?.wanted()??[],onTrade,held:()=>(botOn?state.bot.pos?.mint:state.paper.pos?.mint)??null,also:others});
   // The coin finder (radar.mjs): paper only, and it lets the price offers for a buy go first.
-  radar=createRadar({feed,api:jup.fetch,chain:creatorTokens,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000||jup.recent()>=(jup.state()==='ok'?5:2)});
+  radar=createRadar({feed,api:jup.fetch,chain:creatorTokens,also:WIDE,count:state.radar??={},on:()=>running&&!live&&!botOn,quiet:()=>Date.now()-jup.offerAt()<5000||jup.recent()>=(jup.state()==='ok'?5:2)});
   radarTimer=setInterval(()=>void radar.round().then(ok=>{if(ok)feedLink.sync();}).catch(()=>{}),1000);
   let n=0;void refreshSolUsd(feed);solTimer=setInterval(()=>{if(++n%12===0||(!botOn&&!feed.status().solUsd))void refreshSolUsd(feed);},5000); // every minute, and every 5 s until there is one
   let repairing=false;const last=new Map();
@@ -175,11 +178,11 @@ const backupTimer=setInterval(()=>{if(running)void backupPrices(others(),feed,he
 const waiting=()=>busy&&running&&!live&&!botOn;
 const sellTimer=setInterval(()=>{if(waiting())void backupPrices([...heldMints(state.paper),...others()],feed,[]).then(async dex=>{
   if(!waiting())return;
-  const n=fills(),said=await sellPass({rec:recorder,b:state.paper,shadow:state.rules,tests,feed,dex,feedUp:!!feed?.status().up,running:()=>running,rules:PAPER,paperSafety:true});
+  const n=fills(),said=await sellPass({rec:recorder,b:state.paper,shadow:state.rules,tests:[...tests,wide],feed,dex,feedUp:!!feed?.status().up,running:()=>running,rules:PAPER,paperSafety:true});
   if(fills()!==n)save();
   if(said)say(said);
 }).catch(()=>{});},5000);
-const fills=()=>[state.paper,state.rules,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
+const fills=()=>[state.paper,state.rules,wide.book,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
 // Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
 // Rows from the last scan are used when the feed has no price for the held coin.
 const lastPrice=pos=>pos?(feed?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
@@ -280,7 +283,7 @@ async function tick(){
       const confirm=async mint=>{const k=await radar?.look(mint);return k===true||k!==false&&await confirmTrades(feed,mint);};
       result=await scanBoth({rec:recorder,b,rules:PAPER,feed,dex:dexOnly,feedUp:!!feed?.status().up,approve,running:()=>running,canBuy,
         paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,tests,heldRows,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),dexOk,confirm,quotesFor:quotesFor(feed),kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,wide,tests,heldRows,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -358,7 +361,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:liveGate(state.paper,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:PAPER},sample,feed?.status()??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(liveGate(state.paper,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(state.paper.log).map(t=>t.out),open:botGate(paperGate(),env).ok,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,

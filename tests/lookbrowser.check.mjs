@@ -373,3 +373,15 @@ test('T1. the AI team card is readable on a phone and a computer, and private',a
     const page=await openDesk(PHONE,{owner:false,details:false});assert.equal(await page.locator('#teamcard').isVisible(),false);assert.equal(await page.locator('#teamcard').evaluate(c=>/grok|deepseek/i.test(c.textContent)),false);await page.context().close();
   }finally{extra={};}
 });
+
+test('T2. the rule test is readable on a phone, an iPad and a computer, and private',async()=>{
+  const r=(closed,wins,avg,net,over={})=>({closed,wins,avg,net,drop:2,open:0,paused:false,...over});
+  extra={wide:{since:1.79e12,goal:200,say:'Too early to say which is better: 128 of 200 finished trades with your rules, 143 of 200 with the new rules.',now:r(128,41,-2.4,-15.61,{paused:true}),next:r(143,52,3.1,22.17,{open:2}),
+    rules:{now:'$8k to $15k · sell at +20% or -8%',next:'$4k to $20k · sell at +30% or -15% · 20 different traders'},rows:[{mint:coin,out:1.79e12,pct:28.4,net:1.42,why:'profit'},{mint:coin,out:1.79e12,pct:-17.8,net:-.89,why:'stop'}]}};
+  try{for(const o of [PHONE,{...PHONE,viewport:{width:360,height:780}},{viewport:{width:820,height:1180}},WIDE]){const page=await openDesk(o),card=page.locator('#widecard');await card.waitFor({state:'visible'});const text=await card.innerText();
+    for(const x of ['Yours','New','143','+3.1%','$22.17','20 different traders','paused until tomorrow','WIN','LOSS'])assert.ok(text.includes(x),x);
+    assert.deepEqual(await card.evaluate(c=>[...c.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>c.getBoundingClientRect().right+1).map(e=>e.tagName)),[]);
+    if(process.env.SHOT)await card.screenshot({path:process.env.SHOT+'-w'+o.viewport.width+'.png'});await page.context().close();}
+    const page=await openDesk(PHONE,{owner:false,details:false});assert.equal(await page.locator('#widecard').isVisible(),false);await page.context().close();
+  }finally{extra={};}
+});
