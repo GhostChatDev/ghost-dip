@@ -50,7 +50,7 @@ export function smartStart(saved,fileList=[]){
 export function smartEdit(s,c){
   const no=say=>({ok:false,say}),yes=say=>({ok:true,say});
   if(c?.on===true&&!s.list.length)return no('Add a wallet to follow first. Then switch it on.');
-  if(typeof c?.on==='boolean'){s.on=c.on;return yes(c.on?'On: the bot now buys only coins that a wallet you follow bought in the last 5 minutes. Expect fewer trades.':'Off: the bot no longer looks at who bought a coin for your own account. The two test accounts still count what these wallets buy.');}
+  if(typeof c?.on==='boolean'){s.on=c.on;return yes(c.on?'On: the bot now buys only coins that a wallet you follow bought in the last 10 minutes. Expect fewer trades.':'Off: a coin no longer has to be bought by one of these wallets. The practice accounts still count what these wallets buy: it helps a coin to pass.');}
   if(c?.add){
     const a=typeof c.add.address==='string'?c.add.address.trim():'';
     if(!address(a))return no('That is not a Solana wallet address. Copy the whole address and try again.');
@@ -72,8 +72,9 @@ export const smartCount=(coin,list)=>list.length?followed(coin,list).length:null
 
 // The rule for one scan. count = followed wallets that bought the coin; rest = why the coin gets no turn, or null; mark = the coin with
 // that number on it (a fresh price row does not carry it), for the gate and the AI.
-export function smartRule(list,coins){
-  const by=new Map(coins.map(c=>[c.mint,c])),count=mint=>smartCount(by.get(mint),list);
+// ask = another way to count them (follow.mjs reads the chain, for the bigger coins).
+export function smartRule(list,coins,ask=null){
+  const by=new Map(coins.map(c=>[c.mint,c])),count=ask??(mint=>smartCount(by.get(mint),list));
   return {count,rest:mint=>list.length&&!count(mint)?'no wallet you follow bought it':null,mark:q=>({...q,smart:count(q.mint)})};
 }
 

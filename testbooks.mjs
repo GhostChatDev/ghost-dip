@@ -2,11 +2,12 @@
 // When the paper book buys, every free test book makes the same buy at the same moment and price, with its own cash (scanBoth in
 // engine.mjs). After that it sells by its own take profit and stop. So the books differ only in their exits, and they need no AI
 // call and no quote of their own. The settings are fixed: no code reads the results back to change them.
-import {PAPER,RULES,scan} from './strategy.mjs';
+import {scan} from './strategy.mjs';
+import {WIDE} from './bigrules.mjs';
 import {heldMints,inPairs} from './held.mjs';
 import {shadowBook,exitFromTrade} from './engine.mjs';
 
-const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...PAPER,takeProfitPct,stopLossPct}),
+const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...WIDE,takeProfitPct,stopLossPct}),
   lossUsd:10}); // down this much today: no new buy in this book until tomorrow (UTC)
 export const TEST_BOOKS=Object.freeze([set('+30/-10',30,10),set('+40/-12',40,12),set('+80/-20',80,20)]);
 
@@ -49,5 +50,5 @@ export function booksTable(state,aiTotal){
     }
     return {name,main,closed,wins,net:r6(net),netAfterAi:r6(net-aiCost),drop:r6(drop)};
   };
-  return {since,aiCost:r6(aiCost),rows:[row('+'+RULES.takeProfitPct+'/-'+RULES.stopLossPct,state.paper,true),...TEST_BOOKS.map(t=>row(t.name,books[t.name],false))]};
+  return {since,aiCost:r6(aiCost),rows:[row('+'+WIDE.takeProfitPct+'/-'+WIDE.stopLossPct,state.paper,true),...TEST_BOOKS.map(t=>row(t.name,books[t.name],false))]};
 }

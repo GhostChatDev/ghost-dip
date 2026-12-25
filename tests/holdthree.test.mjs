@@ -106,10 +106,10 @@ test('H14. the Desk lists every coin it holds, and says that a place is free or 
   const {b,f}=await three(),r=report(b,f.quotes(),{up:true});assert.equal(r.positions.length,3);assert.deepEqual(r.positions.map(p=>p.mint),heldMints(b));assert.ok(r.positions.every(p=>Number.isFinite(p.move)&&Number.isFinite(p.open)));near(r.open,r.positions.reduce((n,p)=>n+p.open,0));near(r.start,100);
   assert.equal(r.rules.hold,3);assert.match(picks(b,f.quotes(),{up:true}).why,/3 coins/);b.more.pop();assert.doesNotMatch(picks(b,f.quotes(),{up:true}).why,/no new buys/);
   assert.equal(report({...b,mode:'live'},[]).rules.hold,1);assert.match(rulesLine([row(A)],S.PAPER),/1\.5 buys for each sell.*going up/);assert.doesNotMatch(rulesLine([row(A)],S.PAPER),/60%/);
-  assert.match(src('deskpage.mjs'),/s\.positions/);assert.match(src('serviceRules.mjs'),/PAPER\.hold/);
+  assert.match(src('deskpage.mjs'),/s\.positions/);assert.match(src('serviceRules.mjs'),/WIDE\.hold/);
 });
 test('H15. the worker: paper uses the paper rules, asks for prices of every coin it holds, and real money never sees them',()=>{
-  const r=src('runner.mjs');assert.match(r,/rules:PAPER/);assert.match(r,/heldMints\(b\)/);assert.ok(!/PAPER|held\.mjs/.test(src('botrun.mjs')+src('usdcbot.mjs')+src('wallet.mjs')));
+  const r=src('runner.mjs');assert.match(r,/rules:WIDE,feed:market/);assert.match(r,/heldMints\(b\)/);assert.ok(!/PAPER|held\.mjs/.test(src('botrun.mjs')+src('usdcbot.mjs')+src('wallet.mjs')));
   assert.match(r,/if\(live\)result=await step\(b,awake\(rows,resting,b\.pos\?\.mint\),approve,refresh,\(\)=>running,order,canBuy,entryOpts\(true,feed\?\.status\(\)\)\)/);
 });
 test('H16. a recording with three coins replays to the same trades, and an old recording keeps the old rules',async t=>{
@@ -132,7 +132,7 @@ test('H17. a slow or failed search for new coins never holds up the price of a c
   assert.deepEqual(next(),[]);assert.deepEqual(next(),[]);await null;assert.equal(asked,1,'one search at a time');give([row(B)]);await new Promise(r=>setTimeout(r));assert.deepEqual(next().map(r=>r.mint),[B]);
   const bad=E.inBackground(async()=>{throw Error('no answer');});bad();await new Promise(r=>setTimeout(r));assert.deepEqual(bad(),[]);
   const out=E.addNew([row(A,5e-6)],[row(A,1e-5),row(B)]);assert.deepEqual(out.map(r=>[r.mint,r.price]),[[A,5e-6],[B,1e-5]]);assert.deepEqual(E.addNew([],[row(B,1e-5,{at:Date.now()-13000})]),[],'an old row is left out');
-  assert.match(src('runner.mjs'),/rows=addNew\(rows,newCoins\(\)\)/);
+  assert.match(src('runner.mjs'),/else rows=market\.quotes\(\);/,'practice: no search in the scan at all, market.mjs looks on its own timer');
 });
 test('H18. while the AI is asked, held coins are still sold by the clock and by DEX Screener prices, in every paper book, and replay does the same',async t=>{
   const real=Date.now,T0=Date.parse('2026-12-20T10:00:00Z');let now=T0;Date.now=()=>now;t.after(()=>{Date.now=real;});
@@ -143,7 +143,7 @@ test('H18. while the AI is asked, held coins are still sold by the clock and by 
   now+=2000;assert.equal(await pass([dex(A,1e-5),dex(B,1e-5)]),'Sell: time');assert.equal(heldOf(b).length,0);assert.equal(shadow.pos,null);assert.equal(tests[0].book.pos,null);assert.equal(b.log.length,2);
   assert.equal(ticks.length,2);assert.ok(ticks.every(x=>x.data.sellOnly===true&&x.data.rows.length===2&&x.data.rules.hold===3));
   now+=1000;await pass([dex(C,9e-6)]);assert.equal(ticks.length,2,'nothing held: nothing to do or to save');
-  assert.match(src('runner.mjs'),/sellPass\(\{rec:recorder,b:state\.paper/);
+  assert.match(src('runner.mjs'),/sellPass\(\{b:state\.paper/);
 });
 test('H19. a recorded sale-only look never buys in replay, and it does sell',async()=>{
   const T0=Date.parse('2026-12-20T10:00:00Z'),real=Date.now;const at=(t,price,more={})=>({t,type:'tick',data:{rows:[row(A,price,{at:t,priceAt:t,source:undefined,smart:undefined})],feedUp:true,blocked:[],rules:{maxRise:0,buyRatio:1.5,hold:3},...more}});

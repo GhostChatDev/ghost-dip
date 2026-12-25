@@ -25,7 +25,7 @@ const GROK='You are the analyst of a PAPER trading bot for Pump.fun coins that a
 const PICK=GROK.replace('The bot has just bought this coin by its own rules. Judge from the numbers and the web results if you would have bought it.','Nobody has bought this coin yet: the bot buys it now only if you say LIKE. Say LIKE only when you expect the price to rise by more than the 5 percent that buying and selling cost.');
 const WATCH='You watch one open PAPER trade in a Pump.fun coin that is minutes old. Such coins often fall by half within seconds once buying dries up. From the numbers, say if it is better to HOLD or to SELL now.'+SAFE+' Answer with JSON only: {"act":"HOLD" or "SELL","why":"at most 10 plain words"}';
 const LESSON='One PAPER trade in a new Pump.fun coin is over. From the numbers, write the one most useful lesson about why it won or lost. Do not guess at things the numbers do not show.'+SAFE+' Answer with JSON only: {"lesson":"at most 20 plain words"}';
-// The coins of the two test accounts are bigger and older (market.mjs), and they are held longer.
+// The coins of the practice accounts are bigger and older (market.mjs), and they are held longer.
 const BIG='Solana coins with a market cap of $60k to $300k';
 const isBig=row=>!!row.pick||!!row.start?.liquidityUsd;
 const big=(ask,row)=>!isBig(row)?ask:ask.replace('Pump.fun coins that are seconds or minutes old',BIG).replace('Finding nothing on the web or on X is normal for a coin this young.','Growing liquidity, more buyers than sellers and a buy by a followed wallet are good. Buying the end of a jump is bad.')
@@ -129,7 +129,7 @@ export function createTeam({st,ai,key,save=()=>{},on=()=>true,held,sold,facts,pi
         else{const m=room()>aiLimitOf(ai)/5?pick?.next():null,f=m?facts(m,'ai'):null;if(num(f?.price)){pick.asked(m,f.price);void analyse({mint:m,at:t,price:f.price,start:f.start,pick:true});}}}
       if(!deep&&room()>=0.02&&(t>=deepRest||restKey!==key())){
         // The one that waited longest; 5 seconds ahead for the AI account, where a SELL is carried out.
-        const seen=r=>lastLook.get(keyOf(r))??0,rank=r=>seen(r)-(r.who==='ai'?5000:0),live=st.rows.filter(r=>!r.done&&r.who!=='wide'&&open.some(p=>p.mint===r.mint&&p.time===r.at&&p.who===r.who)&&t-r.at>=5000&&t-seen(r)>=(r.who?SLOW_MS:WATCH_MS)).sort((a,b)=>rank(a)-rank(b))[0];
+        const seen=r=>lastLook.get(keyOf(r))??0,rank=r=>seen(r)-(r.who==='ai'?5000:0),live=st.rows.filter(r=>!r.done&&r.who!=='wide'&&open.some(p=>p.mint===r.mint&&p.time===r.at&&p.who===r.who)&&t-r.at>=5000&&t-seen(r)>=(isBig(r)?SLOW_MS:WATCH_MS)).sort((a,b)=>rank(a)-rank(b))[0];
         if(live){lastLook.set(keyOf(live),t);void quick(live,'watch');}
         else{const row=st.rows.find(r=>Number.isFinite(r.done?.pct)&&!r.lesson&&(r.lessonTries??0)<TRIES&&(r.grok||t-r.done.at>90000));if(row)void quick(row,'lesson');}
       }

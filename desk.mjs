@@ -26,14 +26,16 @@ const vendor={__proto__:null,'solana-web3.min.js':lib('solana-web3.min.js'),'wal
 
 export function feedLine(f){
   if(!f)return 'Feed off: DEX Screener only, price age unknown, so no new buys. Exits keep running.';
+  if(f.big)return f.idle?'Stopped: no prices are asked, and nothing is bought or sold.':f.up&&f.noSol?'FEED DOWN (no SOL price yet): no new buys.':f.up?'Feed live: '+f.mints+' bigger coins with a price.':'FEED DOWN (DEX Screener does not answer): no new buys. Sales go on with the offers of Jupiter.';
   if(f.blind)return 'FEED BLIND: connected, but no trades (last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'): no new buys. Exits keep running on DEX Screener prices.';
   if(!f.up)return 'FEED DOWN ('+(f.portal.up?'':'PumpPortal: '+f.portal.why+'. ')+(f.rpc.up?'':'Solana RPC: '+f.rpc.why+'. ')+'): no new buys. Exits keep running on DEX Screener prices.';
   return 'Feed live: '+f.mints+' coins watched, last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'.'
     +(Number.isFinite(f.lag)?' Prices arrive '+(f.lag/1000).toFixed(1)+' s after the trade'+(f.lag>5000?': too late to buy.':'.'):'');
 }
+const sizeOf=r=>'$'+r.capMin/1000+'k–'+r.capMax/1000+'k';
 // Why the first filter fails, in plain words (same numbers as eligible() in strategy.mjs).
 function failReason(q,r){
-  if(!(q.cap>=8000&&q.cap<=15000))return 'market cap is outside $8k–15k';
+  if(!(q.cap>=r.capMin&&q.cap<=r.capMax))return 'market cap is outside '+sizeOf(r);
   if(!Number.isInteger(q.buys)||q.buys<15)return 'only '+q.buys+' buys in 5 minutes (needs 15)';
   if(!(q.buys>=r.buyRatio*q.sells))return r.buyRatio===2?'sells ('+q.sells+') are more than half the buys ('+q.buys+')':q.buys+' buys and '+q.sells+' sells (needs '+r.buyRatio+' buys for each sell)';
   if(!(q.change>0))return 'price is not rising';
@@ -41,7 +43,7 @@ function failReason(q,r){
   if(!(q.volume>=500))return 'volume is only $'+Math.round(q.volume||0)+' (needs $500)';
   return 'does not pass the filter';
 }
-// Counts for the desk: how many coins have a fresh (5 s) price, how many sit in $8k–15k, and why the best one was not bought.
+// Counts for the desk: how many coins have a fresh (5 s) price, how many have the size the bot buys, and why the best one was not bought.
 // `decision` = {text,at}: the bot's own last answer from step() (for example "Quote changed"), shown as it is, never guessed.
 // The paper book has its own buy rules (PAPER); a real book keeps RULES. b.rules, when given, says it outright.
 const rulesOf=b=>b.rules??(b.mode==='live'?RULES:PAPER);
@@ -49,7 +51,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   const r=rulesOf(b),held=heldOf(b);
   const age=q=>Number.isFinite(q.priceAt)?now-q.priceAt:null;
   const isFresh=q=>age(q)!==null&&age(q)>=-1000&&age(q)<=5000;
-  const range=rows.filter(q=>q.cap>=8000&&q.cap<=15000);
+  const range=rows.filter(q=>q.cap>=r.capMin&&q.cap<=r.capMax);
   // Best candidate = the coin the bot can weigh furthest: passes the filter with a fresh price, then passes the filter
   // with an old price, then the rest; ties go to the most net buys.
   const rank=q=>eligible(q,r)?(isFresh(q)?3:2):1;
@@ -58,20 +60,23 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   let why;
   if(held.length>=r.hold)why='holding '+(held.length>1?held.length+' coins':'a coin')+': no new buys until '+(held.length>1?'one':'it')+' is sold';
   else if(!feed)why='feed is off: DEX Screener prices have no known age, so no new buys';
+  else if(feed.idle)why='the bot is stopped: nothing is bought or sold';
+  else if(feed.big&&feed.up&&feed.noSol)why='no SOL price yet: no new buys';
   else if(!feed.up)why='feed is down: no new buys';
   else if(!(b.cash>=10))why='cash is below $10: no new buys';
-  else if(b.day===day()&&!(b.daily>-2))why='daily limit reached: no new buys today';
-  else if(!best)why='no coin in the $8k–15k range right now';
+  else if(b.day===day()&&!(b.daily>-(r.dayLossUsd??2)))why='daily limit reached: no new buys today';
+  else if(!best)why='no coin in the '+sizeOf(r)+' range right now';
   else if(!eligible(best,r))why=tag+failReason(best,r);
   else if(best.mint===b.last)why=tag+'it is the last coin sold, so it is skipped';
   else if(lost.has(best.mint))why=tag+'sold at a loss less than 60 minutes ago, so it is skipped ('+Math.ceil((lost.get(best.mint)-now)/60000)+' min left)';
+  else if(feed.big&&feed.why?.(best.mint))why=tag+feed.why(best.mint); // the checks of market.mjs
   else if(age(best)===null)why=tag+'price age is unknown (DEX Screener only), so not bought';
   else if(!isFresh(best))why=tag+'price is older than 5 s ('+(age(best)/1000).toFixed(1)+' s), so not bought';
   else why=tag+'passes the entry rules and has a fresh price; the bot buys only when its price is above the last scan and the re-check holds';
   const fresh=rows.filter(isFresh).length;
   return {total:rows.length,fresh,inRange:range.length,mint:best?.mint??null,why,
     // The bot's last loop answer is shown on its own, with its age: it may be about another coin.
-    text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the $8k–15k range · Best candidate: '+why+'. · '+
+    text:fresh+' of '+rows.length+' coins have a fresh price · '+range.length+' in the '+sizeOf(r)+' range · Best candidate: '+why+'. · '+
       (decision?.text?'Last loop (any coin, '+Math.max(0,Math.round((now-decision.at)/1000))+' s ago): '+decision.text:'Last loop: none since start')};
 }
 // `live` = the feed's own coin list (feed.coins()): shown as it is, nothing here trades on it.
@@ -117,7 +122,7 @@ export function report(b,rows,feed=null,decision=null,live=[],traders=[],rec=nul
   const pk=picks(b,rows,feed,now,decision);
   const q=rows.find(x=>valid(x)&&x.mint===b.pos?.mint);
   // Every coin the book holds, each with its own move and its value if it were sold now. The first one is b.pos.
-  const positions=heldOf(b).map(p=>{const x=rows.find(x=>valid(x)&&x.mint===p.mint);return {...p,move:x?(x.price/p.price-1)*100:null,open:x?x.price*p.qty*0.99*0.9775-0.02-p.cost:null};});
+  const positions=heldOf(b).map(p=>{const x=rows.find(x=>valid(x)&&x.mint===p.mint);return {...p,move:x?(x.price/p.price-1)*100:null,open:x?(x.sell>0?x.sell*0.99:x.price*0.99*0.9775)*p.qty-0.02-p.cost:null};});
   const open=positions.some(p=>p.open===null)?null:positions.reduce((n,p)=>n+p.open,0);
   // Two paper books on the same cash and the same AI log. Rules is this book. Rules+AI is the same book when the
   // last decision on this coin passed, and a book that never bought when it waited. No second scan, no network.

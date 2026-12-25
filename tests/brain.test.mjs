@@ -104,7 +104,7 @@ test('B14. the card: trades, profit and AI cost since it began, the last picks, 
 });
 test('B15. a fault in it never stops the first account, and the worker wires it for paper only',async t=>{
   const w=world(t,{px:{[A]:9e-5,[B]:9e-6}});w.brain.no=()=>{throw Error('x');};await w.scan({approve:async()=>true});await w.scan({approve:async()=>true});assert.deepEqual(heldMints(w.state.paper),[B]);
-  const r=src('runner.mjs');assert.match(r,/wide:\[wide,brain\]/);assert.match(r,/tests:\[\.\.\.tests,wide,brain\]/);assert.match(r,/createBrain\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs'])assert.doesNotMatch(src(f),/brain/);
+  const r=src('runner.mjs');assert.match(r,/wide:brain[,}]/);assert.match(r,/tests:\[\.\.\.tests,brain\]/);assert.match(r,/createBrain\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs'])assert.doesNotMatch(src(f),/brain/);
 });
 test('B16. a pick without an answer: booked once, at its real worst case, also in the AI account; it rests only the picks',async t=>{
   const px=Object.fromEntries(Array.from({length:9},(_,i)=>[id(i+20),9e-5]));

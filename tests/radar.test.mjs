@@ -132,7 +132,7 @@ test('R22. the proof often comes before the first trade: it is on the tape then 
 });
 test('R23. every question to Jupiter counts, so the last looks and price offers of a buy still find room after the coin finder',async()=>{
   const j=jupiter({raw:'',api:async()=>({ok:true})});assert.equal(j.recent(),0);await j.fetch('https://api.jup.ag/tokens/v2/search?query=x');now+=4000;await j.fetch('https://api.jup.ag/swap/v2/order?x');await j.fetch('https://example.org/x');assert.equal(j.recent(),2);now+=6500;assert.equal(j.recent(),1);now-=600000;assert.equal(j.recent(),0,'the clock was set back');
-  const s=readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');assert.match(s,/quiet:\(\)=>Date\.now\(\)-jup\.offerAt\(\)<5000\|\|jup\.recent\(\)>=\(jup\.state\(\)==='ok'\?5:2\)/);
+  const s=readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');assert.match(s,/room:\(\)=>Date\.now\(\)-jup\.offerAt\(\)>=5000/);
 });
 test('R24. the server\'s clock is set back: the coin finder goes on, and the last look asks again instead of repeating an old yes',async()=>{
   const f=createFeed();launch(f);let share=3;const j=jup(()=>[row(M,{},{devBalancePercentage:share})]),r=createRadar({feed:f,api:j.api});now+=5000;await r.round();assert.equal(await r.look(M),true);now-=600000;share=0;assert.notEqual(await r.look(M),true);assert.equal(j.asked.length,2);
@@ -154,7 +154,6 @@ test('R27. what the creator holds, read from the chain: every account of that wa
   assert.equal(await ask({result:{value:[acc(2e7),acc(1e7)]}}),3e7);assert.equal(await ask({result:{value:[]}}),0);assert.equal(await ask({result:{value:[acc(null,{uiAmountString:'12.5'})]}}),12.5);
   for(const x of [{error:{code:429}},{result:null},{result:{value:null}},{result:{value:[{}]}},{result:{value:[acc('no')]}},null])assert.equal(await ask(x),null,JSON.stringify(x));assert.equal(await ask({},{ok:false,status:429}),null);
   assert.equal(await creatorTokens(M,DEV,{fetchFn:async()=>{throw Error('x');}}),null);assert.equal(await creatorTokens(M,null,{fetchFn:async()=>assert.fail('not asked')}),null);
-  assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/createRadar\(\{feed,api:jup\.fetch,chain:creatorTokens,/);
 });
 test('R28. a trade carries a whole second: an honest creator who buys more is not called sold for it, and a buy in the second of an answer still counts',()=>{
   const say=(f,tokens,asOf)=>f.setKept({mint:M,creator:DEV,tokens,at:now,asOf});
@@ -167,8 +166,7 @@ test('R29. the launch buy is counted once in a replay too, also when it came ove
   for(let s=0;s<3;s++){now+=4000;for(let i=0;i<8;i++)buy(f,M,{price:6e-8*(1+s*.01)});f.setKept({mint:M,creator:DEV,tokens:3e7,at:now});await scanPaper({rec,b,rules:PAPER,feed:f,dex:[],feedUp:true,approve:async()=>true,running:()=>true,paperSafety:true});}
   assert.equal(b.log.length,1);const x=await replayRun(ev,{sets:{default:{}},cash:55}),none=await replayRun(ev.filter(e=>e.type!=='kept'),{sets:{default:{}},cash:55});assert.deepEqual([x,none].map(r=>r.sets.default.book.log.length),[1,0]);
 });
-test('R16. the bot uses it: paper only, for the places, for the last check and in the status card; it is stopped with the server',()=>{
+test('R16. the coin finder for small launches rests since the practice accounts trade bigger coins: it takes no question from Jupiter',()=>{
   const s=readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
-  assert.match(s,/createRadar\(\{feed,api:jup\.fetch,[^\n]*on:\(\)=>running&&!live&&!botOn/);assert.match(s,/const confirm=async mint=>\{const k=await radar\?\.look\(mint\);return k===true\|\|k!==false&&await confirmTrades\(feed,mint\);\}/);
-  assert.match(s,/clearInterval\(radarTimer\)/);assert.match(s,/radarLine\(/);assert.match(s,/'creator unknown'\)radar\?\.urge\(/);
+  assert.doesNotMatch(s,/radar|confirmTrades/i);assert.match(s,/safety/i);assert.match(s,/paperSafety:true/,'the checks of market.mjs stand before every buy');
 });

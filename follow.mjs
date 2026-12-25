@@ -1,4 +1,4 @@
-// What the wallets the owner follows buy, read from the Solana chain (public, free, no key). For the two test accounts with the bigger coins
+// What the wallets the owner follows buy, read from the Solana chain (public, free, no key). For the practice accounts with the bigger coins
 // (market.mjs). Paper only: it reads, it never sends anything. The wallets are the ones on the "Smart wallets" card, switch on or off.
 import {address} from './strategy.mjs';
 const SOL='So11111111111111111111111111111111111111112',MONEY=[SOL,'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'];

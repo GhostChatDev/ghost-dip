@@ -46,6 +46,6 @@ test('U2. an older saved state gets a shadow book at start, and the AI book coun
 test('U3. runner is wired to the tested code: it calls scanBoth and shadowBook (their behaviour is run in books5 and books6)',()=>{
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
   assert.match(src,/scanBoth\(\{[^}]*shadow:state\.rules\}\)/,'the live scan runs both books through scanBoth');
-  assert.match(src,/quotesFor:quotesFor\(feed\)/,'the paper book keeps asking for its own quote through scanBoth');
+  assert.match(src,/quotesFor:wide\.quotes/,'the paper book keeps asking for its own quote through scanBoth');
   assert.doesNotMatch(src,/if\(!memo\.has/,'no quote is cached before the review');
 });

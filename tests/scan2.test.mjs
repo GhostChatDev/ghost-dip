@@ -78,9 +78,9 @@ async function worker(t,{state={},env={},preload=QUIET}={}){
   return {child,port,base,out:()=>out,until,post,status:()=>post('/status')};
 }
 test('N7. after a button or a short outage the status box goes back to what the scan says, also when that did not change',async t=>{
-  const w=await worker(t,{env:{GHOST_AUTOSTART:'on',SCAN_MS:'2000'}}),back=()=>w.until(async()=>/Live trades are not coming in/.test((await w.status()).plain),12000);await back();
+  const w=await worker(t,{env:{GHOST_AUTOSTART:'on',SCAN_MS:'2000'}}),back=()=>w.until(async()=>/Live prices are not coming in/.test((await w.status()).plain),12000);await back();
   await w.post('/kill');assert.match((await w.status()).plain,/KILL SWITCH/);await back();
-  await w.until(async()=>/did not answer/.test((await w.status()).plain),12000);await back();
+  await w.post('/unkill');assert.doesNotMatch((await w.status()).plain,/not coming in/);await back();
 });
 test('N8. the stop signal ends the worker within seconds, also with an open connection that never asks anything',async t=>{
   const w=await worker(t),quiet=net.connect(w.port,'127.0.0.1');quiet.on('error',()=>{});t.after(()=>quiet.destroy());await new Promise(r=>quiet.on('connect',r));await sleep(100);
