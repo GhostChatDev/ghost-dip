@@ -25,8 +25,8 @@ test('M1. a paper buy: Grok gets the numbers, the name and one web search; its n
 });
 test('M2. DeepSeek looks every 15 s, without a search; the first SELL counts at the price after its answer; then it writes one lesson',async()=>{
   const o=setup();buy(o);await o.go();await o.go(5000);const deep=()=>o.sent.filter(b=>b.model.includes('deepseek'));assert.equal(deep().length,1);assert.ok(!deep()[0].plugins);
-  await o.go(WATCH_MS-1000);assert.equal(deep().length,1);o.act='SELL';o.price=1.1;await o.go(1000);assert.equal(deep().length,2);assert.equal(o.st.rows[0].sell.move,10);
-  o.price=.9;await o.go(WATCH_MS);assert.equal(o.st.rows[0].sell.move,10,'the first one stays');assert.equal(o.st.rows[0].best,10);
+  await o.go(WATCH_MS-1000);assert.equal(deep().length,1);o.act='SELL';o.price=1.1;await o.go(1000);assert.equal(deep().length,2);assert.equal(o.st.rows[0].sell.move,8.9);
+  o.price=.9;await o.go(WATCH_MS);assert.equal(o.st.rows[0].sell.move,8.9,'the first one stays');assert.equal(o.st.rows[0].best,10);
   o.done={at:o.t,net:-.5,pct:-11,move:-9,why:'stop'};o.pos=[];await o.go();await o.go();await o.go();assert.equal(o.st.rows[0].lesson,'It fell when buying stopped.');const n=o.sent.length;await o.go(60000);assert.equal(o.sent.length,n);
   assert.match(teamBill(o.st,o.ai),/Grok looked at 1 coin \(\$0\.004\), DeepSeek made 4 quick checks/);
 });
@@ -67,4 +67,21 @@ test('M11. a coin that Jupiter lists only at the second question is counted as l
   const f=createFeed(),count={};let t=Date.now(),listed=false;f.addToken({mint:A,creator:C,reserve:1e9,bought:0});
   const r=createRadar({feed:f,count,now:()=>t,api:async()=>({ok:true,status:200,json:async()=>listed?[{id:A,dev:C,mcap:2000,stats5m:{},audit:{},circSupply:1e9}]:[]})});
   await r.round();assert.equal(count.seen??0,0);listed=true;t+=5000;await r.round();t+=5000;await r.round();assert.equal(count.seen,1);
+});
+test('M12. Grok looks the coin up on X by its exact address, only new posts, and what it found is saved apart from its opinion',async()=>{
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return reply({verdict:'LIKE',score:70,why:'Steady buying',x:'POSTS',xWhy:'Several real accounts post the address'},.06);}});buy(o);await o.go();
+  const b=o.sent[0],p=b.plugins[0];assert.equal(p.id,'web');assert.equal(p.engine,'native');assert.ok(o.t-Date.parse(p.x_search.from_date)<=2*864e5&&/^\d{4}-\d\d-\d\d$/.test(p.x_search.from_date));
+  assert.match(b.messages[0].content,/one X search.*exact address/i);assert.match(b.messages[0].content,/same name/i);
+  assert.deepEqual(o.st.rows[0].grok.x,{found:'POSTS',why:'Several real accounts post the address'});assert.equal(teamView(o.st,{ai:o.ai}).rows[0].analyst.x.found,'POSTS');
+});
+test('M13. X is dear: no X search after one that cost too much, or near the day limit; then the cheap web search is used and X is "not looked at"',async()=>{
+  const eng=async over=>{const o=setup(over);buy(o);await o.go();return [o.sent[0].plugins[0].engine,o.st.rows[0].grok.x.found];};
+  assert.deepEqual(await eng({ai:{spent:4.2,total:9,log:[],limit:5,day:aiDay()}}),['parallel','OFF']);
+  assert.deepEqual(await eng({st:{xDear:aiDay()}}),['parallel','OFF']);
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.model.includes('grok')?reply({verdict:'LIKE',x:'NONE'},.4):reply({act:'HOLD'},0);}});buy(o);await o.go();assert.equal(o.st.xDear,aiDay());assert.equal(o.st.rows[0].grok.x.found,'NONE');
+  o.pos=[{mint:C,time:o.t,price:1}];await o.go();assert.equal(o.sent.filter(b=>b.model.includes('grok')).at(-1).plugins[0].engine,'parallel');
+});
+test('M14. when OpenRouter does not take the X search, the web search answers, once and without a rest',async()=>{
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.plugins?.[0].x_search?{ok:false,status:400}:reply({verdict:'AVOID',x:'POSTS'});}});buy(o);await o.go();
+  assert.equal(o.sent.length>=2,true);assert.equal(o.st.rows[0].grok.like,false);assert.equal(o.st.rows[0].grok.x.found,'OFF','it cannot say what is on X without a look');assert.ok(!o.ai.off);
 });

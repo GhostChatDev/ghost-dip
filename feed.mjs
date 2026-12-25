@@ -295,7 +295,7 @@ export function createFeed({max=FEED}={}){
           paid:p&&p.status!=='unknown'&&now-p.at<max.paidMs?p.status:'unknown'};
       }).sort((a,b)=>b.lastTrade-a.lastTrade||b.created-a.created);
     },
-    setLink(name,up,why=''){if(name==='portal'&&up&&!link.portal.up)quietFrom=Math.max(quietFrom,Date.now()-(quietFrom?120000:0));link[name]={up,why};},
+    setLink(name,up,why=''){if(name==='portal'&&up&&!link.portal.up)quietFrom=Math.max(quietFrom,Date.now()-(quietFrom?170000:0));link[name]={up,why};},
     // The new-coin link is open, but no new coin came for 3 minutes. Pump has several a minute: then no creator is known and no coin can be bought.
     // The link is opened again each time it is silent, and that alone does not start the 3 minutes again.
     noNewCoins:(now=Date.now())=>link.portal.up&&quietFrom>0&&now-quietFrom>180000,

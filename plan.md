@@ -124,3 +124,7 @@ References: https://docs.dexscreener.com/api/reference • https://pumpportal.fu
 - The feed no longer calls `getTransaction` (the free Solana RPC answered 429 almost every time). Each trade is read from the `logsNotification` itself: lines starting `Program data: ` are base64 Pump TradeEvents (`pumplogs.mjs`). Only events printed by the Pump program count, the mint is the one inside the event, and each trade is keyed by signature + position.
 - "Feed live" needs a stored trade in the last 30 s. Otherwise the desk says `FEED BLIND: connected, but no trades` and the bot makes no buys. Exits keep running.
 - `node feed-check.mjs` watches the real feed for 60 s (`--seconds N` to change). It trades nothing and saves nothing. It prints trades stored, refusals, price ages and coins in the $8k–15k range. Run it and read the verdict line before trusting the feed.
+
+## AI team and Autopilot on paper (2026-12-25)
+- `AI_PAPER=team`: paper buys by the rules at once; `team.mjs` (Grok: analysis and X, DeepSeek: watching and lessons) and `autopilot.mjs` (skills, a plan every 10 finished trades) work beside it. Why: five answers in a row took about a minute, and hardly any new coin was still a buy after 15 seconds.
+- Advice only. The 200 paper trades therefore test the rules. Real SOL trading still waits for the strict AI answers and is off.

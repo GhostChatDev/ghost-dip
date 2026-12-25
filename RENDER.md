@@ -17,7 +17,7 @@ Who sees what:
 
 The AI in plain words:
 - The AI is switched on by the server settings (`GHOST_AI=on` in `render.yaml`). It is paper money only: `TRADING_MODE=paper`.
-- The AI answers only when its key is set in the Render dashboard (`OPENROUTER_API_KEY`). With no key, a failed call or a charge the provider did not report, the bot makes no buy and the desk card says why.
+- The AI answers only when its key is set in the Render dashboard (`OPENROUTER_API_KEY`). With no key, a failed call or a charge the provider did not report, a bot that must ask the AI makes no buy and the desk card says why (the paper bot does not have to ask it, see the AI team below).
 - What the AI costs: the paper bot asks the cheap questions first and pays for one small web search last, only for a coin that passed them. A coin that the search cleared is not searched again for 30 minutes. The Bot status card says what today's web searches and quick checks cost.
 - The daily AI limit is `AI_DAILY_USD`: $5 in `render.yaml` since 2026-12-24 (the owner's choice), $0.50 when it is not set or cannot be read. It is the most the AI may spend, not what it will spend. It is read at every start, so a change in Render works after a restart. The spend resets every day (UTC), and today's spend shows on the desk.
 
@@ -26,6 +26,13 @@ Leaving the page, and restarts:
 - Everything is on the disk at `/data`: the paper trades, the coins it holds, the followed wallets, the AI spending, and also **Stop**. What you stopped stays stopped after a restart, until you press Start.
 - Real money is different: after a restart nothing real is bought or sold until you press Start yourself, also when a real coin is still held.
 - Only an AI key typed on the desk is not saved: it works, but a restart of the server forgets it. Put it in Render as `OPENROUTER_API_KEY` once and it stays. Quotes or spaces around it do no harm.
+
+The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
+- Your rules buy at once. No paper trade waits for an AI answer, also when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
+- Grok analyses each coin that was bought and looks up its exact address on X. X is paid for each post that is read, and OpenRouter offers no cap on that. So there is one X search a coin, none in the last fifth of the day's money, and none for the rest of the day after one that cost more than $0.25. A cheap web search is used then.
+- DeepSeek looks at each open trade every 15 seconds (HOLD or SELL) and writes one lesson when it is over.
+- Autopilot: after every 10 finished trades, at most 6 times a day, Grok writes a short plan from the counted results. Both models use it in their next questions, and the desk shows how the trades went since.
+- All of it is advice. It never buys, sells, changes a rule or touches real money. It shares the daily limit above.
 
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.

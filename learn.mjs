@@ -75,7 +75,7 @@ function tipsOf(state,closed,groups){
 // The AI answers by coin, so each trade finds its own.
 function answers(log){
   const by=new Map();
-  for(const x of Array.isArray(log)?log:[])if(typeof x?.mint==='string'&&Number.isFinite(x.at)&&typeof x.pass==='boolean'){const l=by.get(x.mint);if(l)l.push(x);else by.set(x.mint,[x]);}
+  for(const x of Array.isArray(log)?log:[])if(typeof x?.mint==='string'&&Number.isFinite(x.at)&&typeof x.pass==='boolean'&&!x.cut){const l=by.get(x.mint);if(l)l.push(x);else by.set(x.mint,[x]);}
   return (mint,from,to)=>(by.get(mint)??[]).filter(x=>x.at>=from&&x.at<=to);
 }
 // Coins the AI said no to that the account without the AI bought at about the same time: what would have happened.
@@ -89,7 +89,7 @@ function refusedOf(state,asked){
 }
 export function learnView(state){
   const {closed,opens}=read(state.paper?.log),asked=answers(state.ai?.log),groups=groupsOf(closed),tips=tipsOf(state,closed,groups),n=closed.length;
-  const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,t.in+1000);return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
+  const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,Math.max(t.in+1000,Math.min(t.out,t.in+MIN)));return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
   const item=o=>({mint:o.mint,in:o.time,cost:r6(o.qty*o.price+o.fee),cap:o.at?.cap??null});
   const say=n<FIRST_LOOK?n+' of '+FIRST_LOOK+' trades for a first look. Too few to say what works: it can all be luck.'
     :(tips.length?'A first look at '+n+' trades.':'No difference is big enough yet to change a rule ('+n+' trades).')
