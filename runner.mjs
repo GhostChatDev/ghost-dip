@@ -66,7 +66,7 @@ if(!state.rules)state.rules=shadowBook(state.paper);
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the two test accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,
+const market=createMarket({ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,5),
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[...heldMints(wide.book),...heldMints(brain.book)],followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [wide,brain])try{if(await exitFromTrade(w.book,market,mint,()=>running,w.rules,true))save();}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
