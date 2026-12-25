@@ -119,7 +119,7 @@ export async function scanPaper({rec=null,b,feed,dex=[],feedUp,approve=async()=>
     ...(paperSafety&&said&&!heldMints(b).includes(said)?{notBought:[said]}:{}),...ruleNote(rules)},start); // yes, but the price moved meanwhile: replay does not buy here either
   return result;
 }
-// One look of the second paper account (wide.mjs). Nobody waits for it: it has its own price questions, one look runs at a time (job), and
+// One look of the second paper account (wide.mjs) or the AI account (brain.mjs). Nobody waits for it: it has its own price questions, one look runs at a time (job), and
 // after 10 seconds it may not buy any more.
 function lookWide(w,{feed,dex,feedUp,dexOk=true,running,canBuy=true,paperSafety,confirm=null,skipped}){
   if(w.job)return;
@@ -138,7 +138,7 @@ function lookWide(w,{feed,dex,feedUp,dexOk=true,running,canBuy=true,paperSafety,
 // tests = the test books (testbooks.mjs), [{book,rules,lossUsd}]. First each one that holds a coin checks its own exits. Then, when the
 // paper book bought, each free one makes the same buy. They never pick a coin, so they add no AI call and no quote.
 // heldRows = backup prices (DEX Screener) of the coins the other books hold. The paper book never sees them.
-// wide = the second paper account (wide.mjs). It picks its own coins, and the scan does not wait for it.
+// wide = the second paper account (wide.mjs), or a list with the AI account (brain.mjs). Each picks its own coins, and the scan does not wait for it.
 export async function scanBoth({shadow=null,wide=null,quotesFor:qf=null,tests=[],heldRows=[],...scan}){
   const running=scan.running??(()=>true),also=[...heldRows,...(scan.dex??[])],before=heldOf(scan.b),rules=scan.rules??RULES;
   for(const {book:t,rules:own} of tests)
@@ -156,7 +156,7 @@ export async function scanBoth({shadow=null,wide=null,quotesFor:qf=null,tests=[]
         refresh:async mint=>rowsFor(scan.feed,d).find(r=>r.mint===mint)??null});
     }catch{}
   }
-  if(wide)lookWide(wide,{...scan,dex:heldOf(wide.book).length?also:scan.dex??[],running,skipped});
+  for(const w of [wide].flat())if(w)lookWide(w,{...scan,dex:heldOf(w.book).length?also:scan.dex??[],running,skipped});
   return result;
 }
 // Sales only, for the coins every paper book holds. The worker runs it while a scan waits for the AI (that can take a minute): without it
