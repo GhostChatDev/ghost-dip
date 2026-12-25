@@ -43,7 +43,7 @@ export function readJson(text){
 // {at,net,pct,price,why} or null, facts(mint) = the live numbers or null, answered(ok) = called when a model answered or refused the key.
 export function createTeam({st,ai,key,save=()=>{},on=()=>true,held,sold,facts,pick=null,answered=()=>{},api=(...a)=>fetch(...a),now=()=>Date.now()}){
   st.rows??=[];if(ai.pending?.x)st[ai.pending.pick?'xDearPick':'xDear']=now()+X_REST; // cut off in the middle of an X search: nobody knows what it cost
-  for(const r of st.rows)if(r.who&&!r.done&&r.start?.liquidityUsd==null)r.done={at:now(),why:'the account started again'}; // trades of the first try with small coins
+  const now0=held();for(const r of st.rows)if(r.who&&!r.done&&(r.start?.liquidityUsd==null||!now0.some(p=>p.mint===r.mint&&p.time===r.at&&p.who===r.who)&&!sold(r)))r.done={at:now(),why:'the account started again'}; // trades of an account that was put away
   let grok=false,deep=false,deepRest=0,restKey=null;const lastLook=new Map(),keyOf=r=>r.mint+r.at+(r.who??'');
   const tally=(who,cost,n)=>{aiToday(ai);const d=ai.day;if(st.day!==d)Object.assign(st,{day:d,grok:{n:0,usd:0},deep:{n:0,usd:0}});st[who].n+=n;st[who].usd=r6(st[who].usd+cost);};
   const pay=(who,cost,n=1)=>{aiToday(ai);aiTotal(ai);ai.spent=r6(ai.spent+cost);ai.total=r6(ai.total+cost);tally(who,cost,n);};

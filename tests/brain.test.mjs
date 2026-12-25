@@ -118,9 +118,9 @@ test('B17. a restart in the middle of a pick: it buys nothing, and its cost land
   const w=world(t);w.state.ai.pending={at:w.now(),mint:A,role:'analyst',pick:true};w.brain.asked(A,9e-5);const again=createBrain({state:w.state,market:w.f});aiRetry(w.state.ai,{boot:true});await again.act();
   assert.equal(w.state.ai.spent,.05);assert.equal(w.state.brain.usd,.05);assert.match(again.no(A),/did not say LIKE/);
 });
-test('B18. a pick already on its way answers for a coin the first account buys meanwhile; its opinion holds 2 minutes',async t=>{
+test('B18. a pick already on its way answers for a coin the first account buys meanwhile; its opinion holds half an hour',async t=>{
   const v=world(t);v.team.turn();v.state.paper.pos={mint:A,cost:5,price:9e-5,qty:5,time:v.now()};await v.sec(3);assert.equal(v.kinds('grok').length,1);assert.equal(v.st.rows[0].grok.like,true);
-  v.add(121000);assert.equal(v.brain.known(A),null);
+  v.add(1700000);assert.ok(v.brain.known(A));v.add(101000);assert.equal(v.brain.known(A),null);
 });
 test('B19. DeepSeek looks at the first account\'s coins as before, also when it is slow and the AI account is full',async t=>{
   let now=1e12,free=[];const rows=[...[A,B,C].map(mint=>({mint,time:now,price:1,tp:1,sl:1})),...[4,5,6].map(n=>({mint:id(n),time:now,price:1,tp:1,sl:1,who:'ai'}))],n={};

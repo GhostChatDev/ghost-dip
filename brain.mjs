@@ -29,13 +29,15 @@ export function createBrain({state,market,quotes=null,calm=()=>true,save=()=>{},
   const fits=q=>!!q&&eligible(q,BRAIN)&&safety(market.safetyOf(q.mint)).ok&&market.traders(q.mint)>=TRADERS;
   const open=(b,q)=>free(b)&&q.mint!==b.last&&!heldMints(b).includes(q.mint)&&!lossBlocks(b)?.has(q.mint);
   return {market,book,rules:BRAIN,quotes,save,job:null,asks:true,can:false,
+    waits:mint=>{const w=waits.get(mint);return !!w&&now()-w.from<=NEWS_MS&&!last(mint)?.said;}, // market.mjs keeps its price new
     // The X check for the owner's own account: why it should not buy the coin now, or null. One answer serves both accounts. It waits a minute
     // at most, and not at all when nobody can be asked: then the rules decide alone.
     news(mint){
       const t=now(),p=last(mint);
       if(p?.said&&t-p.said<=AGAIN_MS)return p.grok?.x?.found==='WARNING'?'posts on X warn about it':null;
+      if(p&&p!==asking&&t-p.at<AGAIN_MS)return null; // asked, but the answer never came: it is not asked again for a while
       if(!on()||!this.can||t<restUntil||!money()||!fits(market?.quote(mint)))return null;
-      for(const [m,w] of waits)if(t-w.seen>30000)waits.delete(m);
+      for(const [m,w] of waits)if(t-w.from>AGAIN_MS)waits.delete(m); // one minute a coin in all, also when it comes and goes
       const w=waits.get(mint)??{from:t};w.seen=t;waits.set(mint,w);return t-w.from<=NEWS_MS?'waiting for the X check':null;
     },
     no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':liked(mint)?null:'the AI did not say LIKE',
@@ -51,8 +53,8 @@ export function createBrain({state,market,quotes=null,calm=()=>true,save=()=>{},
     // The question is on its way / the answer, or null when the call failed.
     asked(mint,p){asking={mint,at:now(),price:p};st.picks.push(asking);if(st.picks.length>KEEP)st.picks.splice(0,st.picks.length-KEEP);},
     answer(grok,cost){if(!asking)return;Object.assign(asking,{said:now(),like:grok?.like??null,score:grok?.score??null,why:grok?.why??'No answer'},grok?{grok}:{});asking=null;if(!grok)restUntil=now()+FAIL_REST;money();st.usd+=cost;st.today+=cost;},
-    // Grok's opinion of the last 2 minutes, for a trade of any account in the same coin.
-    known(mint){const p=last(mint);return p?.grok&&now()-p.said<=120000?p.grok:null;},
+    // Grok's opinion of the last half hour, for a trade of any account in the same coin: one X search a coin.
+    known(mint){const p=last(mint);return p?.grok&&now()-p.said<=AGAIN_MS?p.grok:null;},
     spent(cost){st.usd+=cost;}, // DeepSeek's looks at its trades
     sell(mint,why){if(heldMints(book).includes(mint))selling.set(mint,{at:now(),why});},
     // Every second: carry out DeepSeek's SELL at a live price.

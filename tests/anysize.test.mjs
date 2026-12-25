@@ -94,7 +94,7 @@ test('P1. a sudden pump is seen: the price against the lowest of the last 90 sec
 });
 test('P2. its account has its own money and buys only such a coin with little liquidity; it sells at +15%, -8% or after 10 minutes',async()=>{
   const {PUMP,createPump,pumpView}=await import('../pump.mjs'),{heldMints}=await import('../held.mjs'),{scanBoth,exitFromTrade}=await import('../engine.mjs');
-  assert.deepEqual([PUMP.takeProfitPct,PUMP.stopLossPct,PUMP.timeMs,PUMP.capMin,PUMP.capMax,PUMP.hold,PUMP.dayLossUsd],[15,8,600000,11000,500000,3,10]);
+  assert.deepEqual([PUMP.takeProfitPct,PUMP.stopLossPct,PUMP.timeMs,PUMP.capMin,PUMP.capMax,PUMP.hold,PUMP.dayLossUsd],[15,8,600000,11000,500000,1,10]);
   const run=async(up,liq)=>{let price=1e-4;const q=()=>pair(A,{price,cap:price*1e9,source:'market',liq}),f={quotes:()=>[q()],quote:m=>m===A?q():null,trades:()=>[],traders:()=>25,rise:()=>up,safetyOf:()=>({verdict:null}),status:()=>({up:true})},state={paper:S.book(100),ai:{log:[]}};state.paper.daily=-10;
     const pump=createPump({state,market:f,quotes:async q=>({buy:{price:q.price*1.01},sell:{price:q.price*.99}})});for(let i=0;i<3;i++){price*=1.005;await scanBoth({b:state.paper,rules:WIDE,feed:f,feedUp:true,paperSafety:true,wide:[pump]});await pump.job;}
     return {state,pump,f,set:k=>{price=pump.book.pos.price*k;}};};
@@ -106,3 +106,24 @@ test('P3. the worker sells for it as fast as for yours, on paper only, and it ne
   const r=src('runner.mjs');assert.match(r,/wide:\[brain,pump\]/);assert.match(r,/tests:\[\.\.\.tests,brain,pump\]/);assert.match(r,/\.\.\.tests,brain,pump\]\)try/);assert.match(r,/main:\(\)=>\[state\.paper,brain\.book,pump\.book\]/);assert.match(r,/fills=\(\)=>\[state\.paper,state\.rules,brain\.book,pump\.book/);
   assert.match(src('portfolio.mjs'),/state\.pump\?\.book/);assert.match(src('deskpage.mjs'),/'Pump'/);for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs','lock.mjs'])assert.doesNotMatch(src(f),/pump\.mjs|state\.pump/);
 });
+// What the review found.
+test('R1. the X check costs one coin one minute in all, also when the coin comes and goes, and after a restart in the middle of the question',async t=>{
+  const s=news(t,{answer:()=>new Promise(()=>{})});await s.sec(2);let waits=0;for(let i=0;i<5;i++){if(/waiting/.test(s.no()))waits++;await s.sec(40);}assert.ok(waits<=2,'waited '+waits+' times');
+  const r=news(t);r.brain.asked(A,1e-4);const again=createBrain({state:r.state,market:r.wide.market});again.can=true;assert.equal(again.news(A),null,'it is not asked again for half an hour, so nothing to wait for');
+});
+test('R2. seven held coins still have a price all the time',async()=>{
+  const real=Date.now;let now=real();Date.now=()=>now;try{const mine=Array.from({length:7},(_,i)=>id(i+20)),m=createMarket({held:()=>mine,ask:async()=>[],dex:async l=>l.map(x=>pair(x,{priceAt:now-25000})),offer:async()=>({buy:{price:1.01e-4},sell:{price:.99e-4}}),bid:async()=>.99e-4});
+    let worst=0;for(let i=0;i<200;i++){now+=1000;await m.round();if(i>40)for(const x of mine){const q=m.quote(x);worst=Math.max(worst,q?now-q.priceAt:99999);}}assert.ok(worst<=11000,'oldest '+worst);}finally{Date.now=real;}
+});
+test('R3. a nearly empty pool is not bought, so it is not sold again a second later',async t=>{const w=world(t,{p:{liq:450}});await w.sec(25);assert.match(w.why(),/almost nothing in its pool/);});
+test('R4. one X search a coin: the answer from before the buy is used for the trade too',async t=>{const w=news(t);await w.sec(2);for(let i=0;i<5;i++)await w.sec(60);assert.ok(w.brain.known(A));});
+test('R5. two sources with other prices are no pump',async t=>{const w=world(t,{p:{price:1e-4}});await w.sec(25);assert.ok(w.m.rise(A)<3);const x=world(t,{i:{usdPrice:.87e-4},p:{price:1e-4}});await x.sec(60);assert.ok(x.m.rise(A)<3,'rise '+x.m.rise(A));});
+test('R6. a coin that waits for the X check keeps its live price',async()=>{
+  const real=Date.now;let now=real();Date.now=()=>now;try{const all=Array.from({length:30},(_,i)=>id(i+20)),m=createMarket({waiting:x=>x===all[7],ask:async()=>all.map(x=>info(x)),dex:async l=>l.map(x=>pair(x)),offer:async()=>({buy:{price:1.01e-4},sell:{price:.99e-4}})});
+    let ok=0;for(let i=0;i<90;i++){now+=1000;await m.round();if(i>=30&&m.safetyOf(all[7]).verdict===null)ok++;}assert.ok(ok>=45,ok+' of 60 seconds');}finally{Date.now=real;}
+});
+test('R7. a trade of an AI account that was put away is closed on the page',()=>{
+  const st={rows:[{mint:A,at:1,who:'ai',start:{liquidityUsd:9000}},{mint:B,at:2,who:'ai',start:{liquidityUsd:9000}},{mint:C,at:3,who:'ai',start:{liquidityUsd:9000}}]};
+  createTeam({st,ai:{spent:0,total:0,log:[],limit:1,day:S.day()},key:()=>'k',held:()=>[{mint:B,time:2,who:'ai'}],sold:r=>r.mint===C?{at:5,pct:1}:null,facts:()=>null});assert.deepEqual(st.rows.map(r=>r.done?.why??null),['the account started again',null,null]);
+});
+test('R8. the page says what limits remain: the cost of buying and selling, and when X is not asked',()=>{const p=src('deskpage.mjs');assert.match(p,/over 3% to buy and sell again/);assert.match(p,/no answer within a minute/);assert.match(src('runner.mjs'),/waiting:mint=>brain\.waits\(mint\)/);});
