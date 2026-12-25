@@ -89,7 +89,7 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     const liq=q.liq>0?thin||q.liq<p.liq/2?Math.max(p.liq,q.liq):q.liq:null;
     if(liq!==null){
       p.fees+=rate*q.vol5*Math.max(0,Math.min(POOL.dtMs,t-p.at))/POOL.dtMs*mine/(liq+mine); // our part of the last 5 minutes' trading
-      p.yield=dailyYield(q,rate);if(!thin)p.liq=q.liq;delete p.blank;
+      p.yield=dailyYield(q,rate);if(!thin||p.calm)p.liq=q.liq;delete p.blank;
     }else{if(!p.blank||t-p.blank.seen>POOL.dtMs)p.blank={from:t};p.blank.seen=t;}
     p.at=t;p.native=q.native;p.ratio=ratio;
     if(p.calm)return;

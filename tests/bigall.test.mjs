@@ -143,6 +143,15 @@ test('V11. coins of the copies get a live price now and then, also while many ne
     for(const [t] of at)assert.ok(at.filter(x=>x[0]>=t&&x[0]<t+10000).reduce((a,x)=>a+x[1],0)<=10);
   }}finally{Date.now=real;}
 });
+test('V13. a coin only the copies hold is never left without a price for long, whatever the clock says when it starts',async()=>{
+  const real=Date.now;let now;Date.now=()=>now;const infos=l=>l.map(x=>({id:x,decimals:6,mcap:1e5,usdPrice:1e-4,name:'x',stats5m:{numTraders:30,numNetBuyers:9,liquidityChange:9},audit:{mintAuthorityDisabled:true,freezeAuthorityDisabled:true,topHoldersPercentage:9}}));
+  try{for(const off of [0,2,13,26])for(const [own,n] of [[0,8],[3,8]]){now=1798000020000+off*1000;const mine=Array.from({length:own},(_,i)=>id(i+20)),news=Array.from({length:n},(_,i)=>id(i+60)),at=[];let ready=0;
+    const m=createMarket({held:()=>[...mine,B],main:()=>mine,seek:()=>true,ask:async()=>infos([...news,...mine,B]),dex:async l=>l.map(x=>row(x,{pair:'p',priceAt:now-20000})),offer:async q=>{at.push([now,2,q.mint]);return {buy:{price:1.01e-4},sell:{price:.99e-4}};},bid:async q=>{at.push([now,1,q.mint]);return .99e-4;}});
+    for(let i=0;i<300;i++){now+=1000;await m.round();if(i>60)ready+=news.some(x=>m.safetyOf(x).verdict===null);}
+    const seen=[...at.filter(x=>x[2]===B).map(x=>x[0]),now],most=Math.max(...seen.slice(1).map((t,i)=>t-seen[i]));assert.ok(most<=40000,off+' '+own+': '+most);assert.ok(ready>60,off+' '+own+': new coins can still be bought, '+ready);
+    for(const [t] of at)assert.ok(at.filter(x=>x[0]>=t&&x[0]<t+10000).reduce((a,x)=>a+x[1],0)<=10,'10 questions in 10 seconds at most');
+  }}finally{Date.now=real;}
+});
 test('V12. old AI money is not taken off the new rules, and an open lock is not called locked',async()=>{
   const {goalsView}=await import('../goals.mjs'),state={paper:S.book(100),ai:{total:40,spent:0,log:[]}};moveUp(state,1000);trade(state.paper,A,1e5,true,2000);
   assert.ok(pageGate(state,40).net>0);assert.ok(Math.abs(pageGate(state,41).net-pageGate(state,40).net+1)<1e-9);assert.equal(realGate(state,40).ok,false);

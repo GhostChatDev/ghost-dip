@@ -157,3 +157,7 @@ test('P24. a price offer that never arrives rests that coin only a short while a
   w.silent=new Set();delete w.gate;await w.run(30,10);assert.ok(w.held().includes(A),'asked again soon, not after an hour');
   assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/offer:async q=>\{[^\n]*return o\?fairOffer\(q,o\):false/);
 });
+test('P25. the calm pool is never left, so it takes a lasting drop as the new amount',async()=>{
+  const w=world();await w.run(1);const p=w.state.pools.open.find(x=>x.calm),set=()=>{w.rows[CALM]=calmRow({liq:5e6,vol5:50000});};
+  set();await w.run(2);const before=p.fees;await w.run(5);near(p.fees-before,.0022*50000*p.inPool/(5e6+p.inPool),'our share of what is in it now');
+});

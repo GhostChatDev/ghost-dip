@@ -98,6 +98,9 @@ export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=(
     const copy=ms=>{const keep=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)+2*Math.max(0,waits),m=due(copies,ms).find(x=>!list.includes(x));if(m&&spare>=cost(m)&&list.length<2&&left-cost(m)>=keep){list.push(m);left-=cost(m);spare-=cost(m);}};
     // Second prices first. Then 10 seconds for the copies and 20 seconds for new coins, in turn. With no new coin in sight the copies go every 8 seconds.
     more.filter(half).forEach(start);
+    // A coin of the copies that has waited half a minute goes before anything new, whatever the turn: with steady timing it could wait for minutes.
+    const late=due(copies,30000).find(x=>!list.includes(x));
+    if(late&&list.length<2&&spare>=cost(late)&&left-cost(late)>=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)){list.push(late);left-=cost(late);spare-=cost(late);}
     if(!more.length&&!waits)copy(8000);else if(Math.floor(t/10000)%3===0){copy(12000);copy(12000);}
     more.filter(m=>!half(m)).forEach(start);
     await Promise.all(list.map(async m=>{
