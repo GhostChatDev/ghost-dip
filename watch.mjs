@@ -8,6 +8,8 @@ const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]??null]));
 const list=x=>Array.isArray(x)?x:[],holds=n=>n?' and holds '+n+(n===1?' coin':' coins'):'';
 const address=a=>typeof a==='string'&&a.length<=44&&b58dec(a)?.length===32?a:null;
 const receipt=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s)?s:null;
+// The pool practice (pools.mjs), when there is one: its numbers and its coins.
+const pools=p=>({...pick(p,['start','value','net','fees','price','costs','since','closed','running']),open:list(p.open).map(x=>pick(x,['mint','calm','since','value','fees','net','perDay'])),done:list(p.done).map(x=>pick(x,['mint','in','out','fees','price','cost','net','why']))});
 
 export function watchView(s,{wallet=null}={}){
   if(!s)return null;
@@ -23,7 +25,7 @@ export function watchView(s,{wallet=null}={}){
   if(s.mode!=='paper')return null;
   const coins=list(s.positions).map(p=>pick(p,['mint','time','cost','price','move','open']));
   return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
-    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),
+    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),
     say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};
 }
 // The value line of the paper account, without its trades and without the real-money bot.
