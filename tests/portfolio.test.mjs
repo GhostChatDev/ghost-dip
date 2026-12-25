@@ -61,7 +61,7 @@ test('the view: exact numbers, ranges, thinning, position, trades and stats',()=
   assert.deepEqual([v.start,v.now,v.change,v.changePct,v.high,v.low,v.maxDrawdownPct],[80,110,30,37.5,120,80,25]);
   assert.equal(portfolioView(s,'all',{now:T}).start,100);
   assert.equal(v.position.coin,mint);assert.equal(v.position.entry,0.05);assert.equal(v.position.size,5);
-  assert.equal(v.position.stop,0.046);assert.equal(v.position.takeProfit,0.0575);
+  assert.equal(v.position.stop,0.046);assert.equal(v.position.takeProfit,0.054);
   assert.equal(v.position.unrealized,Number((0.06*100*0.99*0.9775-0.02-5).toFixed(6)));
   assert.deepEqual(v.trades[0],{coin:mint,side:'long',entry:1,exit:0.9,net:-0.78,reason:'stop',time:T});
   assert.deepEqual(v.stats,{trades:2,wins:1,losses:1,winRate:50,net:1.32,aiCost:0.02,netAfterAi:1.3,best:2.1,worst:-0.78});

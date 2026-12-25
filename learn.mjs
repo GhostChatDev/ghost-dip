@@ -28,8 +28,9 @@ function read(log){
 }
 export const closedTrades=log=>read(log).closed;
 
-// Each trade by the rules it was made with: small coins, or the bigger ones (bigrules.mjs).
-const whyText=(w,big)=>{const r=big?WIDE:RULES,min=r.timeMs/MIN;return w==='profit'?'reached the +'+r.takeProfitPct+'% target':w==='stop'?'fell '+r.stopLossPct+'% (stop)':w==='time'?(min>=120?min/60+' hours':min+' minutes')+' were over'
+// Each trade by the rules it was made with (r): small coins, the first rules for bigger ones, or those of today (bigrules.mjs).
+const FIRST_BIG={takeProfitPct:15,stopLossPct:8,timeMs:7200000};
+const whyText=(w,r)=>{const min=r.timeMs/MIN;return w==='profit'?'reached the +'+r.takeProfitPct+'% target':w==='stop'?'fell '+r.stopLossPct+'% (stop)':w==='time'?(min>=120?min/60+' hours':min+' minutes')+' were over'
   :w==='market cap'?'the coin grew past $'+RULES.exitCap/1000+'k':typeof w==='string'&&w?w:'no reason saved';};
 const total=list=>({closed:list.length,wins:list.filter(t=>t.net>0).length,net:r6(list.reduce((n,t)=>n+t.net,0))});
 // Mean and noise of the profit in percent, so a trade with more money in it does not weigh more.
@@ -91,7 +92,7 @@ function refusedOf(state,asked){
   return {...total(list),say:x.n<GROUP_MIN||o.n<GROUP_MIN?'Too few to judge the AI':s<=-HINT?'Did worse than the other coins: the AI helped':s>=HINT?'Did better than the other coins: the AI was wrong':'No clear difference yet'};
 }
 export function learnView(state){
-  const first=state.big?.first??state.big?.since,isNew=t=>first!==undefined?t.in>=first:t.at?.cap>RULES.exitCap; // the rules it was bought with
+  const first=state.big?.first??state.big?.since,isNew=t=>!(first!==undefined?t.in>=first:t.at?.cap>RULES.exitCap)?RULES:t.in<state.big?.since?FIRST_BIG:WIDE; // the rules it was bought with
   const {closed,opens}=read(state.paper?.log),recent=closedTrades(sinceMove(state)),asked=answers(state.ai?.log),groups=groupsOf(recent,isNew),tips=tipsOf(state,recent,groups),n=recent.length; // what we learn: from the rules in use only
   const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,Math.max(t.in+1000,Math.min(t.out,t.in+MIN)));return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
   const item=o=>({mint:o.mint,in:o.time,cost:r6(o.qty*o.price+o.fee),cap:o.at?.cap??null});

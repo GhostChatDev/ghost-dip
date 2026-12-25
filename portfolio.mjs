@@ -18,7 +18,7 @@ export function paperMoney(state,usd,old=55){
   const start=b=>b.cash+heldOf(b).reduce((n,p)=>n+p.cost,0)-closed(b.log,f=>f.price*f.qty+f.fee,f=>f.price*f.qty-f.fee).reduce((a,t)=>a+t.net,0);
   if(Math.abs(start(state.paper)-old)>0.01||!(usd>old&&Number.isFinite(usd)))return false; // only ever paid in: a badly typed setting changes nothing
   const add=usd-old;
-  for(const b of [state.paper,state.rules,state.wide?.book,state.brain?.book,state.pump?.book,...Object.values(state.tests?.books??{})])if(b){b.cash+=add;if(Number.isFinite(b.startCash))b.startCash+=add;}
+  for(const b of [state.paper,state.rules,state.wide?.book,...Object.values(state.tests?.books??{})])if(b){b.cash+=add;if(Number.isFinite(b.startCash))b.startCash+=add;}
   for(const p of state.history??[]){p.cash=round(p.cash+add);p.total=round(p.total+add);}
   return true;
 }

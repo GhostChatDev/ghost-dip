@@ -28,13 +28,13 @@ test('M2. DeepSeek looks every 15 s, without a search; the first SELL counts at 
   await o.go(WATCH_MS-1000);assert.equal(deep().length,1);o.act='SELL';o.price=1.1;await o.go(1000);assert.equal(deep().length,2);assert.equal(o.st.rows[0].sell.move,8.9);
   o.price=.9;await o.go(WATCH_MS);assert.equal(o.st.rows[0].sell.move,8.9,'the first one stays');assert.equal(o.st.rows[0].best,10);
   o.done={at:o.t,net:-.5,pct:-11,move:-9,why:'stop'};o.pos=[];await o.go();await o.go();await o.go();assert.equal(o.st.rows[0].lesson,'It fell when buying stopped.');const n=o.sent.length;await o.go(60000);assert.equal(o.sent.length,n);
-  assert.match(teamBill(o.st,o.ai),/Grok looked at 1 coin \(\$0\.004\), DeepSeek made 4 quick checks/);
+  assert.match(teamBill(o.st,o.ai),/News looked at 1 coin \(\$0\.004\), Watcher made 4 quick checks/);
 });
 test('M3. no question without a key, when stopped, or when the day limit is used up',async()=>{
   for(const x of [{key:''},{on:false},{ai:{spent:4.99,total:9,log:[],limit:5,day:aiDay()}},{ai:{spent:0,total:0,log:[],limit:5,off:true,day:aiDay()}}]){const o=setup(x);buy(o);await o.go();await o.go(20000);assert.equal(o.sent.length,0);assert.equal(o.st.rows.length,1,'the trade is written down all the same');}
 });
-test('M4. a failed Grok call rests the AI, is asked at most twice and the money stays booked as open; a failed DeepSeek call waits a minute',async()=>{
-  const o=setup({api:async()=>{throw Error('timeout');}});buy(o);await o.go();assert.equal(o.ai.off,true);assert.ok(o.ai.pending);assert.deepEqual(o.proof,[false]);
+test('M4. a failed Grok call rests Grok alone, is asked at most twice and is booked at its worst case; a failed DeepSeek call waits a minute',async()=>{
+  const o=setup({api:async()=>{throw Error('timeout');}});buy(o);await o.go();assert.equal(o.ai.off,undefined);assert.equal(o.ai.pending,null);assert.ok(o.ai.spent>=.05);assert.ok(o.proof.includes(false)); // it rested the whole AI until the review of 2026-12-25
   let n=0;const d=setup({api:async(u,q)=>{const b=JSON.parse(q.body);if(b.model.includes('grok'))return reply({verdict:'LIKE'});n++;throw Error('timeout');}});buy(d);await d.go();await d.go(5000);assert.equal(n,1);assert.equal(d.ai.off,undefined);await d.go(30000);assert.equal(n,1);await d.go(31000);assert.equal(n,2);assert.ok(Math.abs(d.ai.spent-.006)<1e-9);
 });
 test('M5. a refused key books nothing',async()=>{const o=setup({api:async()=>({ok:false,status:401})});buy(o);await o.go();assert.equal(o.ai.spent,0);assert.equal(o.ai.pending,null);assert.equal(o.ai.wait.status,401);});

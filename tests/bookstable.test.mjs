@@ -20,7 +20,7 @@ test('B1. trades, wins, profit after fees and AI cost, worst drop: counted from 
   const t=booksTable(state(),0.75);
   assert.equal(t.since,T0);assert.equal(t.aiCost,0.25);
   assert.deepEqual(t.rows,[
-    {name:'+15/-8',main:true,closed:1,wins:1,net:0.8,netAfterAi:0.55,drop:0},
+    {name:'+8/-8',main:true,closed:1,wins:1,net:0.8,netAfterAi:0.55,drop:0},
     {name:'+30/-10',main:false,closed:4,wins:1,net:-0.5,netAfterAi:-0.75,drop:1.8},
     {name:'+40/-12',main:false,closed:0,wins:0,net:0,netAfterAi:-0.25,drop:0},
     {name:'+80/-20',main:false,closed:0,wins:0,net:0,netAfterAi:-0.25,drop:0}]);
@@ -31,7 +31,7 @@ test('B2. the numbers agree with the rest of the desk',()=>{
   const b=book(55);b.log=s.tests.books['+30/-10'].log;s.paper=b;
   assert.ok(Math.abs(booksTable(s,0.5).rows[0].drop-report(b,[]).drawdown)<1e-6);
 });
-test('B3. the +15/-8 row shows the settings the paper book really runs on, and making the table changes nothing',()=>{
+test('B3. the +8/-8 row shows the settings the paper book really runs on, and making the table changes nothing',()=>{
   const s=state(),before=JSON.stringify([s,RULES,TEST_BOOKS]);
   assert.equal(booksTable(s,0.75).rows[0].name,'+'+WIDE.takeProfitPct+'/-'+WIDE.stopLossPct);
   assert.equal(JSON.stringify([s,RULES,TEST_BOOKS]),before);

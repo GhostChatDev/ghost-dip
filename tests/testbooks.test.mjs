@@ -38,7 +38,7 @@ const sold=b=>b.log.filter(f=>f.side==='sell').map(f=>f.reason);
 test('T1. the settings: three extra books, a $10 daily loss each, every other rule the same, and nothing can change them',()=>{
   assert.deepEqual(TEST_BOOKS.map(t=>[t.name,t.rules.takeProfitPct,t.rules.stopLossPct]),[['+30/-10',30,10],['+40/-12',40,12],['+80/-20',80,20]]);
   for(const {rules} of TEST_BOOKS){
-    assert.deepEqual({...rules,takeProfitPct:15,stopLossPct:8},{...WIDE}); // the paper bot's own rules
+    assert.deepEqual({...rules,takeProfitPct:8,stopLossPct:8,timeMs:300000},{...WIDE}); // the paper bot's own rules, but held for up to 2 hours
     assert.equal(rules.exitCap,1e9);assert.equal(rules.timeMs,7200000);
     assert.throws(()=>{rules.takeProfitPct=1;},TypeError);
   }
@@ -199,8 +199,8 @@ test('T15c. the worker watches the other books only in paper mode, and asks for 
   const src=fs.readFileSync(new URL('../runner.mjs',import.meta.url),'utf8');
   assert.match(src,/held:\(\)=>\(botOn\?state\.bot\.pos\?\.mint:null\)\?\?null\}/,'the feed of small coins keeps a place only for the real bot');
   assert.match(src,/await scanBoth\(\{[^}]*tests,shadow:state\.rules\}\)/,'the live scan gets the test books');
-  assert.match(src,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*\.\.\.tests,brain,pump\]/,'every new price reaches the test books, in paper mode only');
-  assert.match(src,/held:\(\)=>\[state\.paper,brain\.book,pump\.book,state\.rules,\.\.\.tests\.map\(t=>t\.book\)\]/,'and the coins they still hold are always asked for');
+  assert.match(src,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;[^\n]*\.\.\.tests\]\)try/,'every new price reaches the test books, in paper mode only');
+  assert.match(src,/held:\(\)=>\[state\.paper,state\.rules,\.\.\.tests\.map\(t=>t\.book\)\]/,'and the coins they still hold are always asked for');
 });
 test('T16. saved state: an older one gets the books once with the paper book\'s money; a restart keeps them',()=>{
   const state={paper:{...book(40),pos:{mint:A,cost:5}}};

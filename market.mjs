@@ -1,14 +1,14 @@
-// The coins for the practice accounts (wide.mjs, brain.mjs, pump.mjs): $11k to $500k, with any liquidity, chosen by the owner on 2026-12-25.
+// The coins for the practice account and its copies (wide.mjs, brain.mjs): $11k to $500k, with any liquidity, chosen by the owner on 2026-12-25.
 // Most of them come from pump.fun; Jupiter's lists have them, also before they get a pool.
 // It answers the same questions as the live feed (quotes, quote, safetyOf, status), so the same engine buys and sells. Paper only.
 // Jupiter's public lists find the coins and say how the pool and the buyers changed; DEX Screener tells what is in the pool and who trades,
 // but it keeps an answer for up to 30 seconds. So for each coin that is held or could be bought, Jupiter is asked every few seconds for an offer to
 // buy and to sell: that is the live price, and it proves the coin can be sold.
-import {TRADERS,WIDE} from './bigrules.mjs';
+import {JUMP_MS,TRADERS,WIDE} from './bigrules.mjs';
 import {eligible,request,valid} from './strategy.mjs';
 export const CROWD=5,GONE=500; // more buyers than sellers by this many; a pool with less than this many dollars is empty
 const LISTS=['toptraded/5m','toptraded/1h','toptrending/5m','toporganicscore/5m','toptrending/1h'],API='https://api.jup.ag/tokens/v2/';
-const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,RISE_MS=90000,NEAR=[8000,600000]; // a little around the sizes, so a price is there when a coin gets in
+const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,NEAR=[8000,600000]; // a little around the sizes, so a price is there when a coin gets in
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
 // A price offer counts only when it is within 4% of the price seen and there and back costs at most 3% (it was 5% until the first two trades lost 14% each).
@@ -31,9 +31,10 @@ export async function bigRows(mints,api=(...a)=>fetch(...a)){
   return [...best.values()];
 }
 // ask(url) = one question to Jupiter. dex(mints) = up to 30 price rows (bigRows). room() = Jupiter has room for a question now.
-// held() = the coins the two accounts hold. followed(mint) = how many followed wallets bought it lately, wanted() = those coins.
+// held() = the coins that Ghost Dip and its copies hold. followed(mint) = how many followed wallets bought it lately, wanted() = those coins.
 // offer(q) = Jupiter's offer to buy and to sell a few dollars of it (2 questions), bid(q) = what a sale pays (1 question).
-export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,seek=()=>true,waiting=()=>false,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
+// jump = how many percent it must have gone up in 2 minutes before it may be bought (0 = no such rule).
+export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,seek=()=>true,waiting=()=>false,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
   const coins=new Map();let listAt=-Infinity,infoAt=-Infinity,priceAt=-Infinity,okAt=0,turn=0,asking=false,pricing=false;
   const looks=[]; // when a live price was asked and with how many questions (n): at most 10 in 10 seconds, that is half of the 20 offers Jupiter gives a server without a key
   const slot=m=>{let c=coins.get(m);if(!c)coins.set(m,c={seen:Date.now()});return c;};
@@ -79,7 +80,7 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
   async function look(size){
     const t=Date.now(),all=[...new Set(held())],own=[...new Set(main())],copies=all.filter(m=>!own.includes(m)),last=m=>coins.get(m)?.lookAt??-Infinity,cost=m=>bid&&all.includes(m)&&coins.get(m)?.skim?1:2;
     while(looks.length&&t-looks[0].t>=10000)looks.shift();
-    // main = the coins of the owner's, the AI and the Pump account, seven at most. They get up to 7 of the 10 questions, so one coin is looked at every 2 seconds, three every 5 and six or seven every 10. The rest is for new coins,
+    // main = the coins of Ghost Dip itself, three at most (room for seven). They get up to 7 of the 10 questions, so one coin is looked at every 2 seconds, three every 5 and six or seven every 10. The rest is for new coins,
     // and what is still left then for the coins that only the copies hold (every 8 seconds at best; between two looks they go by the pool price).
     const need=own.reduce((n,m)=>n+cost(m),0),gap=Math.min(10000,Math.max(2000,need*1667)),used=f=>looks.filter(f).reduce((n,x)=>n+x.n,0);
     // Then a coin that needs its second price, a followed wallet's coin, a sudden pump, the most traders.
@@ -126,9 +127,9 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
   const row=m=>{const c=coins.get(m),q=c?.q;return q&&Date.now()-q.at<25000?{...q,at:Date.now(),source:'market',...(c.info?.name?{name:c.info.name}:{})}:null;};
   // The last known row, however old, or Jupiter's numbers: what a live price of a held coin is put on.
   const base=m=>{const c=coins.get(m),i=c?.info;return c?.q??(i?.price>0&&i.cap>0?{mint:m,cap:i.cap,price:i.price,native:i.price,at:i.at,priceAt:i.at,dex:'jupiter',liq:0}:null);};
-  // How many percent the newest price is above the lowest of the 90 seconds before it.
+  // How many percent the newest price is above the lowest of the 2 minutes before it.
   // Each source is compared only with itself: two sources can be some percent apart.
-  const rise=m=>Math.max(0,...Object.values(coins.get(m)?.past??{}).map(l=>{const [t,p]=l.at(-1),low=l.filter(x=>x[0]>=t-RISE_MS&&x[1]>0).reduce((n,x)=>Math.min(n,x[1]),p);return Date.now()-t<40000?(p/low-1)*100:0;}));
+  const rise=m=>Math.max(0,...Object.values(coins.get(m)?.past??{}).map(l=>{const [t,p]=l.at(-1),low=l.filter(x=>x[0]>=t-JUMP_MS&&x[1]>0).reduce((n,x)=>Math.min(n,x[1]),p);return Date.now()-t<40000?(p/low-1)*100:0;}));
   // The live price, else the pool price if that is the newer one. An old price never takes the place of a newer one: then there is none for a moment.
   const quote=m=>{
     const q=row(m),l=coins.get(m)?.live,b=base(m);
@@ -136,7 +137,7 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
     return q&&(!l||(q.priceAt??0)>l.at)?q:null;
   };
   // Why it may not be bought, or null. It needs two live prices, so that "rising" compares like with like.
-  const why=m=>stop(m)??(coins.get(m).looks>=2&&Date.now()-coins.get(m).live.at<12000?null:'waiting for a live price');
+  const why=m=>stop(m)??(jump&&!(rise(m)>=jump)?'no sudden jump':null)??(coins.get(m).looks>=2&&Date.now()-coins.get(m).live.at<12000?null:'waiting for a live price');
   function stop(m){
     const c=coins.get(m),i=c?.info,q=row(m);if(!i||!q)return 'not known';
     return Date.now()-i.at>OLD_MS?'its numbers are too old':c.low>0?'almost nothing in its pool':!(i.traders>=TRADERS)?'fewer than '+TRADERS+' different traders':!i.mint?'more of it can be printed':!i.freeze?'it can be frozen':!(i.top!==null&&i.top<=50)?'few wallets own most of it'
@@ -150,10 +151,10 @@ export function createMarket({ask,dex,offer=async()=>null,bid=null,room=()=>true
     safetyOf:m=>({verdict:why(m),...(quote(m)&&coins.get(m).low>=2?{exit:'liquidity is gone'}:{})}),
     status:()=>({up:Date.now()-okAt<25000,big:true,mints:[...coins.keys()].filter(row).length,lastMsgAt:okAt,why}),
     line:m=>[...coins.get(m)?.line??[]], // the last live prices of a coin, for the desk
-    // The numbers for the two models.
+    // The numbers for the models.
     about(m){
       const q=quote(m),i=coins.get(m)?.info;if(!q)return null;
-      const n={capUsd:Math.round(q.cap),liquidityUsd:Math.round(q.liq),liquidityChangePct5min:i?.jump??null,upPctLast90Seconds:Math.round(rise(m)*10)/10,buys5min:q.buys,sells5min:q.sells,changePct5min:q.change,volumeUsd5min:Math.round(q.volume),differentTraders5min:i?.traders??null,moreBuyersThanSellers5min:i?.more??null,followedWalletsBought:followed(m)};
+      const n={capUsd:Math.round(q.cap),liquidityUsd:Math.round(q.liq),liquidityChangePct5min:i?.jump??null,upPctLast2Minutes:Math.round(rise(m)*10)/10,buys5min:q.buys,sells5min:q.sells,changePct5min:q.change,volumeUsd5min:Math.round(q.volume),differentTraders5min:i?.traders??null,moreBuyersThanSellers5min:i?.more??null,followedWalletsBought:followed(m)};
       return {price:q.price,name:q.name??'',start:{...n,ageHours:i?.born?Math.round((Date.now()-i.born)/36e5):null,holders:i?.holders??null,topHoldersPct:i?.top??null},now:n};
     },
     // For the desk: how many coins are watched, and what stops a buy now. traders = the least number of different traders.

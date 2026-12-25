@@ -46,22 +46,22 @@ test('K5. when Jupiter is busy it asks nothing; prices of held coins go on',asyn
 test('K6. an offer far from the price seen, or one that costs over 5% there and back, is no offer',()=>{
   const q={price:1},o=(b,s)=>({buy:{price:b},sell:{price:s}});assert.ok(fairOffer(q,o(1.01,.985)));for(const x of [o(1.05,1.04),o(.95,.94),o(1.02,.96),null,{buy:{price:1}}])assert.equal(fairOffer(q,x),null);
 });
-test('K7. both test accounts trade these coins and never the small ones; the first account stays with the small ones',async t=>{
-  const w=world(t);await w.sec(25);const state={paper:S.book(100),ai:{spent:0,total:0,log:[],limit:10}},quotes=async q=>({buy:{price:q.price*1.01},sell:{price:q.price*.99}}),wide=createWide({state,market:w.m,quotes}),brain=createBrain({state,market:w.m,quotes});
+test('K7. an account with these rules trades these coins and never the small ones; one with the old rules stays with the small ones',async t=>{
+  const w=world(t);await w.sec(25);const state={paper:S.book(100),ai:{spent:0,total:0,log:[],limit:10}},quotes=async q=>({buy:{price:q.price*1.01},sell:{price:q.price*.99}}),wide=createWide({state,market:w.m,quotes}),brain=createBrain({state,market:w.m});
   const small={quotes:()=>[{...pair(B,{cap:9000,price:9e-6*(1+k/100),source:'feed',priceAt:Date.now()})}],quote:()=>small.quotes()[0],coins:()=>[],births:()=>new Map(),trades:()=>[],safetyOf:()=>({creatorSold:false,buyers30:20,topShare:.1}),status:()=>({up:true,solUsd:100})};let k=0;
-  const go=async()=>{k++;w.pairs[A]={price:1e-4*(1+k/200),cap:1e5*(1+k/200)};await w.sec(5);await scanBoth({b:state.paper,rules:S.PAPER,feed:small,dex:[],feedUp:true,paperSafety:true,confirm:async()=>true,wide:[wide,brain]});await wide.job;await brain.job;};
-  await go();await go();await go();assert.deepEqual(heldMints(wide.book),[A]);assert.deepEqual(heldMints(state.paper),[B]);assert.deepEqual(heldMints(brain.book),[],'nobody said LIKE');assert.equal(brain.next(),A);
-  const p=wide.book.pos.price;w.pairs[A]={price:p*.915};await w.sec(5);await sellPass({b:state.paper,tests:[wide,brain],feed:small,feedUp:false,rules:S.PAPER,paperSafety:true});assert.equal(wide.book.log.at(-1).reason,'stop');
+  const go=async()=>{k++;w.pairs[A]={price:1e-4*(1+k/200),cap:1e5*(1+k/200)};await w.sec(5);await scanBoth({b:state.paper,rules:S.PAPER,feed:small,dex:[],feedUp:true,paperSafety:true,confirm:async()=>true,wide:[wide]});await wide.job;};
+  await go();await go();await go();assert.deepEqual(heldMints(wide.book),[A]);assert.deepEqual(heldMints(state.paper),[B]);assert.equal(brain.next(),A,'and the models would be asked about it');
+  const p=wide.book.pos.price;w.pairs[A]={price:p*.915};await w.sec(5);await sellPass({b:state.paper,tests:[wide],feed:small,feedUp:false,rules:S.PAPER,paperSafety:true});assert.equal(wide.book.log.at(-1).reason,'stop');
 });
-test('K8. it sells at +15%, -8%, after 2 hours, and when the pool is emptied',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,15,8,7200000,10]);
-  for(const [k,over,later,why] of [[1.151,{},0,'profit'],[.919,{},0,'stop'],[1.1,{},0,null],[.93,{},0,null],[1,{},7200,'time'],[1,{},3600,null],[1,{liq:400},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
+test('K8. it sells at +8%, -8%, after 5 minutes, and when the pool is emptied',async t=>{
+  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,8,8,300000,10]);
+  for(const [k,over,later,why] of [[1.081,{},0,'profit'],[.919,{},0,'stop'],[1.07,{},0,null],[.93,{},0,null],[1,{},300,'time'],[1,{},200,null],[1,{liq:400},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
     const w=world(t);await w.sec(25);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()-later*1000};w.held=[A];w.pairs[A]={price:1e-4*k,...over};await w.sec(22);assert.equal(await exitFromTrade(b,w.m,A,()=>true,WIDE,true),why,String([k,why]));}
 });
 test('K9. the count starts again once, the old trades stay saved, and a restart does not start it again',()=>{
-  const old={since:5,book:{...S.book(90),log:[{side:'buy',mint:A}]}},state={paper:S.book(100),wide:old,brain:{since:6,book:S.book(100),picks:[],usd:.07,day:'d',today:.07},ai:{log:[]}};
-  createWide({state,market:null});createBrain({state,market:null});assert.equal(state.wide.book.log.length,0);assert.equal(state.past.length,2);assert.equal(state.past[0].book.log.length,1);assert.ok(state.past[0].until);assert.equal(state.brain.today,.07,'the money of today stays counted');
-  const w=state.wide,b=state.brain;createWide({state,market:null});createBrain({state,market:null});assert.equal(state.wide,w);assert.equal(state.brain,b);assert.equal(state.past.length,2);
+  const old={since:5,book:{...S.book(90),log:[{side:'buy',mint:A}]}},state={paper:S.book(100),wide:old,ai:{log:[]}};
+  createWide({state,market:null});createBrain({state,market:null});assert.equal(state.wide.book.log.length,0);assert.equal(state.past.length,1);assert.equal(state.past[0].book.log.length,1);assert.ok(state.past[0].until);
+  const w=state.wide,b=state.agent;createWide({state,market:null});createBrain({state,market:null});assert.equal(state.wide,w);assert.equal(state.agent,b);assert.equal(state.past.length,1);
 });
 const SOLM='So11111111111111111111111111111111111111112';
 const tx=({mint=A,before=0,after=100,lam=[2e9,1e9],usdc=null,signer=W}={})=>({blockTime:Math.floor(Date.now()/1000),transaction:{message:{accountKeys:[{pubkey:signer},{pubkey:W}]}},meta:{err:null,fee:5000,preBalances:signer===W?lam.slice(0,1):[1e9,lam[0]],postBalances:signer===W?lam.slice(1):[1e9,lam[1]],
@@ -80,7 +80,7 @@ test('K10. the worker: practice only, both accounts on the bigger coins, sales o
   const r=src('runner.mjs');assert.match(r,/createMarket\(/);assert.match(r,/createWide\(\{state,market/);assert.match(r,/createBrain\(\{state,market/);assert.match(r,/running&&!live&&!botOn\)void market\.round\(\)/);
   for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs','strategy.mjs'])assert.doesNotMatch(src(f),/market\.mjs|follow\.mjs/);
 });
-test('K11. the status line does not claim an AI check that the first account does not have',()=>{assert.match(src('deskpage.mjs'),/s\.team\?'the rules buy and sell · the AI decides only in the AI account'/);});
+test('K11. the status line does not claim an AI check that the first account does not have',()=>{assert.match(src('deskpage.mjs'),/s\.team\?'Ghost Dip buys and sells · it votes on every coin'/);});
 const dexRow=(m,o={})=>({chainId:'solana',dexId:'pumpswap',pairAddress:'P1',baseToken:{address:m,name:'x'},quoteToken:{address:SOLM},marketCap:1e5,priceUsd:'0.0001',priceNative:'0.000001',liquidity:{usd:4e4},txns:{m5:{buys:9,sells:3}},priceChange:{m5:1},volume:{m5:900},...o});
 test('K12. price rows: the biggest real pool; no old curve beside a pool, no row without a known pool, no pair in another money',async()=>{
   const get=async l=>(await bigRows([A],async()=>({ok:true,json:async()=>l}))).map(q=>[q.liq,q.price]);
@@ -109,16 +109,16 @@ test('F3. a read that failed is tried again; the newest buy is read first and th
   const order=[],T=now,g=createFollow({list:()=>[{address:W},{address:B}],rpc:async(m,p)=>{order.push(m==='getTransaction'?p[0]:'poll');return m==='getTransaction'?tx():p[0]===W?[3,2,1].map(n=>({signature:'n'+n,blockTime:Math.floor(T/1000)-60+n,err:null})):[];}});
   for(let i=0;i<30;i++){now+=1000;await g.round();}assert.equal(order.find(x=>x!=='poll'),'n3');assert.ok(order.slice(0,4).filter(x=>x==='poll').length>=2);
 });
-test('T1. the models get the numbers and the words of the bigger coins, once a minute, and never for the first account',async t=>{
-  const real=Date.now;let now=real();Date.now=()=>now;t.after(()=>{Date.now=real;});const sent=[],pos=[{mint:A,time:now,price:1,tp:15,sl:8,who:'ai'},{mint:B,time:now,price:1,tp:20,sl:8}],asked=[];
+test('T1. the models get the numbers and the words of the bigger coins for those, and of the small ones for old small coins',async t=>{
+  const real=Date.now;let now=real();Date.now=()=>now;t.after(()=>{Date.now=real;});const sent=[],pos=[{mint:A,time:now,price:1,tp:8,sl:8},{mint:B,time:now,price:1,tp:20,sl:8}],asked=[];
   const old={mint:C,at:now-5e5,who:'wide',start:{capUsd:9000}},st={rows:[old]},ai={spent:0,total:0,log:[],limit:9,day:aiDay()};
-  const team=createTeam({st,ai,key:()=>'k',held:()=>pos,sold:()=>null,now:()=>now,facts:(m,who)=>{asked.push([m,who]);return who?{price:1,start:{capUsd:1e5,liquidityUsd:4e4},now:{liquidityUsd:4e4}}:{price:1,start:{capUsd:9000},now:{}};},
+  const team=createTeam({st,ai,key:()=>'k',held:()=>pos,sold:()=>null,now:()=>now,facts:m=>{asked.push(m);return m===A?{price:1,start:{capUsd:1e5,liquidityUsd:4e4},now:{liquidityUsd:4e4}}:{price:1,start:{capUsd:9000},now:{}};},
     api:async(u,q)=>{const b=JSON.parse(q.body);sent.push(b);return {ok:true,json:async()=>({usage:{cost:.0001,prompt_tokens:1,completion_tokens:1},choices:[{message:{content:'{"act":"HOLD","verdict":"LIKE"}'}}]})};}});
   assert.ok(old.done,'the account of this trade started again');for(let i=0;i<120;i++){now+=1000;team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));}
-  const watch=sent.filter(b=>b.model.includes('deepseek')),big=watch.filter(b=>/at once/.test(b.messages[0].content)),small=watch.filter(b=>!big.includes(b));
-  assert.ok(big.length>=1&&big.length<=2,'once a minute: '+big.length);assert.ok(small.length>=6);
+  const watch=sent.filter(b=>b.model.includes('deepseek')),big=watch.filter(b=>/after 5 minutes/.test(b.messages[0].content)),small=watch.filter(b=>!big.includes(b));
+  assert.ok(big.length>=6,'every 15 seconds: '+big.length);assert.ok(small.length>=6);
   for(const b of big){assert.match(b.messages[0].content,/\$11k to \$500k/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
-  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$11k/);assert.ok(asked.some(x=>x[0]===A&&x[1]==='ai'));assert.ok(!asked.some(x=>x[0]===B&&x[1]));
+  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$11k/);assert.ok(asked.includes(A)&&asked.includes(B));
 });
 test('T2. the plan sees small and bigger coins apart',()=>{
   const r=(cap,pct,big)=>({mint:A,at:1,start:{capUsd:cap,...(big?{liquidityUsd:4e4}:{})},done:{at:2,pct,move:1,why:'x'}}),q=planQuestion({rows:[r(9000,5),r(2e5,7,true)]});
