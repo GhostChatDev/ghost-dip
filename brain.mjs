@@ -10,7 +10,7 @@ import {aiLimitOf,aiToday} from './roles.mjs';
 import {WIDE,TRADERS,GOAL,stats,better,account} from './wide.mjs';
 
 export const BRAIN=WIDE; // the same coins and limits as the rule test, so the difference is what the AI decides
-const LIKE_MS=60000,AGAIN_MS=1800000,GAP_MS=30000,SELL_MS=15000,ALL_REST=15000,REST=45000,NEWS_MS=60000,FAIL_REST=600000,KEEP=300,PART=.6; // PART = the most of the day's AI money for picks
+const LIKE_MS=60000,AGAIN_MS=1800000,GAP_MS=30000,SELL_MS=15000,ALL_REST=15000,REST=45000,NEWS_MS=60000,LINE=5,FAIL_REST=600000,KEEP=300,PART=.6; // PART = the most of the day's AI money for picks
 
 // All as in createWide.
 export function createBrain({state,market,quotes=null,calm=()=>true,save=()=>{},on=()=>true,now=()=>Date.now()}){
@@ -29,16 +29,20 @@ export function createBrain({state,market,quotes=null,calm=()=>true,save=()=>{},
   const fits=q=>!!q&&eligible(q,BRAIN)&&safety(market.safetyOf(q.mint)).ok&&market.traders(q.mint)>=TRADERS;
   const open=(b,q)=>free(b)&&q.mint!==b.last&&!heldMints(b).includes(q.mint)&&!lossBlocks(b)?.has(q.mint);
   return {market,book,rules:BRAIN,quotes,save,job:null,asks:true,can:false,
-    waits:mint=>{const w=waits.get(mint);return !!w&&now()-w.from<=NEWS_MS&&!last(mint)?.said;}, // market.mjs keeps its price new
+    // Whose price market.mjs keeps new: 2 = X found nothing bad a moment ago, 1 = it is being asked, 0 = the rest.
+    waits(mint){
+      const t=now(),p=last(mint);if(p?.said)return t-p.said<=NEWS_MS&&p.grok?.x?.found!=='WARNING'?2:0;
+      return asking?.mint===mint?1:0;
+    },
     // The X check for the owner's own account: why it should not buy the coin now, or null. One answer serves both accounts. It waits a minute
-    // at most, and not at all when nobody can be asked: then the rules decide alone.
+    // at most, not behind five others, and not at all when nobody can be asked: then the rules decide alone.
     news(mint){
       const t=now(),p=last(mint);
       if(p?.said&&t-p.said<=AGAIN_MS)return p.grok?.x?.found==='WARNING'?'posts on X warn about it':null;
       if(p&&p!==asking&&t-p.at<AGAIN_MS)return null; // asked, but the answer never came: it is not asked again for a while
       if(!on()||!this.can||t<restUntil||!money()||!fits(market?.quote(mint)))return null;
       for(const [m,w] of waits)if(t-w.from>AGAIN_MS)waits.delete(m); // one minute a coin in all, also when it comes and goes
-      const w=waits.get(mint)??{from:t};w.seen=t;waits.set(mint,w);return t-w.from<=NEWS_MS?'waiting for the X check':null;
+      const w=waits.get(mint)??{from:t};if(!waits.has(mint)&&[...waits].filter(([m,x])=>t-x.from<=NEWS_MS&&!last(m)?.said).length>=LINE)return null;waits.set(mint,w);return t-w.from<=NEWS_MS?'waiting for the X check':null;
     },
     no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':liked(mint)?null:'the AI did not say LIKE',
     turn:()=>until<=now()&&calm(),

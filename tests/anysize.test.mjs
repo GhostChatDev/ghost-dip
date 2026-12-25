@@ -127,3 +127,11 @@ test('R7. a trade of an AI account that was put away is closed on the page',()=>
   createTeam({st,ai:{spent:0,total:0,log:[],limit:1,day:S.day()},key:()=>'k',held:()=>[{mint:B,time:2,who:'ai'}],sold:r=>r.mint===C?{at:5,pct:1}:null,facts:()=>null});assert.deepEqual(st.rows.map(r=>r.done?.why??null),['the account started again',null,null]);
 });
 test('R8. the page says what limits remain: the cost of buying and selling, and when X is not asked',()=>{const p=src('deskpage.mjs');assert.match(p,/over 3% to buy and sell again/);assert.match(p,/no answer within a minute/);assert.match(src('runner.mjs'),/waiting:mint=>brain\.waits\(mint\)/);});
+test('R9. with many coins waiting, the one X just cleared gets the next price questions, then the one being asked',async t=>{
+  const w=news(t);w.team.turn();assert.equal(w.brain.waits(A),1,'being asked');await w.sec(2);assert.equal(w.brain.waits(A),2,'cleared');await w.sec(61);assert.equal(w.brain.waits(A),0);
+  const b=news(t,{x:'WARNING'});await b.sec(2);assert.equal(b.brain.waits(A),0);
+  const c=news(t,{answer:()=>new Promise(()=>{})});c.team.turn();const four=[2,3,4,5].map(n=>id(n+40));for(const m of four)c.wide.no(m);assert.deepEqual(four.map(m=>c.brain.waits(m)),[0,0,0,0],'the line takes no price questions from other coins');
+});
+test('R10. with five coins in the line for the X check the next one does not wait: many good coins at once never stop the buying',async t=>{
+  const c=news(t,{answer:()=>new Promise(()=>{})});c.team.turn();const l=[1,2,3,4,5,6,7].map(n=>c.wide.no(id(n+40)));assert.deepEqual(l.map(x=>x===null),[false,false,false,false,false,true,true]);assert.equal(c.wide.no(id(46)),null);
+});
