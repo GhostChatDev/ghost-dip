@@ -79,7 +79,7 @@ const wide=createWide({state,market,book:state.paper,news:mint=>brain.news(mint)
 // What its models say about a coin (brain.mjs).
 const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>save()});
 // The pool practice (pools.mjs): practice money in trading pools for a share of the fees. Once a minute. Paper only.
-const pools=createPools({state,coins:()=>market.safe(),ask:u=>request(u),offer:async q=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:3)?fairOffer(q,await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,POOL.stake/2)):undefined,on:()=>running&&!live&&!botOn,save:()=>save()});
+const pools=createPools({state,coins:()=>market.safe(),ask:u=>request(u),offer:async q=>{if(Date.now()-jup.offerAt()<5000||jup.recent(true)>=(jup.state()==='ok'?6:3))return undefined;const o=await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,POOL.stake/2);return o?fairOffer(q,o):false;},on:()=>running&&!live&&!botOn,save:()=>save()});
 const poolTimer=setInterval(()=>{void pools.tick();},60000);
 // The bet-on-a-fall practice (falls.mjs): after a very big 4-hour jump of a big coin, practice money bets it falls back. Once a minute.
 const falls=createFalls({state,...liveSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});

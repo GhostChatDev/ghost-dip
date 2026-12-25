@@ -11,7 +11,7 @@ const receipt=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s)?s:
 // The pool practice (pools.mjs), when there is one: its numbers and its coins.
 const pools=p=>({...pick(p,['start','value','net','fees','price','costs','since','closed','running']),open:list(p.open).map(x=>pick(x,['mint','calm','since','value','fees','net','perDay'])),done:list(p.done).map(x=>pick(x,['mint','in','out','fees','price','cost','net','why']))});
 // The same for the bet-on-a-fall practice (falls.mjs).
-const falls=f=>({...pick(f,['since','stake','running','coins','n','wins','net','avg','avgWo3','other','need','verdict','skipped','void']),open:list(f.open).map(x=>pick(x,['coin','at','src','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','src','net','pct']))});
+const falls=f=>({...pick(f,['since','stake','running','coins','can','n','wins','net','avg','avgWo3','other','need','verdict','skipped','void']),open:list(f.open).map(x=>pick(x,['coin','at','src','waiting','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','src','net','pct']))});
 
 export function watchView(s,{wallet=null}={}){
   if(!s)return null;

@@ -22,7 +22,7 @@ function world({rows={},rt=.99,fail=false,state={}}={}){
   w.set=(m,o)=>{w.rows[pairOf(m)]=row(m,o);};
   const ask=async url=>{w.asked.push(url);if(w.fail)throw Error('down');const last=url.split('/').pop().split(',');
     return url.includes('/latest/dex/pairs/')?{pairs:last.map(p=>w.rows[p]).filter(Boolean)}:Object.values(w.rows).filter(r=>last.includes(r.baseToken.address));};
-  const offer=async(q)=>{w.offers++;if(w.gate!==undefined){if(w.gate<=0)return undefined;w.gate--;}return w.rt<.97||w.refuse?.has(q.mint)?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
+  const offer=async(q)=>{w.offers++;if(w.gate!==undefined){if(w.gate<=0)return undefined;w.gate--;}if(w.silent?.has(q.mint))return false;return w.rt<.97||w.refuse?.has(q.mint)?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
   const coins=()=>[...new Set(Object.values(w.rows).map(r=>r.baseToken.address))].filter(m=>m!==SOL);
   w.pools=createPools({state:w.state,coins,ask,offer,now:()=>w.now,on:()=>w.on});
   w.run=async(minutes,step=1)=>{for(let i=0;i<minutes;i+=step){w.now+=step*60000;await w.pools.tick();}};
@@ -140,4 +140,20 @@ test('P20. moving to a better pool never sells at a price it did not believe',as
 });
 test('P21. the page says what the 20% and 50% are measured against',()=>{
   assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/20% down or 50% up against SOL/);
+});
+test('P22. a drain earns no extra fees on the second look either, the one that leaves',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);const p=w.state.pools.open.find(x=>x.mint===A),each=.002*20000/5*p.inPool/(50000+p.inPool);
+  w.set(A,{vol5:20000,liq:500});await w.run(2);assert.match(w.state.pools.done[0].why,/pulled out/);near(w.state.pools.done[0].fees,2*each);
+});
+test('P23. a pool that says for a whole day nothing of what is in it is left, and shows no yield meanwhile',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);w.rows[pairOf(A)].liquidity={usd:0};await w.run(1);
+  assert.equal(poolsView(w.state,true).open.find(x=>x.mint===A).perDay,null);await w.run(23*60,5);assert.deepEqual(w.held(),[A],'not yet a day');
+  await w.run(2*60,5);assert.deepEqual(w.held(),[]);assert.match(w.state.pools.done[0].why,/what is in it/);
+  assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/x\.perDay==null/);
+});
+test('P24. a price offer that never arrives rests that coin only a short while and holds nothing up',async()=>{
+  const w=world({rows:{[A]:{vol24:900000},[B]:{vol24:800000},[C]:{vol24:700000},[D]:{vol24:600000},[E]:{vol24:500000}}});w.silent=new Set([A,B,C]);
+  for(let i=0;i<4;i++){w.gate=2;await w.run(10);}assert.deepEqual(w.held(),[D,E].sort());
+  w.silent=new Set();delete w.gate;await w.run(30,10);assert.ok(w.held().includes(A),'asked again soon, not after an hour');
+  assert.match(readFileSync(new URL('../runner.mjs',import.meta.url),'utf8'),/offer:async q=>\{[^\n]*return o\?fairOffer\(q,o\):false/);
 });

@@ -43,11 +43,11 @@ function poolRow(r){
 }
 
 // coins() = the coins to look at. ask(url) = DEX Screener's answer. offer(q) = an offer to buy and to sell a coin now; null = it was refused;
-// undefined = no offer can be asked for right now.
+// false = no answer came for this coin; undefined = no offer can be asked for right now.
 export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on=()=>true,save=()=>{}}){
   let busy=false,scanAt=-Infinity;
   // What part of a dollar comes back from buying and selling at once. The dollar pool needs no offer.
-  const there=async q=>{const o=await offer(q).catch(()=>undefined);return o?o.sell.price/o.buy.price:o;};
+  const there=async q=>{const o=await offer(q).catch(()=>undefined);return o?o.sell.price/o.buy.price:o;}; // or null, false, undefined, as the offer said
   // The deepest pool of each coin, and of those the ones that may be joined, the best paying first.
   async function scan(t,skip){
     const list=coins().filter(m=>!skip.has(m)).slice(0,POOL.look),best=new Map();
@@ -66,7 +66,7 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
   }
   // q = the pool's row now, or null when the pool is gone: then nothing comes back.
   async function leave(p,q,t,reason){
-    const B=state.pools,value=q?p.inPool*valueRatio(p,q):0,rt=q?await there(q)??.97:1,out=value>0?value/2*(.01+(1-rt)/2)+.02:0;
+    const B=state.pools,value=q?p.inPool*valueRatio(p,q):0,rt=q?await there(q)||.97:1,out=value>0?value/2*(.01+(1-rt)/2)+.02:0;
     const cost=p.cost+out,price=value-p.inPool,net=p.fees+price-cost;
     B.cash+=value+p.fees-out;B.sum.fees+=p.fees;B.sum.price+=price;B.sum.cost+=cost;B.sum.n++;
     B.done.unshift({mint:p.mint,in:p.joined,out:t,inPool:p.inPool,fees:p.fees,price,cost,net,why:reason});B.done.length=Math.min(B.done.length,50);
@@ -83,15 +83,20 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     // A price 3 times off is believed only when it is seen twice.
     if(far(q.native,p.native)&&!(p.odd&&Math.abs(q.native/p.odd-1)<.2)){p.odd=q.native;return;}
     delete p.odd;
-    // A row that does not say what is in the pool proves nothing about it. When half of it is suddenly gone, our share is counted as before.
-    const rate=feeRate(q)??0,ratio=valueRatio(p,q),mine=p.inPool*ratio,liq=q.liq>0?q.liq<p.liq/2?p.liq:q.liq:null;
-    if(liq!==null){p.fees+=rate*q.vol5*Math.max(0,Math.min(POOL.dtMs,t-p.at))/POOL.dtMs*mine/(liq+mine);p.yield=dailyYield(q,rate);p.liq=q.liq;} // our part of the last 5 minutes' trading
+    // A row that does not say what is in the pool proves nothing about it. While it is draining, or when half of it is suddenly gone, our
+    // share is counted against what was in it before, and a drained amount is never taken for the new normal.
+    const rate=feeRate(q)??0,ratio=valueRatio(p,q),mine=p.inPool*ratio,thin=q.liq>0&&q.liq<p.liq0*ratio*POOL.pulled;
+    const liq=q.liq>0?thin||q.liq<p.liq/2?Math.max(p.liq,q.liq):q.liq:null;
+    if(liq!==null){
+      p.fees+=rate*q.vol5*Math.max(0,Math.min(POOL.dtMs,t-p.at))/POOL.dtMs*mine/(liq+mine); // our part of the last 5 minutes' trading
+      p.yield=dailyYield(q,rate);if(!thin)p.liq=q.liq;delete p.blank;
+    }else{if(!p.blank||t-p.blank.seen>POOL.dtMs)p.blank={from:t};p.blank.seen=t;}
     p.at=t;p.native=q.native;p.ratio=ratio;
     if(p.calm)return;
     const moved=q.native/p.native0-1,by=Math.round(Math.abs(moved)*100)+'%';
     p.dry=p.yield<POOL.minYield/3?p.dry??t:null;
-    p.thin=liq!==null&&q.liq<p.liq0*ratio*POOL.pulled?(p.thin??0)+1:0;
-    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?'the coin rose '+by:p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':null;
+    p.thin=thin?(p.thin??0)+1:0;
+    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?'the coin rose '+by:p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':p.blank&&t-p.blank.from>POOL.goneMs?'it no longer says what is in it':null;
     if(reason)await leave(p,q,t,reason);
   }
   async function look(){
@@ -109,10 +114,10 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
       const found=await scan(t,new Set([...B.open.map(p=>p.mint),...Object.keys(B.cool),...Object.keys(B.no)]));
       let i=0,shut=false;
       // The offer for one coin: a refusal rests that coin for an hour; when none can be asked for, the rest wait for the next look.
-      const offered=async q=>{const rt=await there(q);if(rt===undefined)shut=true;else if(rt===null||rt<.97)B.no[q.mint]=t+POOL.restMs;return rt;};
+      const offered=async q=>{const rt=await there(q);if(rt===undefined)shut=true;else if(rt===false)B.no[q.mint]=t+2*POOL.scanMs;else if(rt===null||rt<.97)B.no[q.mint]=t+POOL.restMs;return rt;};
       while(!shut&&held().length<POOL.slots&&i<found.length&&B.cash>=POOL.stake/2){const q=found[i++],rt=await offered(q);if(rt)join(q,rt,t);}
       // With no place free, a pool that pays twice as much takes the place of the weakest one that has had its day.
-      const weak=old.filter(p=>B.open.includes(p)&&!p.odd&&!p.missing).sort((a,b)=>a.yield-b.yield)[0],q=found[i];
+      const weak=old.filter(p=>B.open.includes(p)&&!p.odd&&!p.missing&&!p.blank).sort((a,b)=>a.yield-b.yield)[0],q=found[i];
       if(!shut&&held().length>=POOL.slots&&weak&&q&&q.yield>=POOL.better*weak.yield&&rows.has(weak.pair)){
         const rt=await offered(q);if(rt){await leave(weak,rows.get(weak.pair),t,'a better pool pays more');join(q,rt,t);}
       }
@@ -127,7 +132,7 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
 // For the page. All money in dollars.
 export function poolsView(state,running){
   const B=state.pools;if(!B)return null;
-  const open=B.open.map(p=>{const value=p.inPool*p.ratio,price=value-p.inPool;return {mint:p.mint,calm:p.calm,since:p.joined,value,fees:p.fees,price,cost:p.cost,net:p.fees+price-p.cost,perDay:p.yield};});
+  const open=B.open.map(p=>{const value=p.inPool*p.ratio,price=value-p.inPool;return {mint:p.mint,calm:p.calm,since:p.joined,value,fees:p.fees,price,cost:p.cost,net:p.fees+price-p.cost,perDay:p.blank?null:p.yield};});
   const sum=(k,done)=>open.reduce((n,p)=>n+p[k],done);
   const fees=sum('fees',B.sum.fees),price=sum('price',B.sum.price),costs=sum('cost',B.sum.cost),net=fees+price-costs;
   return {start:B.start,value:B.start+net,net,fees,price,costs,since:B.since,closed:B.sum.n,running:!!running,open,done:B.done.slice(0,10)};

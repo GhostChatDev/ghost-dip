@@ -21,8 +21,8 @@ function world({state={},now=T+5*60000,fail=null}={}){
   const candles=async(pool)=>{w.asked.push(pool);if(w.fail?.(w.asked.length))throw Object.assign(Error('slow down'),{status:429});if(w.dead.has(pool))throw Object.assign(Error('not found'),{status:404});return w.candles.get(pool)??rows(Math.floor(w.now/HOUR)*3600-3600);};
   // The 5-minute candles of a time gone by: what was set for the coin, else flat at today's price.
   const past=async(perp,from,to)=>{if(w.noPast)throw Error('down');const c=COINS.find(x=>x.perp===perp),p=w.price.get(c.coin)??100;
-    const set=w.past.get(perp)??Array.from({length:Math.max(0,Math.ceil(to/300000)-Math.ceil(from/300000))},(_,i)=>[(Math.ceil(from/300000)+i)*300,p,p,p,p]);
-    return set.filter(r=>r[0]*1000>=from&&r[0]*1000<to);};
+    const set=w.past.get(perp)??Array.from({length:Math.max(0,Math.ceil(to/300000)-Math.floor(from/300000))},(_,i)=>[(Math.floor(from/300000)+i)*300,p,p,p,p]);
+    return set.filter(r=>r[0]*1000+300000>from&&r[0]*1000<to);};
   const perps=async()=>{if(w.perpsDown)throw Error('down');return new Map(COINS.filter(c=>!w.missing.has(c.coin)).map(c=>[c.perp,{price:w.price.get(c.coin)??100,funding:w.funding}]));};
   const pools=async list=>new Map(list.map(p=>{const c=COINS.find(x=>x.priceAt===p);return [p,w.pool.get(c.coin)??w.price.get(c.coin)??100];}));
   w.falls=createFalls({state:w.state,candles,perps,pools,past,now:()=>w.now,on:()=>w.on,wait:async()=>{w.waits++;},pick:()=>0});
@@ -162,4 +162,32 @@ test('F20. a last candle 5 times off is not believed; the price of PENGU comes f
   assert.deepEqual(JSON.parse(asked[0][1]),{type:'candleSnapshot',req:{coin:'kBONK',interval:'5m',startTime:600000,endTime:900000}});
   near((await src.pools([of('PENGU').priceAt])).get(of('PENGU').priceAt),.003);
   assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/When that list does not answer, the pool price/);
+});
+test('F21. a break that begins seconds before the 12 hours are up still ends the bet',async()=>{
+  const w=world();w.jump('WIF');await w.run(5);const b=w.state.falls.open[0],end=b.at+12*HOUR;w.price.set('WIF',97);
+  w.now=end-4000;await w.falls.tick();assert.deepEqual(w.open(),['WIF']);w.now=end+6*60000;await w.falls.tick();
+  assert.deepEqual(w.open(),[]);const d=w.state.falls.done[0];assert.match(d.why,/12 hours/);assert.ok(Math.abs(d.net-(SOL_USD*.03-costs))<.2,String(d.net));near(d.out,end);
+});
+test('F22. what happens after the 12 hours does not count, also inside the same 5 minutes',async()=>{
+  for(const [high,low] of [[112,100],[100,90]]){
+    const w=world();w.jump('WIF');await w.run(5);const b=w.state.falls.open[0];b.at+=10000;b.seenAt+=10000;const end=b.at+12*HOUR;
+    const first=Math.floor(b.seenAt/300000),last=Math.floor(end/300000);
+    w.past.set('WIF',Array.from({length:last-first+1},(_,i)=>[(first+i)*300,100,first+i===last?high:100,first+i===last?low:100,100]));
+    w.on=false;w.now=end+HOUR;w.on=true;await w.falls.tick();const d=w.state.falls.done[0];assert.match(d.why,/12 hours/,high+'/'+low);assert.ok(Math.abs(d.net+costs)<.2,String(d.net));
+  }
+});
+test('F23. a bet counted on the pool price for a while says so',async()=>{
+  const w=world();w.jump('WIF');await w.run(5);w.perpsDown=true;w.price.set('WIF',99);await w.run(1);assert.equal(fallsView(w.state,true).open[0].src,'pool');
+  w.price.set('WIF',93);await w.run(1);const d=fallsView(w.state,true).done[0];assert.match(d.why,/fell 7%/);assert.equal(d.src,'pool');
+});
+test('F24. while the time it was away cannot be read, the open bet says it is waiting',async()=>{
+  const w=world();w.jump('WIF');await w.run(5);w.noPast=true;w.on=false;w.now+=10*60000;w.on=true;await w.run(1);
+  const v=fallsView(w.state,true);assert.equal(v.open[0].waiting,true);assert.equal(watchView({mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}},falls:v}).falls.open[0].waiting,true);
+  w.noPast=false;await w.run(1);assert.equal(fallsView(w.state,true).open[0].waiting,false);
+  assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/x\.waiting\?/);
+});
+test('F25. it says how many of the coins can be bet on, and how many jumps could not be',async()=>{
+  const w=world();for(const c of ['PNUT','RAY','ORCA','MEW','KMNO','HNT'])w.missing.add(c);await w.run(1);
+  const v=fallsView(w.state,true);assert.equal(v.can,17);assert.equal(watchView({mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}},falls:v}).falls.can,17);
+  const p=readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8');assert.match(p,/can be bet on/);assert.match(p,/f\.skipped/);
 });
