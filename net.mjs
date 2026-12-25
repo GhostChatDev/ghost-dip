@@ -57,7 +57,7 @@ export async function tradeFromSignature(ctx,mint,signature){
     let tx=null;
     try{
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[signature,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:1}]})});
       if(!res.ok)return fail('retry');
       tx=(await res.json()).result;
     }catch{return fail('retry');}
@@ -128,7 +128,7 @@ export async function backfill(feed,mint,missing,{fetchFn=fetch,http=URLS.rpcHtt
   for(const sig of missing){
     try{
       const res=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000),
-        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:0}]})});
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[sig,{encoding:'json',commitment:'confirmed',maxSupportedTransactionVersion:1}]})});
       if(!res.ok)return done;
       const meta=(await res.json()).result?.meta,logs=meta?.logMessages;
       const trades=Array.isArray(logs)?parseLogs(logs,sig).trades.filter(t=>t.mint===mint):[];
@@ -182,9 +182,22 @@ export async function repairGaps(feed,{last,fetchFn=fetch,...opts}={}){
 // bot's own places by itself: it stands on an extra place instead. So do the
 // coins of apart() (the second paper account).
 const EXTRA=10;
-export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],apart=()=>[],urls=URLS,WS,wait,rand}={}){
+// timed() = the paper bot runs: then the Desk says how late the prices arrive (feed.setLag), the middle of the last 10 seconds. The free link gets slower
+// when much traffic comes in, and a price older than 5 s buys nothing.
+const LOOK_MS=10000;
+export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],apart=()=>[],timed=()=>false,urls=URLS,WS,wait,rand}={}){
   const subs=new Map();let rpc=null,next=1,room=EXTRA,more=new Set(),above=new Set(),cut=0; // cut = the first request sent after the extra places were given up
   let rpcUp=false;
+  let look=0,delays=[]; // look = when this count began (0 = start again)
+  function time(trades){
+    if(!timed())return;
+    const now=Date.now(),took=now-look;if(!look||took<0){look=now;delays=[];}
+    else if(took>=LOOK_MS&&(delays.length>=10||took>=60000)){ // hardly any trades: collect longer, at most a minute
+      if(delays.length>=3)feed.setLag?.(delays.sort((a,b)=>a-b)[delays.length>>1]);
+      look=now;delays=[];
+    }
+    for(const t of trades)delays.push(now-t.time);
+  }
   // The new-token stream is busy, but a silent one means a dead link: close it after 60 s without a message.
   const portal=connect({url:urls.portal,WS,wait,rand,idleMs:60000,talks:true,onState:(up,why)=>feed.setLink('portal',up,why),
     onOpen:s=>s.send(JSON.stringify({method:'subscribeNewToken'})),
@@ -212,7 +225,7 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],a
       rpc.send({jsonrpc:'2.0',id,method:'logsSubscribe',params:[{mentions:[m]},{commitment:'confirmed'}]});
     }
   }
-  rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();}},
+  rpc=connect({url:urls.rpcWs,WS,idleMs:60000,wait,rand,onState:(up,why)=>{rpcUp=up;feed.setLink('rpc',up,why);if(!up){subs.clear();reqs.clear();bySub.clear();look=0;}},
     onOpen:()=>{feed.limitSubs?.(null);room=EXTRA;cut=0;sync();},
     onMessage:raw=>{
       const m=JSON.parse(raw);
@@ -232,10 +245,10 @@ export function startFeed(feed,{onTrade,held=()=>null,also=()=>[],extra=()=>[],a
       if(m.method!=='logsNotification')return;
       const mint=bySub.get(m.params?.subscription),v=m.params?.result?.value;
       feed.touch();
-      if(!v||v.err||typeof v.signature!=='string')return;
+      if(!v||v.err||typeof v.signature!=='string'){time([]);return;}
       // The trade is in the logs: Pump prints a TradeEvent. Only events printed by the Pump program count, the mint is the one
       // inside the event (not the coin we subscribed to), and each event is keyed by signature + position.
-      const {trades,refused}=parseLogs(v.logs,v.signature);
+      const {trades,refused}=parseLogs(v.logs,v.signature);time(trades);
       for(const r of refused)feed.refuse?.(r);
       for(const t of trades){
         if(feed.ingest(t))onTrade?.(t.mint);

@@ -71,6 +71,7 @@ export function createFeed({max=FEED}={}){
   const refusals=new Map(); // why an event was not stored: reason -> count (shown by feed-check.mjs)
   const link={portal:{up:false,why:'not connected'},rpc:{up:false,why:'not connected'}};
   let quietFrom=0; // the last new coin, or when the link first opened
+  let lag=null;
   const births=new Map(); // launch messages, kept longer than the coins themselves: mint -> {at,creator,curve,born,name,bought,sold,kept}
   let slots=Infinity,most=()=>max.maxSubs;
   let heldMint=null,alsoHeld=[]; // the paper book's coin, and the coins of the other paper books
@@ -302,13 +303,14 @@ export function createFeed({max=FEED}={}){
     refuse(why){refusals.set(why,(refusals.get(why)||0)+1);},
     refusals(){return Object.fromEntries(refusals);},
     touch(){lastMsgAt=Date.now();},
+    setLag(ms){lag={ms,at:Date.now()};}, // how long after the trade its message came in: the middle of the last 10 seconds (net.mjs)
     stats(){return {mints:mints.size,sigs:sigs.size};},
     status(now=Date.now()){
       // "Live" needs a STORED TRADE in the last 30 s, not just open links and messages: the new-coin stream alone kept the old
       // check green while no trade had arrived for minutes. Open links with no recent trade are BLIND: no new buys.
       const linked=link.portal.up&&link.rpc.up&&now-lastMsgAt<max.liveMs;
       const tradeAge=lastTradeAt?Math.max(0,now-lastTradeAt):null,fresh=tradeAge!==null&&tradeAge<=max.liveMs;
-      return {up:linked&&fresh,blind:linked&&!fresh,tradeAge,portal:link.portal,rpc:link.rpc,lastMsgAt,lastTradeAt,mints:mints.size,sigs:sigs.size,solUsd};
+      return {up:linked&&fresh,blind:linked&&!fresh,tradeAge,portal:link.portal,rpc:link.rpc,lastMsgAt,lastTradeAt,lag:lag&&now-lag.at<60000?lag.ms:null,mints:mints.size,sigs:sigs.size,solUsd};
     }
   };
 }
