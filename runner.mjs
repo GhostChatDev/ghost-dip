@@ -31,7 +31,8 @@ import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView,paperMoney} from './portfolio.mjs';
 import {createWide,moveUp,wideView,WIDE,TRADERS} from './wide.mjs';
 import {realGate,pageGate,sinceMove} from './lock.mjs';
-import {createBrain,brainView,BRAIN} from './brain.mjs';
+import {JUMP} from './bigrules.mjs';
+import {createBrain,brainView} from './brain.mjs';
 import {createMarket,bigRows,fairOffer} from './market.mjs';
 import {createFollow} from './follow.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
@@ -61,20 +62,20 @@ aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 // state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can
 // compare the two. An older saved state gets one at this start; `since` is when it began, and the desk counts the AI book only
 // from then, so both books cover the same time. Nothing is made up for the days before.
-moveUp(state); // your account trades the bigger coins from now on (wide.mjs)
+moveUp(state); // your account trades by the rules of bigrules.mjs (wide.mjs)
 if(!state.rules)state.rules=shadowBook(state.paper);
 // state.tests = the test books (testbooks.mjs): the paper book's buys with other exits. They never count for the live gate.
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the practice accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,5),bid:q=>jupBid({mint:q.mint,price:q.price,usd:5,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
-  room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,brain.book,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>[state.paper,brain.book].flatMap(b=>heldMints(b)),seek:()=>[state.paper,brain.book].some(b=>heldMints(b).length<WIDE.hold),followed:follow.count,wanted:follow.coins,
-  onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests,brain])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
+const market=createMarket({jump:JUMP,ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,5),bid:q=>jupBid({mint:q.mint,price:q.price,usd:5,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
+  room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
+  onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
-const wide=createWide({state,market,book:state.paper,save:()=>save(),quotes:async(q,usd)=>fairOffer(q,await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,usd)),
-  calm:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:3)}); // the owner's own practice account
-// The second one, where the AI decides (brain.mjs). It asks for prices the same way.
-const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>save(),quotes:wide.quotes,calm:wide.calm});
+const wide=createWide({state,market,book:state.paper,news:mint=>brain.news(mint),save:()=>save(),quotes:async(q,usd)=>fairOffer(q,await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,usd)),
+  calm:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:3)}); // Ghost Dip's practice account
+// What its models say about a coin (brain.mjs).
+const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>save()});
 if(hosted&&paperMoney(state,initial))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
@@ -166,11 +167,11 @@ const smartState={blocked:null};
 // A scan may wait a minute for the AI. Meanwhile every held coin is looked at here every 5 s, sales only (sellPass in engine.mjs).
 const waiting=()=>busy&&running&&!live&&!botOn;
 const sellTimer=setInterval(()=>{if(waiting())void (async()=>{
-  const n=fills(),said=await sellPass({b:state.paper,shadow:state.rules,tests:[...tests,brain],feed:market,feedUp:market.status().up,running:()=>running,rules:WIDE,paperSafety:true});
+  const n=fills(),said=await sellPass({b:state.paper,shadow:state.rules,tests,feed:market,feedUp:market.status().up,running:()=>running,rules:WIDE,paperSafety:true});
   if(fills()!==n)save();
   if(said)say(said);
 })().catch(()=>{});},5000);
-const fills=()=>[state.paper,state.rules,brain.book,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
+const fills=()=>[state.paper,state.rules,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
 // Value history for GET /portfolio: a point a minute while running and at every open and close (portfolio.mjs).
 // Rows from the last scan are used when the feed has no price for the held coin.
 const lastPrice=pos=>pos?((live||botOn?feed:market)?.quote(pos.mint)??sample.find(r=>r.mint===pos.mint))?.price??null:null;
@@ -244,7 +245,7 @@ async function tick(){
     // means NO buy, and the card says why (aiWhy).
     if(!(teamOn&&!live))askedKey=aiKey(); // the team says itself which key it asked with
     const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0,rules:WIDE}});
-    // With the AI team a paper buy waits for nobody. The scan is still recorded with a yes, so a replay makes the same buy.
+    // With the AI team the votes are asked beside the scan (brain.mjs). The scan is still recorded with a yes, so a replay makes the same buy.
     const beside=teamOn&&!live,waved=[];
     asked=beside?{approve:async q=>{waved.push({mint:q.mint,cost:0});return true;},done(){}}:restGate(aiGate,state.ai,resting,live?null:yes);
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
@@ -259,7 +260,7 @@ async function tick(){
       // knows the live feed of small coins only.
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
       result=await scanBoth({b,rules:WIDE,feed:market,feedUp:market.status().up,approve,running:()=>running,canBuy,paperSafety:true,onSafety,
-        resting:mint=>rule.rest(mint)??wide.no(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),quotesFor:wide.quotes,kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,wide:brain,tests,shadow:state.rules});
+        resting:mint=>rule.rest(mint)??wide.no(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),quotesFor:wide.quotes,kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,tests,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
     if(result==='Review blocked entry'&&smartState.blocked)result='No followed smart wallet on '+smartState.blocked.slice(0,6)+'… (or no buyer data yet): no buy';
@@ -283,8 +284,8 @@ async function tick(){
 }
 // The AI team looks once a second. What it reads: the open paper trades, their sales, and the live numbers of those coins.
 if(teamOn)team=createTeam({st:state.team??={},ai:state.ai,key:aiKey,save,on:()=>running&&!live&&!botOn,facts:mint=>market.about(mint),
-  pick:brain,held:()=>[[state.paper,WIDE],[brain.book,BRAIN,'ai']].flatMap(([b,r,who])=>heldOf(b).map(p=>({mint:p.mint,time:p.time,price:p.price,tp:r.takeProfitPct,sl:r.stopLossPct,...(who?{who}:{})}))),
-  sold:row=>{const log=(row.who==='ai'?brain.book:state.paper).log,d=closedTrades(log).find(t=>t.mint===row.mint&&t.in===row.at);if(!d)return null;const s=log.find(f=>f.side==='sell'&&f.mint===row.mint&&f.time===d.out);return {at:d.out,net:d.net,pct:d.pct,why:d.why,move:s&&row.price>0?Number(((s.price/row.price-1)*100).toFixed(2)):null};},
+  pick:brain,held:()=>heldOf(state.paper).map(p=>({mint:p.mint,time:p.time,price:p.price,tp:WIDE.takeProfitPct,sl:WIDE.stopLossPct})),
+  sold:row=>{const log=state.paper.log,d=closedTrades(log).find(t=>t.mint===row.mint&&t.in===row.at);if(!d)return null;const s=log.find(f=>f.side==='sell'&&f.mint===row.mint&&f.time===d.out);return {at:d.out,net:d.net,pct:d.pct,why:d.why,move:s&&row.price>0?Number(((s.price/row.price-1)*100).toFixed(2)):null};},
   answered:(ok,k)=>{const s=state.ai.wait?.status;askedKey=k;proof=ok?{key:k,ok:true}:[401,402,403].includes(s)?{key:k,no:s}:proof;}});
 const teamTimer=setInterval(()=>{try{team?.turn();}catch{/* the trades never depend on it */}void brain.act().catch(()=>{});},1000);
 // Paper scans every SCAN_MS (default 5 s, was 15 s). Live mode keeps the old 15 s and is never made faster here.
@@ -357,7 +358,7 @@ if(dashboard){
       else if(state.ai.pending||aiRoom(state.ai)<0.01)say('AI key not used: unknown charge (type ai clear in the terminal) or daily limit reached.');
       else {userKey=typed;state.ai.off=false;save();paid=true;say('AI review on with your own key (kept in memory only, daily limit $'+state.ai.limit+').');}
     }
-    else if(!busy&&team?.busy()&&!running&&!closing&&['bot','mode'].includes(cmd))say('Grok is still answering. Nothing was changed: press again in a minute or two.');
+    else if(!busy&&team?.busy()&&!running&&!closing&&['bot','mode'].includes(cmd))say('The AI is still answering. Nothing was changed: press again in a minute or two.');
     else if(busy&&!running&&!closing&&['start','bot','mode'].includes(cmd))say('Still finishing the last scan. Nothing was changed: press again in a few seconds.');
     else if(cmd==='start'&&!closing&&!busy&&!running){
       // With the bot on, Start would trade real USDC: only the owner's wallet session may press it (the admin link is not the owner).

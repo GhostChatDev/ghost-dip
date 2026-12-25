@@ -4,10 +4,11 @@ import {liveGate,RULES} from './strategy.mjs';
 import {inPairs} from './held.mjs';
 // Two things must be true: 200 closed trades with small coins made a profit, and the practice account as a whole did not lose money either.
 export function realGate(state,aiSpent=0){
-  let small=true;const log=[];
-  for(const f of inPairs(state.paper.log)){if(f.side==='buy')small=!(f.at?.cap>RULES.exitCap);if(small)log.push(f);} // a coin over the size where real money sells it
-  const g=liveGate({log},aiSpent),all=liveGate(state.paper,aiSpent);
-  return g.ok&&!all.ok?{...g,ok:false,net:all.net,reason:all.reason}:g;
+  let small=true,size=true;const log=[],bySize=[],first=state.big?.first??state.big?.since??Infinity;
+  for(const f of inPairs(state.paper.log)){if(f.side==='buy'){size=!(f.at?.cap>RULES.exitCap);small=size&&f.time<first;}if(small)log.push(f);if(size)bySize.push(f);} // not over the size where real money sells it, and bought before the account left those rules: the new ones buy small coins too
+  // Three counts, and all of them must be good: those trades, every small coin whatever the rules were, and the whole account.
+  const g=liveGate({log},aiSpent),no=[{log:bySize},state.paper].map(b=>liveGate(b,aiSpent)).find(x=>!x.ok);
+  return g.ok&&no?{...g,ok:false,net:no.net,reason:no.reason}:g;
 }
 // The trades since the account moved to the new rules: only these say something about them.
 export function sinceMove(state){

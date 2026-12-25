@@ -64,7 +64,7 @@ test('B2. the key that was asked is the key that is judged, also when a new one 
 });
 test('B3. the day limit holds: no question that could pass it',async()=>{
   const o=make({st:{},ai:{spent:4.96,total:5,log:[],limit:5,day:aiDay()}});o.pos=[{mint:id(1),time:o.t,price:1}];await o.go();assert.equal(o.sent.filter(b=>b.model.includes('grok')).length,0);
-  const p=make({st:{},ai:{spent:4.94,total:5,log:[],limit:5,day:aiDay()}});p.api=b=>b.model.includes('grok')?new Promise(()=>{}):reply({act:'HOLD'},0);p.pos=[{mint:id(1),time:p.t,price:1}];await p.go();await p.go(6000);assert.equal(p.sent.filter(b=>b.model.includes('deepseek')).length,0,'5 cents are kept for the open call');
+  const p=make({st:{},ai:{spent:4,total:5,log:[],limit:5,day:aiDay()}});p.api=b=>b.model.includes('grok')?new Promise(()=>{}):reply({act:'HOLD'},0);p.pos=[{mint:id(1),time:p.t,price:1}];p.pending=(await p.go(),p.ai.pending);assert.equal(p.pending.role,'analyst');p.ai.spent=4.94;const n=p.sent.filter(b=>b.model.includes('deepseek')).length;await p.go(16000);assert.equal(p.sent.filter(b=>b.model.includes('deepseek')).length,n,'5 cents are kept for the open call');
 });
 test('B4. an opinion that came long after the buy or after the sale is shown but not counted',()=>{
   const v=teamView({rows:[row(1,10),row(2,10,{grok:{like:true,late:true}})]},{ai:{day:'d',limit:5}});assert.equal(v.analyst.like.n,1);
@@ -83,9 +83,9 @@ test('B8. in team mode the desk does not call the paper account AI-gated or show
   const p=src('deskpage.mjs');assert.match(p,/s\.team\?'Paper account: ':'Rules\+AI: '/);assert.match(p,/rk=!s\.team&&/);assert.match(p,/jr=s\.team\?null/);
 });
 // What the second review found.
-test('C1. an X search without an answer switches X off for the day, also after a restart in the middle',async()=>{
-  const o=make({st:{},api:async()=>{throw Error('timeout');}});o.pos=[{mint:id(1),time:o.t,price:1}];await o.go();assert.equal(o.st.xDear,aiDay());
-  const r=make({st:{},ai:{spent:0,total:0,log:[],limit:5,day:aiDay(),pending:{at:T-1e6,mint:id(9),role:'analyst',x:true}}});assert.equal(r.st.xDear,aiDay());
+test('C1. an X search without an answer switches X off for an hour, also after a restart in the middle',async()=>{
+  const o=make({st:{},api:async()=>{throw Error('timeout');}});o.pos=[{mint:id(1),time:o.t,price:1}];await o.go();assert.equal(o.st.xDear,o.t+36e5);
+  const r=make({st:{},ai:{spent:0,total:0,log:[],limit:5,day:aiDay(),pending:{at:T-1e6,mint:id(9),role:'analyst',x:true}}});assert.equal(r.st.xDear,r.t+36e5);
   const w=make({st:{},api:async()=>({ok:false,status:429})});w.pos=[{mint:id(1),time:w.t,price:1}];await w.go();assert.equal(w.st.xDear,undefined,'a refusal costs nothing');
 });
 test('C2. a plan is judged by the opinions made with it, never by trades that were bought before it',async()=>{
@@ -103,7 +103,7 @@ test('C4. a refused plan costs no turn; trades that end during the call wait for
 });
 test('C5. a plan is not counted as a coin, and is not booked like the dearest X search when it gets no answer',async()=>{
   const o=make();await o.go();assert.equal(o.st.grok.n,0);assert.ok(o.st.grok.usd>0);
-  const p=make({api:async()=>{throw Error('timeout');}});await p.go();assert.equal(p.ai.pending.role,'planner');
+  const p=make({api:async()=>{throw Error('timeout');}});await p.go();assert.equal(p.ai.pending,null);assert.ok(p.ai.spent>0&&p.ai.spent<=.05,'not the $0.25 of a search: '+p.ai.spent);
 });
 test('C6. the journal gives a trade no answer that came after its sale',()=>{
   const buy={mode:'paper',side:'buy',mint:id(3),time:T,price:1,qty:1,fee:0},b={cash:1,log:[buy,{...buy,side:'sell',time:T+5000}]};

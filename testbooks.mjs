@@ -1,13 +1,13 @@
 // Extra paper books that test other exits on the same live data. Paper only: nothing here reads a wallet or sends an order.
 // When the paper book buys, every free test book makes the same buy at the same moment and price, with its own cash (scanBoth in
 // engine.mjs). After that it sells by its own take profit and stop. So the books differ only in their exits, and they need no AI
-// call and no quote of their own. The settings are fixed: no code reads the results back to change them.
+// call and no quote of their own. They hold 2 hours at most. The settings are fixed: no code reads the results back to change them.
 import {scan} from './strategy.mjs';
 import {WIDE} from './bigrules.mjs';
 import {heldMints,inPairs} from './held.mjs';
 import {shadowBook,exitFromTrade} from './engine.mjs';
 
-const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...WIDE,takeProfitPct,stopLossPct}),
+const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...WIDE,takeProfitPct,stopLossPct,timeMs:7200000}),
   lossUsd:10}); // down this much today: no new buy in this book until tomorrow (UTC)
 export const TEST_BOOKS=Object.freeze([set('+30/-10',30,10),set('+40/-12',40,12),set('+80/-20',80,20)]);
 
@@ -23,7 +23,7 @@ export async function exitTests(tests,feed,mint,running){
   for(const {book,rules} of tests)try{if(await exitFromTrade(book,feed,mint,running,rules,true))sold=true;}catch{} // the next scan retries
   return sold;
 }
-// The coins of the rule test and the AI account are not here: market.mjs has their prices.
+// The coins of a second practice account are not here: market.mjs has their prices.
 // Every coin a paper book holds, each once, without the paper book's first coin (that one has a watch slot of its own). The paper book's
 // own second and third coin come first.
 export const otherCoins=state=>[...new Set([state.paper,state.rules,...Object.values(state.tests?.books??{})].flatMap(b=>heldMints(b)))]

@@ -56,8 +56,8 @@ test('L5. under 50 closed trades there is never a suggestion, whatever the numbe
 });
 test('L6. a clear difference gives a suggestion, a small one does not; under 200 trades it says that it can still be luck',()=>{
   const mix=n=>many(n,i=>pair(i,i%2?(i%4===1?-3:-2.8):(i%4===0?2:2.2),i%2?'stop':'profit',{cap:i%2?14000:9000,change:20}));
-  const l=learnView(state(mix(60))).learned,t=l.tips.find(x=>/\$12k/.test(x.text));assert.ok(t,JSON.stringify(l.tips));assert.equal(t.sure,false);assert.match(l.say,/luck/);assert.match(t.text,/lost 2\d\.\d%/,'no double minus');
-  assert.equal(learnView(state(mix(240))).learned.tips.find(x=>/\$12k/.test(x.text)).sure,true);
+  const l=learnView(state(mix(60))).learned,t=l.tips.find(x=>/\$11k/.test(x.text));assert.ok(t,JSON.stringify(l.tips));assert.equal(t.sure,false);assert.match(l.say,/luck/);assert.match(t.text,/lost 2\d\.\d%/,'no double minus');
+  assert.equal(learnView(state(mix(240))).learned.tips.find(x=>/\$11k/.test(x.text)).sure,true);
   const even=learnView(state(many(60,i=>pair(i,i%4<2?1:-1,i%4<2?'profit':'stop',{cap:i%2?14000:9000,change:20})))).learned;
   assert.deepEqual(even.tips,[]);assert.match(even.say,/No difference/);
 });
@@ -88,7 +88,7 @@ test('L12. a bot that only loses its fees is told so once; no kind of coin is bl
   assert.ok(blamed<=45,'blamed '+blamed);assert.ok(sure<=8,'sure '+sure);assert.ok(told>=130,'told '+told);
 });
 test('L13. an early sign is still called luck after 200 trades, and 20 trades never make a sure idea',()=>{
-  const log=many(240,i=>{const big=i%12===0;return pair(i,big?(i%24?-3:-2.6):(i%2?1.2:-.9),big?'stop':'profit',{cap:big?14000:9000,change:20});}),l=learnView(state(log)).learned,t=l.tips.find(x=>/\$12k/.test(x.text));
+  const log=many(240,i=>{const big=i%12===0;return pair(i,big?(i%24?-3:-2.6):(i%2?1.2:-.9),big?'stop':'profit',{cap:big?14000:9000,change:20});}),l=learnView(state(log)).learned,t=l.tips.find(x=>/\$11k/.test(x.text));
   assert.ok(t);assert.equal(t.sure,false);assert.match(l.say,/luck/);
 });
 test('L14. a test account that earned less money, or exactly the same per trade, is never called better',()=>{

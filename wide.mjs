@@ -1,42 +1,43 @@
-// The rules of every practice account since 2026-12-25: the bigger coins of market.mjs (the owner's choice). They began as a test in a second
+// The rules of every practice account since 2026-12-25: the coins of market.mjs (the owner's choice). They began as a test in a second
 // account; the same day the owner moved their own account to them. The accounts before that stay saved in state.past. Paper only: real money
 // keeps its own rules, so these trades never open its lock (lock.mjs).
 import {rollover} from './strategy.mjs';
-import {WIDE,TRADERS} from './bigrules.mjs';
+import {WIDE,TRADERS,JUMP,SIZE_SAY} from './bigrules.mjs';
 import {aiTotal} from './roles.mjs';
 import {shadowBook} from './engine.mjs';
 import {closedTrades} from './learn.mjs';
 import {heldOf} from './held.mjs';
-import {LIQ} from './market.mjs';
 
 export {WIDE,TRADERS};
 export const GOAL=200; // finished trades in each account before a verdict
-const ALL_REST=15000,REST=45000,VERSION=2;
+const ALL_REST=15000,REST=45000,VERSION=3;
 // The saved account. One that was made with other rules is put away with its trades, and the count starts again.
 export function account(state,key,now){
   const was=state[key];if(was&&was.v!==VERSION){(state.past??=[]).push({key,until:now,...was});delete state[key];}
   return state[key]??={v:VERSION,since:now,book:shadowBook(state.paper)};
 }
 
-// The move of the owner's own account to these rules, once. Its money and trades stay. The accounts it replaces (the rule test, the copies without the AI
+// The move of the owner's own account to these rules, once for each change of them. first = when it left the small-coin rules (lock.mjs). Its money and trades stay. The accounts it replaces (the rule test, the ones where the AI or a sudden pump decided, the copies without the AI
 // and with other exits) had other rules or are the same now: they are put away with their trades.
 export function moveUp(state,now=Date.now()){
-  if(state.big)return;
-  for(const key of ['wide','rules','tests'])if(state[key]){(state.past??=[]).push({key,until:now,...state[key]});delete state[key];}
-  state.big={since:now,aiFrom:state.ai?aiTotal(state.ai):0}; // aiFrom = the AI money of before, so the cards do not take it off the new rules
+  if(state.big?.v===3)return; // 1 = bigger coins, 2 = $11k to $500k with any liquidity, 3 = one agent that buys a sudden jump
+  for(const key of ['wide','rules','tests','brain','pump'])if(state[key]){(state.past??=[]).push({key,until:now,...state[key]});delete state[key];}
+  // The plan and the finished trades of the AI team go with them: they were about other rules. Its bill of today stays.
+  const t=state.team,done=t?.rows?.filter(r=>r.done)??[];if(t&&(t.plan||done.length)){(state.past??=[]).push({key:'team',until:now,plan:t.plan??null,rows:done});delete t.plan;t.rows=(t.rows??[]).filter(r=>!r.done);}
+  state.big={v:3,since:now,first:state.big?.first??state.big?.since??now,aiFrom:state.ai?aiTotal(state.ai):0}; // aiFrom = the AI money of before, so the cards do not take it off the new rules
 }
 
 // book = the account; without it a second one of its own (state.wide). quotes(q,usd) = its own price questions. calm() = the first account and the coin finder do not need Jupiter right now. save() = after a buy or a sale.
-// market = where its coins and prices come from (market.mjs).
-export function createWide({state,market,book=null,quotes=null,calm=()=>true,save=()=>{},now=()=>Date.now()}){
+// market = where its coins and prices come from (market.mjs). news(mint) = why the models say to wait or to skip it, or null (brain.mjs).
+export function createWide({state,market,book=null,quotes=null,calm=()=>true,save=()=>{},news=()=>null,rules=WIDE,now=()=>Date.now()}){
   book??=account(state,'wide',now()).book;
   const resting=new Map();let until=0;
   const people=mint=>market?.traders(mint)??0;
-  return {market,people,calm,book,rules:WIDE,save,
+  return {market,people,calm,book,rules,save,
     // For the owner's own account: a coin with a bad offer rests, so the next one gets a turn.
     quotes:quotes&&(async(q,usd)=>{const o=await quotes(q,usd);if(!o)resting.set(q.mint,now()+REST);return o;}),job:null,
     // Why this account may not buy the coin now, or null.
-    no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':people(mint)<TRADERS?'fewer than '+TRADERS+' different traders':null,
+    no:mint=>resting.get(mint)>now()?'its price offer was not good a moment ago':people(mint)<TRADERS?'fewer than '+TRADERS+' different traders':news(mint),
     // May it ask for a price in this look? Asked once, before the look: its own questions must not stop its own buy halfway.
     turn:()=>until<=now()&&calm(),
     // One price question in 15 seconds is enough for this account: Jupiter allows few, and the first account needs them. A coin that was not
@@ -61,10 +62,10 @@ export function wideView(state){
   const w=state.wide,since=state.big?.since??w?.since;if(!since)return null;
   rollover(state.paper);if(w)rollover(w.book);
   const a=stats(state.paper,since,WIDE),b=w?stats(w.book,since,WIDE):null,na=a.pct.length,nb=b?.pct.length;
-  let say=!b?`Your account: ${na} of ${GOAL} finished trades with the new rules.`+(na<GOAL?' Too early to say if they work.':a.row.net>0?' They made a profit so far.':' They made no profit so far.')
+  let say=!b?`Ghost Dip: ${na} of ${GOAL} finished trades with these rules.`+(na<GOAL?' Too early to say if they work.':a.row.net>0?' They made a profit so far.':' They made no profit so far.')
     :`Too early to say which is better: ${na} of ${GOAL} finished trades with your rules, ${nb} of ${GOAL} with the new rules.`;
   if(b&&na>=GOAL&&nb>=GOAL)say=better(a.pct,b.pct,'The new rules')+(b.row.net>0?' They made a profit so far.':' They made no profit so far.');
-  return {since,goal:GOAL,now:a.row,next:b?.row??null,say,rules:{now:text(WIDE)+' · '+TRADERS+' different traders · $'+LIQ/1000+'k liquidity'},
+  return {since,goal:GOAL,now:a.row,next:b?.row??null,say,rules:{size:SIZE_SAY,now:'up '+JUMP+'% or more in 2 minutes · '+text(WIDE)+' or after '+WIDE.timeMs/60000+' minutes · '+TRADERS+' different traders · any liquidity'},
     rows:(b??a).list.slice(-5).reverse().map(t=>({mint:t.mint,out:t.out,pct:r2(t.pct),net:r2(t.net),why:t.why}))};
 }
-const text=r=>'$'+r.capMin/1000+'k to $'+r.capMax/1000+'k · sell at +'+r.takeProfitPct+'% or -'+r.stopLossPct+'%';
+const text=r=>SIZE_SAY+' · sell at +'+r.takeProfitPct+'% or -'+r.stopLossPct+'%';

@@ -28,19 +28,26 @@ Leaving the page, and restarts:
 - Only an AI key typed on the desk is not saved: it works, but a restart of the server forgets it. Put it in Render as `OPENROUTER_API_KEY` once and it stays. Quotes or spaces around it do no harm.
 
 The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
-- Your rules buy at once. No paper trade waits for an AI answer, also when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
-- Grok analyses each coin that was bought and looks up its exact address on X. X is paid for each post that is read, and OpenRouter offers no cap on that. So there is one X search a coin, none in the last fifth of the day's money, and none for the rest of the day after one that cost more than $0.25. A cheap web search is used then.
-- DeepSeek looks at each open trade every 15 seconds (HOLD or SELL) and writes one lesson when it is over.
-- Autopilot: after every 10 finished trades, at most 6 times a day, Grok writes a short plan from the counted results. Both models use it in their next questions, and the desk shows how the trades went since.
-- All of it is advice. It never buys, sells, changes a rule or touches real money. It shares the daily limit above.
+- Your rules decide. A buy waits 15 seconds at most for the votes (below), and not at all when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
+- News analyses each coin right after it was bought and looks up its exact address on X. X is paid for each post that is read, and OpenRouter offers no cap on that. So there is one X search a coin, none in the last fifth of the day's money, and none for an hour after one that cost more than $0.25. A cheap web search is used then.
+- Watcher looks at each open trade every 15 seconds (HOLD or SELL) and writes one lesson when it is over.
+- Autopilot: after every 10 finished trades, at most 6 times a day, it writes a short plan from the counted results. All parts use it in their next questions, and the desk shows how the trades went since.
+- None of it changes a rule or a limit, or touches real money. It shares the daily limit above.
 
-Your own practice account (paper only) buys bigger coins: $60k to $300k, at least $20k of liquidity, 20 different traders in 5 minutes. It buys when the liquidity grew by 2% or more in 5 minutes with at least 5 more buyers than sellers, or when a wallet you follow bought the coin in the last 10 minutes. It never buys a coin that can be printed or frozen, that few wallets own, or that costs over 3% to buy and sell again. It sells at +15% or -8%, after 2 hours, or when the liquidity is gone. It holds 3 coins at most and stops for the day after losing $10 of practice money. A stop costs more than 8% in the end, about 10% to 12% with fees and the gap between buying and selling. The trades of before the change stay saved.
+Ghost Dip is one agent with one practice account (paper only). It buys coins with a market cap of $11k to $500k, most of them from pump.fun, that jump: up 15% or more in 2 minutes. There is no limit on the liquidity. It needs 15 buys and 20 different traders in 5 minutes, 1.5 buys for each sell, and at least 5 more buyers than sellers or a buy by a wallet you follow in the last 10 minutes. It never buys a coin that can be printed or frozen, that few wallets own, or that costs over 3% to buy and sell again. It sells at +8% or -8%, after 5 minutes, or when the liquidity is suddenly gone. It holds 3 coins at most and stops for the day after losing $10 of practice money. A stop costs more than 8% in the end, because of the fees, the gap between buying and selling, and the seconds between two prices: in very small coins it can be 15% and more. These rules are a test and may lose.
 
-Real money still uses the old rules for small coins ($8k to $15k). Practice trades with bigger coins say nothing about those, so they do not open the lock on real money.
+Six parts work together in it, each an AI with one job:
+- Before a buy Buying, Crowd, Risk and Timing vote at the same moment, each on the one thing it is named after. They see numbers only. Half of the votes is enough. After 5 coins in a row with a no it takes the next one anyway, so there is something to learn from.
+- Right after a buy News looks the coin up on X. Posts that warn about it sell the coin and keep it out for 30 minutes. The search takes up to a minute, too long to wait for in a sudden jump.
+- When Watcher says SELL, Crowd is asked too. Only when both say it the coin is sold.
+- Without a key, without money for questions or without answers the rules trade alone.
+- The "Ghost Dip" card shows every vote and, after enough trades, which part was right.
 
-Followed wallets: add them on the "Smart wallets" card. The practice accounts look at them also when the switch is off. With the switch on, your account only buys what one of them bought.
+When the rules change, the count to 200 starts again. Your money and trades stay, and the accounts it replaces are saved.
 
-The AI account (paper only): a second practice account with the same coins and limits, where the AI decides. Grok is asked before a buy, and only a LIKE lets it buy. DeepSeek's SELL sells at once. Its questions use at most 60% of `AI_DAILY_USD`, spread over the day. The "Rule test" card shows both accounts. The all-time AI cost, which the lock on real money looks at, includes them.
+Real money still uses its old rules ($8k to $15k). Practice trades by the new rules say nothing about those, so they do not open the lock on real money.
+
+Followed wallets: add them on the "Smart wallets" card. Ghost Dip looks at them also when the switch is off. With the switch on, it only buys what one of them bought.
 
 The Jupiter key (`JUPITER_API_KEY`):
 1. Open <https://developers.jup.ag/portal>, sign in and make a key. The free plan is enough. Copy the key at once: Jupiter does not show it again.

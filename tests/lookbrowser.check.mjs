@@ -209,7 +209,7 @@ test('J1. the journal and "What we learned" fit on a phone and a computer: nothi
   for(const [name,o] of [['phone',PHONE],['small phone',{...PHONE,viewport:{width:320,height:640}}],['computer',WIDE]]){
     const page=await openDesk(o,{details:false});
     assert.equal(await page.locator('#jrows .jrow').count(),31,name);assert.match(await page.locator('#jrows .jrow').first().innerText(),/OPEN/);
-    assert.match(await page.locator('#learntips').innerText(),/EARLY[\s\S]*\$12k to \$15k lost/);assert.match(await page.locator('#learnrows').innerText(),/AI refused/);
+    assert.match(await page.locator('#learntips').innerText(),/EARLY[\s\S]*\$11k to \$30k lost/);assert.match(await page.locator('#learnrows').innerText(),/AI refused/);
     const bad=await page.evaluate(()=>{const R=document.createRange(),box=e=>{R.selectNodeContents(e);return R.getBoundingClientRect();},out=[];
       if(document.documentElement.scrollWidth>innerWidth)out.push('page wider than the screen');
       for(const id of ['journalcard','learncard']){const card=document.getElementById(id).getBoundingClientRect();
@@ -364,9 +364,9 @@ test('L9. the page gives out its lanes without one notice of the browser about s
 // The AI team card: both models with their job, the newest trades, nothing cut off or wider than the screen; a stranger never gets it.
 test('T1. the AI team card is readable on a phone and a computer, and private',async()=>{
   const st={plan:{v:2,list:['Avoid coins with fewer than 12 different buyers in 30 seconds','Say SELL when sells pass buys after a gain of 10 percent'],why:'x',upTo:0,seen:20,day:'d',today:2},day:'d',grok:{n:4,usd:.031},deep:{n:61,usd:.0012},rows:[{mint:coin,at:1,done:{pct:14.2,move:18},grok:{like:true,score:81,why:'Many different buyers and steady buying, nothing bad on the web',x:{found:'POSTS',why:'Several older accounts post the address'}},looks:9,last:{act:'HOLD',why:'x'},lesson:'Broad buying carried it to the target within two minutes.'},{mint:coin,at:2,done:{pct:-11.4,move:-9},grok:{like:false,score:22,why:'W'.repeat(140),x:{found:'WARNING',why:'Forty copies of one text'}},sell:{move:3.1},lesson:'It fell when the biggest buyer sold.'},{mint:coin,at:3,grok:null,last:{act:'HOLD',why:'Buyers still outnumber sellers'}}]};
-  const team=teamView(st,{ai:{day:'d',limit:5}});extra={team};
+  const team=teamView(st,{ai:{day:'d',limit:5}});extra={team,wide:{since:1.79e12,say:'Ghost Dip: 3 of 200 finished trades with these rules.',now:{closed:3,wins:1,avg:-1,net:-.1},next:null,rules:{size:'x',now:'x'},rows:[]}}; // the models are a part of the one card
   try{for(const o of [PHONE,WIDE]){const page=await openDesk(o),card=page.locator('#teamcard');await card.waitFor({state:'visible'});const text=await card.innerText();
-    for(const x of ['Grok','DeepSeek','Watches each open trade','Too early to judge','Plan 2, written','Avoid coins with','likes it','On X: confirmed','On X: warning','would avoid it','is looking','said SELL at +3.1%'])assert.ok(text.toLowerCase().includes(x.toLowerCase()),x);
+    for(const x of ['News','Watcher','Watches each open trade','Too early to judge','Plan 2, written','Avoid coins with','likes it','On X: confirmed','On X: warning','would avoid it','is looking','said SELL at +3.1%'])assert.ok(text.toLowerCase().includes(x.toLowerCase()),x);
     assert.deepEqual(await card.evaluate(c=>[...c.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>c.getBoundingClientRect().right+1).map(e=>e.className)),[]);
     assert.equal(new Set(await card.evaluate(c=>[...c.querySelectorAll('.row')].flatMap(r=>[...r.querySelectorAll('b,.sub')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return Math.round(g.getClientRects()[0].left);})))).size,1,'every line starts at the same place');
     if(process.env.SHOT)await card.screenshot({path:process.env.SHOT+(o===PHONE?'-phone':'-wide')+'.png'});await page.context().close();}
@@ -374,14 +374,16 @@ test('T1. the AI team card is readable on a phone and a computer, and private',a
   }finally{extra={};}
 });
 
-test('T2. the rule test is readable on a phone, an iPad and a computer, and private',async()=>{
+test('T2. the Ghost Dip card is readable on a phone, an iPad and a computer, and private',async()=>{
   const r=(closed,wins,avg,net,over={})=>({closed,wins,avg,net,drop:2,open:0,paused:false,...over});
-  extra={wide:{since:1.79e12,goal:200,say:'Your account: 128 of 200 finished trades with the new rules. Too early to say if they work.',now:r(128,41,-2.4,-15.61,{paused:true}),next:null,
-    rules:{now:'$60k to $300k · sell at +15% or -8% · 20 different traders · $20k liquidity'},rows:[{mint:coin,out:1.79e12,pct:28.4,net:1.42,why:'profit'},{mint:coin,out:1.79e12,pct:-17.8,net:-.89,why:'stop'}]},
-    market:{up:true,watched:41,ready:2,wallets:3,no:[['its liquidity is not jumping',33],['liquidity under $20k',6]]},brain:{since:1.79e12,row:r(57,21,1.2,3.4,{open:1}),usd:1.234,say:'The AI account: 57 of 200 finished trades. Grok decides what to buy and DeepSeek when to sell.',picks:[{mint:coin,at:1.79e12,like:true,score:81,why:'Many different buyers and steady buying, nothing bad on X',bought:true},{mint:coin,at:1.79e12,like:false,score:22,why:'One wallet trades with itself',bought:false},{mint:coin,at:1.79e12,like:null,score:null,why:'Asking now',bought:false}]}};
+  extra={wide:{since:1.79e12,goal:200,say:'Ghost Dip: 128 of 200 finished trades with these rules. Too early to say if they work.',now:r(128,41,-2.4,-15.61,{paused:true}),next:null,
+    rules:{size:'$11k to $500k',now:'$11k to $500k · up 15% or more in 2 minutes · sell at +8% or -8% or after 5 minutes · 20 different traders · any liquidity'},rows:[{mint:coin,out:1.79e12,pct:28.4,net:1.42,why:'profit'},{mint:coin,out:1.79e12,pct:-17.8,net:-.89,why:'stop'}]},
+    market:{up:true,watched:41,ready:2,wallets:3,no:[['not enough more buyers than sellers',33],['few wallets own most of it',6]]},brain:{picks:[{mint:coin,at:1.79e12,buy:true,bought:true,say:'3 of 4 said buy',votes:[{who:'Buying',yes:true,why:'Buys far ahead of sells'},{who:'Crowd',yes:true,why:'Many different traders'},{who:'Risk',yes:false,why:'Little liquidity to sell into'},{who:'Timing',yes:true,why:'The jump is still early'}]},{mint:coin,at:1.79e12,buy:false,bought:false,say:'1 of 4 said buy',votes:[{who:'Buying',yes:false,why:'x'},{who:'Crowd',yes:null,why:'did not answer'}]},{mint:coin,at:1.79e12,buy:null,bought:false,say:'voting now',votes:[]}],
+      models:['flow','crowd','risk','timing'].map((job,k)=>({name:['Buying','Crowd','Risk','Timing'][k],job,yes:{n:31,avg:2.1},no:{n:9,avg:-6.4},say:'Too early to judge: it needs 20 of each'}))},team:teamView({},{ai:{day:'d',limit:10}})};
   try{for(const o of [PHONE,{...PHONE,viewport:{width:360,height:780}},{viewport:{width:820,height:1180}},WIDE]){const page=await openDesk(o),card=page.locator('#widecard');await card.waitFor({state:'visible'});const text=await card.innerText();
-    for(const x of ['Yours','AI','128','2.4%','15.61','20 different traders','paused until tomorrow','WIN','LOSS','57 of 200','$3.40','LIKE','AVOID','81 of 100','AI cost so far $1.23','41 in the $60k','not jumping 33×','3 wallets you follow'])assert.ok(text.includes(x),x);
+    for(const x of ['Ghost Dip','128','2.4%','15.61','20 different traders','paused until tomorrow','BOUGHT','SKIPPED','3 of 4 said buy','voting now','Crowd: yes (Many different traders)','Risk: no','Crowd: no answer','41 in the $11k','buyers than sellers 33×','3 wallets you follow','Votes: is the buying real?','After its yes +2.1% a trade (31)','after its no -6.4% (9)','Looks each bought coin up on X','These rules are a test and may lose'])assert.ok(text.includes(x),x);
     assert.deepEqual(await card.evaluate(c=>[...c.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>c.getBoundingClientRect().right+1).map(e=>e.tagName)),[]);
+    assert.equal(new Set(await card.evaluate(c=>[...c.querySelectorAll('.row')].flatMap(r=>[...r.querySelectorAll('b,.sub')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return Math.round(g.getClientRects()[0].left);})))).size,1,'every line starts at the same place');
     if(process.env.SHOT)await card.screenshot({path:process.env.SHOT+'-w'+o.viewport.width+'.png'});await page.context().close();}
     const page=await openDesk(PHONE,{owner:false,details:false});assert.equal(await page.locator('#widecard').isVisible(),false);await page.context().close();
   }finally{extra={};}

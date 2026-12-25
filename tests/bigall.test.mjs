@@ -21,7 +21,7 @@ test('A1. your account buys bigger coins by the new rules, and the test books co
   const shadow=state.rules={...S.book(100)};
   for(let i=0;i<3;i++){for(const k in px)px[k]*=1.005;await scanBoth({b:state.paper,rules:WIDE,feed:m,feedUp:true,paperSafety:true,quotesFor:own.quotes,resting:own.no,tests,shadow});}
   assert.deepEqual(heldMints(state.paper),[A]);assert.deepEqual(heldMints(shadow),[A]);assert.ok(tests.every(t=>heldMints(t.book).includes(A)));
-  assert.ok(TEST_BOOKS.every(t=>t.rules.capMin===60000&&t.rules.timeMs===WIDE.timeMs&&t.rules.exitCap===WIDE.exitCap));assert.equal(booksTable(state,0).rows[0].name,'+15/-8');
+  assert.ok(TEST_BOOKS.every(t=>t.rules.capMin===11000&&t.rules.timeMs===7200000&&t.rules.exitCap===WIDE.exitCap));assert.equal(booksTable(state,0).rows[0].name,'+8/-8');
   px[A]=state.paper.pos.price*.915;await sellPass({b:state.paper,shadow,tests,feed:m,feedUp:true,rules:WIDE,paperSafety:true});assert.deepEqual([heldMints(state.paper),heldMints(shadow)],[[],[]]);assert.ok(tests.every(t=>heldMints(t.book).includes(A)),'they stop later');
 });
 test('A2. the move is made once: your money and trades stay, the accounts it replaces are put away with their trades',()=>{
@@ -57,10 +57,10 @@ test('A7. jupBid asks one question: what a sale of a few dollars of the coin pay
   assert.equal(seen.length,1);assert.equal(seen[0].searchParams.get('inputMint'),A);assert.equal(seen[0].searchParams.get('amount'),String(5e4*1e6));assert.ok(Math.abs(p-.98e-4)<1e-10);assert.equal(await S.jupBid({mint:A,price:1e-4,usd:5,solUsd:null}),null);
 });
 test('A8. the desk says the sizes the bot really uses, and why a bigger coin is not bought',()=>{
-  const b={...S.book(100),rules:WIDE},f={up:true,big:true,mints:31,lastMsgAt:Date.now(),why:()=>'its liquidity is not jumping'};
-  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$60k–300k range/);assert.match(p.why,/liquidity is not jumping/);assert.match(picks(b,[],f).why,/\$60k–300k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
+  const b={...S.book(100),rules:WIDE},f={up:true,big:true,mints:31,lastMsgAt:Date.now(),why:()=>'not enough more buyers than sellers'};
+  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$11k–500k range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$11k–500k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
   b.day=S.day();b.daily=-3;assert.doesNotMatch(picks(b,[row(A)],f).why,/daily limit/);b.daily=-10;assert.match(picks(b,[row(A)],f).why,/daily limit/);
-  assert.match(feedLine(f),/^Feed live: 31 bigger coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,60000);assert.equal(r.scan[0].filter,true);
+  assert.match(feedLine(f),/^Feed live: 31 coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,11000);assert.equal(r.scan[0].filter,true);
 });
 test('A9. the worker: the paper account, its copies and every sale use the bigger coins; the real-money parts keep theirs',()=>{
   const r=src('runner.mjs');assert.match(r,/createWide\(\{state,market,book:state\.paper/);assert.match(r,/moveUp\(state/);assert.match(r,/scanBoth\(\{b,rules:WIDE,feed:market/);assert.match(r,/sellPass\(\{b:state\.paper,shadow:state\.rules,[^\n]*feed:market/);
@@ -70,10 +70,10 @@ test('A9. the worker: the paper account, its copies and every sale use the bigge
 test('A10. the AI steps, the journal and the open value use the rules of the account they speak about',async()=>{
   const {ask}=await import('../roles.mjs'),{learnView}=await import('../learn.mjs');
   const sent=async(id,paper)=>{let b;await ask({spent:0,pending:null,log:[],limit:5},id,row(A),'k',()=>{},async(u,o)=>{b=JSON.parse(o.body);return {ok:true,json:async()=>({usage:{cost:0},choices:[{finish_reason:'stop',message:{content:'X'}}]})};},paper);return b.messages;};
-  let [job,data]=await sent('exit',{dayLoss:1,rules:WIDE});assert.doesNotMatch(job.content,/20%|10 minutes/);const l=JSON.parse(data.content);assert.deepEqual([l.takeProfitPct,l.stopLossPct,l.maxMinutes,l.dayLossLimitUsd],[15,8,120,10]);
+  let [job,data]=await sent('exit',{dayLoss:1,rules:WIDE});assert.doesNotMatch(job.content,/20%|10 minutes/);const l=JSON.parse(data.content);assert.deepEqual([l.takeProfitPct,l.stopLossPct,l.maxMinutes,l.dayLossLimitUsd],[8,8,5,10]);
   [job,data]=await sent('exit',null);assert.match(job.content,/\+20%.*10 minutes/);assert.doesNotMatch((await sent('risk',{dayLoss:1,rules:WIDE}))[0].content,/\$2/);
   const b=S.book(100);b.log.push({mode:'paper',side:'buy',mint:A,time:1,price:1,qty:5,fee:.1,at:{cap:1e5}},{mode:'paper',side:'sell',mint:A,time:2,price:1.2,qty:5,fee:.1,reason:'profit'},{mode:'paper',side:'buy',mint:B,time:3,price:1,qty:5,fee:.1,at:{cap:9000}},{mode:'paper',side:'sell',mint:B,time:4,price:1.2,qty:5,fee:.1,reason:'profit'});
-  assert.deepEqual(learnView({paper:b}).journal.rows.map(r=>r.why),['reached the +20% target','reached the +15% target']);
+  assert.deepEqual(learnView({paper:b}).journal.rows.map(r=>r.why),['reached the +20% target','reached the +8% target']);
   const h={...S.book(100),rules:WIDE};h.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()};assert.ok(Math.abs(report(h,[row(A,{sell:.985e-4})],{up:true}).open-(4.925*.99-.02-5))<1e-9);
 });
 test('A11. Smart wallets on: a bigger coin that a followed wallet bought is let through, any other one is not',async()=>{
@@ -117,10 +117,10 @@ test('V6. Stop is not an outage, and without a SOL price nothing pretends to wor
 test('V7. the words on the cards: what opens real money, the $10 a day, the 10 minutes, the book in use',async()=>{
   const {setupView}=await import('../setup.mjs'),{ruleOf}=await import('../serviceRules.mjs'),{smartEdit}=await import('../zone.mjs'),{portfolioView}=await import('../portfolio.mjs');
   const v=o=>setupView({running:true,ownerSet:true,pw:'ok',aiFrom:'server',jup:'ok',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:60,net:-42},...o}),say=(rows,id)=>rows.find(r=>r.id===id).say;
-  const r=v({practice:{closes:30,net:5,other:true}});assert.match(say(r,'trades'),/^30 /);assert.match(say(r,'real'),/small coins/);assert.doesNotMatch(say(r,'real'),/opens after/);assert.match(say(v({}),'real'),/opens after 200/);
+  const r=v({practice:{closes:30,net:5,other:true}});assert.match(say(r,'trades'),/^30 /);assert.match(say(r,'real'),/old rules/);assert.doesNotMatch(say(r,'real'),/opens after/);assert.match(say(v({}),'real'),/opens after 200/);
   assert.match(ruleOf('risk'),/-\$10 a day/);assert.match(smartEdit({on:false,list:[{}]},{on:true}).say,/10 minutes/);const off=smartEdit({on:true,list:[{}]},{on:false}).say;assert.match(off,/helps a coin/);
   const p=src('deskpage.mjs');assert.doesNotMatch(p,/bought it in the last 5 minutes|\+20\/-8 = sell|of 200 to unlock real/);
-  const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:1};assert.ok(Math.abs(portfolioView({paper:b}).position.takeProfit-1.15e-4)<1e-9);
+  const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:1};assert.ok(Math.abs(portfolioView({paper:b}).position.takeProfit-1.08e-4)<1e-9);
 });
 test('V8. the first prices are asked for as soon as the first list is there',async()=>{
   const real=Date.now;let now=real(),n=0;Date.now=()=>now;try{const m=createMarket({ask:async()=>[{id:A,decimals:6,mcap:1e5,usdPrice:1e-4}],dex:async l=>{n++;return l.map(x=>row(x,{pair:'p'}));}});for(let i=0;i<3;i++){now+=1000;await m.round();}assert.ok(n>=1&&m.status().up);}finally{Date.now=real;}
