@@ -59,7 +59,7 @@ test('A7. jupBid asks one question: what a sale of a few dollars of the coin pay
 test('A8. the desk says the sizes the bot really uses, and why a bigger coin is not bought',()=>{
   const b={...S.book(100),rules:WIDE},f={up:true,big:true,mints:31,lastMsgAt:Date.now(),why:()=>'not enough more buyers than sellers'};
   const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$11k–500k range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$11k–500k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
-  b.day=S.day();b.daily=-3;assert.doesNotMatch(picks(b,[row(A)],f).why,/daily limit/);b.daily=-10;assert.match(picks(b,[row(A)],f).why,/daily limit/);
+  b.day=S.day();b.daily=-3;assert.doesNotMatch(picks(b,[row(A)],f).why,/daily limit/);b.daily=-61;assert.match(picks(b,[row(A)],f).why,/daily limit/);
   assert.match(feedLine(f),/^Feed live: 31 coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,11000);assert.equal(r.scan[0].filter,true);
 });
 test('A9. the worker: the paper account, its copies and every sale use the bigger coins; the real-money parts keep theirs',()=>{
@@ -70,7 +70,7 @@ test('A9. the worker: the paper account, its copies and every sale use the bigge
 test('A10. the AI steps, the journal and the open value use the rules of the account they speak about',async()=>{
   const {ask}=await import('../roles.mjs'),{learnView}=await import('../learn.mjs');
   const sent=async(id,paper)=>{let b;await ask({spent:0,pending:null,log:[],limit:5},id,row(A),'k',()=>{},async(u,o)=>{b=JSON.parse(o.body);return {ok:true,json:async()=>({usage:{cost:0},choices:[{finish_reason:'stop',message:{content:'X'}}]})};},paper);return b.messages;};
-  let [job,data]=await sent('exit',{dayLoss:1,rules:WIDE});assert.doesNotMatch(job.content,/20%|10 minutes/);const l=JSON.parse(data.content);assert.deepEqual([l.takeProfitPct,l.stopLossPct,l.maxMinutes,l.dayLossLimitUsd],[8,8,5,10]);
+  let [job,data]=await sent('exit',{dayLoss:1,rules:WIDE});assert.doesNotMatch(job.content,/20%|10 minutes/);const l=JSON.parse(data.content);assert.deepEqual([l.takeProfitPct,l.stopLossPct,l.maxMinutes,l.dayLossLimitUsd],[8,8,5,61]);
   [job,data]=await sent('exit',null);assert.match(job.content,/\+20%.*10 minutes/);assert.doesNotMatch((await sent('risk',{dayLoss:1,rules:WIDE}))[0].content,/\$2/);
   const b=S.book(100);b.log.push({mode:'paper',side:'buy',mint:A,time:1,price:1,qty:5,fee:.1,at:{cap:1e5}},{mode:'paper',side:'sell',mint:A,time:2,price:1.2,qty:5,fee:.1,reason:'profit'},{mode:'paper',side:'buy',mint:B,time:3,price:1,qty:5,fee:.1,at:{cap:9000}},{mode:'paper',side:'sell',mint:B,time:4,price:1.2,qty:5,fee:.1,reason:'profit'});
   assert.deepEqual(learnView({paper:b}).journal.rows.map(r=>r.why),['reached the +20% target','reached the +8% target']);
@@ -114,11 +114,11 @@ test('V6. Stop is not an outage, and without a SOL price nothing pretends to wor
   assert.match(feedLine({...f,up:true,noSol:true}),/^FEED DOWN.*SOL/);assert.match(picks(b,[row(A)],{...f,up:true,noSol:true}).why,/SOL price/);
   assert.match(src('runner.mjs'),/idle:!running/);assert.match(src('runner.mjs'),/noSol:/);
 });
-test('V7. the words on the cards: what opens real money, the $10 a day, the 10 minutes, the book in use',async()=>{
+test('V7. the words on the cards: what opens real money, the $61 a day, the 10 minutes, the book in use',async()=>{
   const {setupView}=await import('../setup.mjs'),{ruleOf}=await import('../serviceRules.mjs'),{smartEdit}=await import('../zone.mjs'),{portfolioView}=await import('../portfolio.mjs');
   const v=o=>setupView({running:true,ownerSet:true,pw:'ok',aiFrom:'server',jup:'ok',botWallet:'unset',tradingLive:false,gate:{ok:false,closes:60,net:-42},...o}),say=(rows,id)=>rows.find(r=>r.id===id).say;
   const r=v({practice:{closes:30,net:5,other:true}});assert.match(say(r,'trades'),/^30 /);assert.match(say(r,'real'),/old rules/);assert.doesNotMatch(say(r,'real'),/opens after/);assert.match(say(v({}),'real'),/opens after 200/);
-  assert.match(ruleOf('risk'),/-\$10 a day/);assert.match(smartEdit({on:false,list:[{}]},{on:true}).say,/10 minutes/);const off=smartEdit({on:true,list:[{}]},{on:false}).say;assert.match(off,/helps a coin/);
+  assert.match(ruleOf('risk'),/-\$61 a day/);assert.match(smartEdit({on:false,list:[{}]},{on:true}).say,/10 minutes/);const off=smartEdit({on:true,list:[{}]},{on:false}).say;assert.match(off,/helps a coin/);
   const p=src('deskpage.mjs');assert.doesNotMatch(p,/bought it in the last 5 minutes|\+20\/-8 = sell|of 200 to unlock real/);
   const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:1};assert.ok(Math.abs(portfolioView({paper:b}).position.takeProfit-1.08e-4)<1e-9);
 });

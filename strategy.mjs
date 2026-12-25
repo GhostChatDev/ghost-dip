@@ -234,9 +234,9 @@ export function lossBlocks(b,now=Date.now()){
 export function copyBuy(b,pos,lossUsd,r=RULES){
   rollover(b);
   const held=heldMints(b);
-  if(held.length>=r.hold||held.includes(pos.mint)||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<200))return false;
+  if(held.length>=r.hold||held.includes(pos.mint)||b.last===pos.mint||lossBlocks(b).has(pos.mint)||!(b.cash>=10&&b.cash<10000&&b.daily>-lossUsd&&b.daily<(r.dayGainUsd??200)))return false;
   // With no quote the price paid already has the 1% slippage in it, and paper() adds it again.
-  paper(seat(b),{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',RULES,pos.quotes??null);return true;
+  paper(seat(b),{mint:pos.mint,price:pos.price/1.01},'buy','rising momentum',pos.cost>0?{...r,stake:pos.cost,stakePct:1}:r,pos.quotes??null);return true; // the same money as the account paid, or all it has
 }
 // A buy may only use a price we know is at most 5 seconds old. Unknown age (DEX Screener) never counts as fresh.
 export const MAX_PRICE_AGE_MS=5000;
@@ -282,7 +282,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
     return 'Feed down: no new buys. Exits keep running.';
   }
-  if(opts.usd?b.halted||b.kill:liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-(r.dayLossUsd??2)&&b.daily<200))return 'Limit reached';
+  if(opts.usd?b.halted||b.kill:liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=10&&b.cash<10000&&b.daily>-(r.dayLossUsd??2)&&b.daily<(r.dayGainUsd??200)))return 'Limit reached';
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));

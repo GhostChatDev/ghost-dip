@@ -31,7 +31,7 @@ import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView,paperMoney} from './portfolio.mjs';
 import {createWide,moveUp,wideView,WIDE,TRADERS} from './wide.mjs';
 import {realGate,pageGate,sinceMove} from './lock.mjs';
-import {JUMP} from './bigrules.mjs';
+import {JUMP,PRACTICE_USD} from './bigrules.mjs';
 import {createBrain,brainView} from './brain.mjs';
 import {createMarket,bigRows,fairOffer} from './market.mjs';
 import {createFollow} from './follow.mjs';
@@ -53,7 +53,7 @@ fs.mkdirSync(dir,{recursive:true,mode:0o700});
 try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
 catch {console.error('Cannot lock worker. Check permissions and existing process before recovery.');process.exit(1);}
 process.on('exit',()=>fs.rmSync(lock,{force:true}));
-const initial=Number(env.PAPER_USD??(hosted?100:55)); // the hosted desk's paper account is $100
+const initial=Number(env.PAPER_USD??(hosted?PRACTICE_USD:55)); // the hosted desk's paper account is 10 SOL (bigrules.mjs)
 const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
   {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
 if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
@@ -68,7 +68,7 @@ if(!state.rules)state.rules=shadowBook(state.paper);
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the practice accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({jump:JUMP,ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,5),bid:q=>jupBid({mint:q.mint,price:q.price,usd:5,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
+const market=createMarket({jump:JUMP,ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
@@ -76,7 +76,8 @@ const wide=createWide({state,market,book:state.paper,news:mint=>brain.news(mint)
   calm:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:3)}); // Ghost Dip's practice account
 // What its models say about a coin (brain.mjs).
 const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>save()});
-if(hosted&&paperMoney(state,initial))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
+// The accounts that began with less get the difference once, as money paid in.
+if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
 state.usdc=usdcFresh(state.usdc??{});
 // state.bot = the USDC bot's own book (real money, its own server wallet). It is never mixed with the paper book.

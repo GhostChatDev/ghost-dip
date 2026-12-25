@@ -22,8 +22,9 @@ const make=(px,people,over={})=>{const f=market(px,people),state={paper:S.book(1
   const go=async(k=1.01,o={})=>{for(const m of Object.keys(px))px[m]*=k;const r=await scanBoth({b:state.paper,rules:S.PAPER,feed:f,dex:[],feedUp:true,paperSafety:true,wide,...over,...o});await (o.wide??wide).job;return r;};return {f,state,wide,go,b:state.wide.book};};
 
 test('W1. the new rules are the owner\'s; everything else is as the first paper account; real money and the first account are untouched',()=>{
-  const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,timeMs,exitCap,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,timeMs:e,exitCap:g,...paper}=S.PAPER;
-  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[11000,500000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[10,300000,600000,35000]);assert.ok(exitCap>1e8);
+  const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,dayGainUsd,timeMs,exitCap,stake,stakePct,hold,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,timeMs:e,exitCap:g,stake:h,stakePct:i,hold:j,...paper}=S.PAPER;
+  assert.deepEqual([stake,stakePct,hold,dayGainUsd,h,i,j],[61,1,2,1220,5,.1,3]);
+  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[11000,500000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[61,300000,600000,35000]);assert.ok(exitCap>1e8);
   assert.ok(Object.isFrozen(WIDE));assert.ok(!('dayLossUsd' in S.RULES)&&!('dayLossUsd' in S.PAPER));
 });
 test('W2. it buys coins the first account does not, with its own money, and the first account stays as it was',async()=>{
@@ -55,8 +56,8 @@ test('W5b. a scan of the first account never waits for the new one, and only one
   await go();await m.wide.job;await go();await new Promise(r=>setTimeout(r,5));assert.equal(n,1);assert.ok(m.wide.job);await go();await go();assert.equal(n,1);free({buy:{price:m.f.px[A]},sell:{price:m.f.px[A]}});await m.wide.job;assert.equal(m.wide.job,null);
 });
 test('W6. its own daily loss limit; the first account keeps its $2',async()=>{
-  const m=make({[A]:9e-5,[B]:9e-6});m.b.daily=-9;m.state.paper.daily=-2.5;await m.go();await m.go();assert.equal(heldOf(m.b).length,1);assert.equal(heldOf(m.state.paper).length,0);
-  const n=make({[A]:9e-5,[B]:9e-6});n.b.daily=-10;await n.go();await n.go();assert.equal(heldOf(n.b).length,0);assert.equal(heldOf(n.state.paper).length,1);
+  const m=make({[A]:9e-5,[B]:9e-6});m.b.daily=-60;m.state.paper.daily=-2.5;await m.go();await m.go();assert.equal(heldOf(m.b).length,1);assert.equal(heldOf(m.state.paper).length,0);
+  const n=make({[A]:9e-5,[B]:9e-6});n.b.daily=-61;await n.go();await n.go();assert.equal(heldOf(n.b).length,0);assert.equal(heldOf(n.state.paper).length,1);
 });
 test('W7. a fault in the new account never stops the first one',async()=>{
   const m=make({[B]:9e-6});m.wide.no=()=>{throw Error('x');};await m.go();await m.go();assert.equal(heldOf(m.state.paper).length,1);
