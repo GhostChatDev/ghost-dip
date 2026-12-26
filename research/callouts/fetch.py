@@ -26,6 +26,7 @@ if not os.path.exists(f):
         time.sleep(4)
     json.dump(rows,open(f,'w'));print('callouts',len(rows),'hours',round((max(r['t'] for r in rows)-min(r['t'] for r in rows))/36e5,1),flush=True)
 rows=json.load(open(f));coins=sorted({r['m'] for r in rows if 8e3<=r['cap']<=1e6 and not r['m'].startswith('9Dmmq')});random.Random(7).shuffle(coins);coins=coins[:300];json.dump(coins,open(OUT+'/coins.json','w'))
+small=sorted({r['m'] for r in rows if 5e3<=r['cap']<8e3 and not r['m'].startswith('9Dmmq')}-set(coins));random.Random(8).shuffle(small);coins+=small[:150]
 lo,hi=min(r['t'] for r in rows),max(r['t'] for r in rows)+900000
 for i,m in enumerate(coins):
     g=f'{OUT}/p/{m}.json'

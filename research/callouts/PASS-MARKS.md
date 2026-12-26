@@ -20,3 +20,6 @@ A pass on one day is a reason to go on with practice money, not proof.
 
 Changed at 18:50 UTC, before anything was scored: the 1-minute prices come from GMGN too, because GeckoTerminal refused most questions (9 of 300 coins
 in 20 minutes). The rules and the pass mark are the same.
+
+Added at 18:52 UTC, before anything was scored: the owner lowered the smallest coin to $5k. Up to 150 coins called at $5k to $8k are fetched too and scored
+apart ("First, $5k to $8k", "Crowd, $5k to $8k") with the same rules, costs and pass mark. The real cost of such small coins is not known: 5.3% is assumed.

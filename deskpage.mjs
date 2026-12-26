@@ -363,7 +363,7 @@ function drawCalls(f){
   $('callrows').replaceChildren(...f.rows.map(r=>row(r.name,count2(r.closed,'trade')+', '+r.wins+' won'+(verdict[r.verdict]||'')+(r.open.length?' · holds '+r.open.map(short).join(', '):''),pc(r.avg)+' a trade',r.net)));
   $('calldonehead').hidden=!f.done.length;
   $('calldone').replaceChildren(...f.done.map(x=>row(short(x.mint),x.who+' · '+when(x.out)+' · '+x.why,pc(x.pct),x.net)));
-  $('callnote').textContent='First call buys the first callout of a coin. Crowd buys when 3 different people call a coin within 5 minutes. Good callers buys when at least 3 in 10 of the last calls by that person doubled. The last account buys coins of the same size that nobody called: the others must beat it. They sell like Ghost Dip. An account passes only if it makes money after costs, also without its best 3 trades. This is a test and may lose. A callout can come after the price has run, and the caller may be selling. Practice money only: nothing is sent anywhere.';
+  $('callnote').textContent='All of them buy only coins worth $5k to $1M that pass the safety checks. First call buys the first callout of a coin. Crowd buys when 3 different people call a coin within 5 minutes. Good callers buys when at least 3 in 10 of the last calls by that person doubled. The last account buys coins of the same size that nobody called: the others must beat it. They sell like Ghost Dip. An account passes only if it makes money after costs, also without its best 3 trades. This is a test and may lose. A callout can come after the price has run, and the caller may be selling. Practice money only: nothing is sent anywhere.';
 }
 function draw(s){
   if(s.viewer==='public')return drawPrivate(s);

@@ -43,7 +43,7 @@ const WAITS='It waits for the GMGN key (GMGN_API_KEY in Render)';
 // 1 SOL of it, false when it costs too much, undefined when there is no room to ask now. on() = the bot runs on practice money.
 export function createCallouts({state,source,market,offer,on=()=>true,save=()=>{},pick=Math.random}){
   if(!source){if(state.callouts)state.callouts.why=WAITS;else state.callouts={why:WAITS};}
-  let asking=false,buying=false,askAt=-Infinity,rest=0;const signals=new Map(),looking=new Set(); // signals: coin -> {at, kinds}
+  let asking=false,buying=false,askAt=-Infinity,rest=0,noCallers=0;const signals=new Map(),looking=new Set(); // signals: coin -> {at, kinds}
   const S=()=>{let s=state.callouts;if(!s?.books){const books=Object.fromEntries(KINDS.map(k=>{const b=book(PRACTICE_USD);b.startCash=PRACTICE_USD;return [k,b];}));s=state.callouts={since:Date.now(),why:'',count:0,mints:0,last:0,heard:{},coins:{},callers:{},books};}return s;};
   const books=()=>source&&state.callouts?.books?KINDS.map(k=>({id:k,book:state.callouts.books[k],rules:CALL_RULES})):[];
   const free=k=>{const b=S().books[k];rollover(b);return !heldOf(b).length&&b.cash>=CALL_RULES.minBuy;};
@@ -63,8 +63,11 @@ export function createCallouts({state,source,market,offer,on=()=>true,save=()=>{
   async function judge(s,mint,who){
     let c=s.callers[who];
     if(!c||Date.now()-c.at>CALL.callerMs){
-      if(looking.has(who))return;looking.add(who);
-      try{const r=await source.caller(who);c=s.callers[who]={at:Date.now(),calls:r?.calls??0,hits:r?.hits??0};}catch(e){if(NO[e?.status]){s.why=NO[e.status];rest=Date.now()+5*MIN;}return;}finally{looking.delete(who);}
+      if(looking.has(who)||Date.now()<noCallers)return;looking.add(who);
+      try{const r=await source.caller(who);c=s.callers[who]={at:Date.now(),calls:r?.calls??0,hits:r?.hits??0};s.whyGood='';}
+      catch(e){ // too many questions: all of it rests. A key that may not ask this: only the good callers wait
+        if(e?.status===429){s.why=NO[429];rest=Date.now()+5*MIN;}else if(NO[e?.status]){s.whyGood='Good callers has to wait: GMGN does not tell this key how callers did';noCallers=Date.now()+30*MIN;}
+        return;}finally{looking.delete(who);}
     }
     if(c.calls>=CALL.minCalls&&c.hits/c.calls>=CALL.hit)signal(mint,'good');
   }
@@ -123,6 +126,6 @@ export function calloutsView(state,running){
     const l=lists[k],pct=l.map(t=>t.pct),avg=mean(pct),avgWo3=mean([...pct].sort((a,b)=>b-a).slice(3));
     return {id:k,name:NAMES[k],closed:l.length,wins:l.filter(t=>t.net>0).length,avg,avgWo3,net:l.reduce((n,t)=>n+t.net,0),open:heldMints(s.books[k]),
       verdict:k==='none'?null:l.length<CALL.need||days<CALL.days?'too few':avg>0&&avgWo3>0&&avg>(other??0)?'passing':'failing'};});
-  return {why:s.why,running:!!running,since:s.since,listening:Date.now()-s.since<CALL.warmMs,calls:s.count,coins:s.mints,need:CALL.need,days:CALL.days,stake:SOL_USD,rows,
+  return {why:[s.why,s.whyGood].filter(Boolean).join('. '),running:!!running,since:s.since,listening:Date.now()-s.since<CALL.warmMs,calls:s.count,coins:s.mints,need:CALL.need,days:CALL.days,stake:SOL_USD,rows,
     done:KINDS.flatMap(k=>lists[k].slice(-8).map(t=>({who:NAMES[k],mint:t.mint,out:t.out,net:t.net,pct:t.pct,why:t.why}))).sort((a,b)=>b.out-a.out).slice(0,8)};
 }

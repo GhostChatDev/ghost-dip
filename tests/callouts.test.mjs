@@ -50,7 +50,7 @@ test('O5. it starts by listening: no first call in the first hour, and nothing o
   const y=world(t);await y.start();y.feed=[call(A,{create_time:y.now()-CALL.freshMs-1000})];await y.sec(12);assert.deepEqual(y.held('first'),[]);
 });
 test('O6. the same safety checks: a bad coin, a wrong size, a dear offer or a broken row is not bought',async t=>{
-  for(const f of [x=>{x.bad[A]='its creator has sold';},x=>{x.px[A]=5e-6;},x=>{x.px[A]=2e-3;},x=>{x.cost=.9;},x=>{delete x.px[A];}]){const x=world(t);await x.start();f(x);x.feed=[call(A)];await x.sec(CALL.freshMs/1000+5);assert.deepEqual(x.held('first'),[]);}
+  for(const f of [x=>{x.bad[A]='its creator has sold';},x=>{x.px[A]=4.9e-6;},x=>{x.px[A]=2e-3;},x=>{x.cost=.9;},x=>{delete x.px[A];}]){const x=world(t);await x.start();f(x);x.feed=[call(A)];await x.sec(CALL.freshMs/1000+5);assert.deepEqual(x.held('first'),[]);}
   const x=world(t);await x.start();x.feed=[null,{},call('not a coin'),call(A,{create_time:'x'}),call(A,{ulid:5}),call(A,{call_wallet:'<b>'}),call(A,{chain:'bsc'})];await x.sec(12);assert.deepEqual(x.held('first'),[]);assert.equal(x.state.callouts.count,0);
 });
 test('O7. no room at Jupiter: it waits and buys when there is, but not after the callout went cold',async t=>{
@@ -90,6 +90,15 @@ test('O17. GMGN gets one question at a time, with a pause between: two at once i
   let busy=0,most=0;const at=[],api=async()=>{at.push(performance.now());busy++;most=Math.max(most,busy);await new Promise(r=>setTimeout(r,5));busy--;return {ok:true,json:async()=>({data:{}})};};
   const g=gmgnSource('KEY1',api,40);await Promise.all([g.feed(5),g.caller(w(1)),g.caller(w(2))]);assert.equal(most,1);for(let i=1;i<at.length;i++)assert.ok(at[i]-at[i-1]>=38,String(at[i]-at[i-1]));
   const x=world(t);await x.start();x.callers=new Proxy({},{get(){throw Object.assign(Error('no'),{status:429});}});x.feed=[call(A)];await x.sec(12);const n=x.asked;await x.sec(200);assert.ok(x.asked-n<=1,'asked '+(x.asked-n));
+});
+test('O18. a key that may not ask how callers did stops only "good callers"; the rest goes on, and the card says so',async t=>{
+  const x=world(t);await x.start();let n=0;x.callers=new Proxy({},{get(){n++;throw Object.assign(Error('no'),{status:401});}});x.feed=[call(A)];await x.sec(12);assert.deepEqual(x.held('first'),[A]);
+  const asked=x.asked;x.feed=[call(B,{call_wallet:w(2)}),call(D,{call_wallet:w(3)})];await x.sec(60);assert.ok(x.asked-asked>=5,'it goes on listening: '+(x.asked-asked));assert.equal(n,1,'and does not ask that again at once');assert.match(calloutsView(x.state,true).why,/Good callers.*wait/);
+  x.callers={[w(4)]:{calls:20,hits:9}};x.add(31*60000);x.feed=[call(D,{call_wallet:w(4)})];await x.sec(12);assert.deepEqual(x.held('good'),[D]);assert.equal(calloutsView(x.state,true).why,'');
+});
+test('O19. the smallest coin is $5k, for callouts too; the rules of a small one: 1 SOL, all sold at +8%, out at -8% or after 5 minutes',async t=>{
+  for(const [cap,buys] of [[5000,true],[5600,true],[4990,false]]){const x=world(t,{px:{[A]:cap/1e9}});await x.start();x.feed=[call(A)];await x.sec(CALL.freshMs/1000+5);assert.deepEqual(x.held('first'),buys?[A]:[],String(cap));
+    if(buys){assert.equal(heldOf(x.state.callouts.books.first)[0].cost,SOL_USD);x.px[A]=cap/1e9*1.01*1.081;assert.equal(await exitFromTrade(x.state.callouts.books.first,x.market,A,()=>true,CALL_RULES,true),'profit');assert.deepEqual(x.held('first'),[]);}}
 });
 test('O14. without a key nothing is asked or bought, and the card says what is missing',async()=>{
   const state={},c=createCallouts({state,source:null,market:{},offer:async()=>null,on:()=>true});await c.tick();assert.deepEqual(c.wanted(),[]);assert.deepEqual(c.books(),[]);assert.match(calloutsView(state,true).why,/GMGN key/);
