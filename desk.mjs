@@ -64,7 +64,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   else if(feed.idle)why='the bot is stopped: nothing is bought or sold';
   else if(feed.big&&feed.up&&feed.noSol)why='no SOL price yet: no new buys';
   else if(!feed.up)why='feed is down: no new buys';
-  else if(!(b.cash>=10))why='cash is below $10: no new buys';
+  else if(!(b.cash>=(r.minBuy??10)))why='cash is below $'+(r.minBuy??10)+': no new buys';
   else if(b.day===day()&&!(b.daily>-(r.dayLossUsd??2)))why='daily limit reached: no new buys today';
   else if(!best)why='no coin in the '+sizeOf(r)+' range right now';
   else if(!eligible(best,r))why=tag+failReason(best,r);

@@ -150,6 +150,7 @@ export function createTeam({st,ai,key,save=()=>{},on=()=>true,held,sold,facts,pi
       for(const p of open){
         let row=st.rows.find(r=>r.mint===p.mint&&r.at===p.time&&r.who===p.who);
         if(!row){const f=facts(p.mint,p.who);row={mint:p.mint,at:p.time,price:p.price,tp:p.tp??null,sl:p.sl??null,start:f?.start??null,...(p.who?{who:p.who}:{})};st.rows.push(row);if(st.rows.length>KEEP)st.rows.splice(0,st.rows.length-KEEP);save();}
+        else{row.tp=p.tp??row.tp;row.sl=p.sl??row.sl;} // after TP1 the rest has another stop and target
         const m=move(row,facts(p.mint,p.who)?.price);if(m!==null&&!(m<=row.best))row.best=m;
       }
       for(const row of st.rows)if(!row.done){const d=sold(row);if(d){row.done=d;lastLook.delete(keyOf(row));save();}else if(!open.some(p=>p.mint===row.mint&&p.time===row.at&&p.who===row.who)&&t-row.at>86400000)row.done={at:t,why:'not known'};}

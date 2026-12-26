@@ -64,7 +64,7 @@ function tipsOf(state,closed,groups){
     const x=spread(r.list),o=spread(g.rows.flatMap(q=>q===r?[]:q.list)),s=score(x.mean-o.mean,x.se2+o.se2);
     if(x.n>=GROUP_MIN&&o.n>=GROUP_MIN&&x.mean<0&&s<=-HINT)add('Coins '+(g.id==='cap'?'of ':'that were ')+r.name+' lost '+Math.abs(x.mean).toFixed(1)+'% a trade on average, clearly worse than the others ('+x.n+' trades). Maybe skip them.',s,x.n);
   }
-  const since=state.tests?.since;
+  const since=Math.max(state.tests?.since,state.big?.since??0); // the same days for both: the account's count started again with its new rules
   if(Number.isFinite(since)){
     const mine=closed.filter(t=>t.in>=since),own=spread(mine);
     for(const [name,b] of Object.entries(state.tests.books??{})){

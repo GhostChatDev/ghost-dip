@@ -15,6 +15,10 @@ import {scanPaper} from '../engine.mjs';
 import {TEST_BOOKS} from '../testbooks.mjs';
 import {createFalls,fallsView,FALL2} from '../falls.mjs';
 import {watchView} from '../watch.mjs';
+import {createTeam} from '../team.mjs';
+import {createBrain} from '../brain.mjs';
+import {picks} from '../desk.mjs';
+import {plainStatus} from '../plain.mjs';
 const {WIDE}=B,src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),near=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-9,(m??'')+' '+a+' is not '+b);
 const A='A'.repeat(44),E=1e-4; // the price paid
 const row=(price,o={})=>({mint:A,name:'T',cap:price*1e9,price,native:price/100,at:Date.now(),priceAt:Date.now(),source:'market',buys:30,sells:5,change:20,volume:4000,...o});
@@ -160,4 +164,31 @@ test('V1. a visitor sees that half of an open trade is taken, and nothing more a
 test('V2. the runner: bigger buys by the rule, the price offers at the size of the coin, and a half sale is saved',()=>{
   const r=src('runner.mjs');assert.match(r,/scanBoth\(\{b,rules:rulesNow\(state\)/);assert.match(r,/if\(said\|\|fills\(\)!==n\)save\(\);/);
   assert.match(r,/sizeUsd\(rulesNow\(state\),q\.cap\)/);assert.match(src('deskpage.mjs'),/\$\('watchcoins'\)[\s\S]{0,400}p\.half\?' · TP1 taken, half is still in':''/);
+});
+
+// Four faults a second reader found.
+test('R1. after TP1 the watcher is told the new stop and target of the rest, not those of the buy',async()=>{
+  let now=Date.now(),pos=[{mint:A,time:now,price:1,tp:8,sl:8}];const st={},asked=[];
+  const team=createTeam({st,ai:{spent:0,total:0,log:[],limit:10,day:S.day()},key:()=>'k',now:()=>now,held:()=>pos,sold:()=>null,facts:()=>({price:1.09,name:'x',start:{},now:{}}),
+    api:async(u,o)=>{asked.push(JSON.parse(o.body).messages.map(m=>m.content).join(' '));return {ok:true,json:async()=>({usage:{cost:.001},choices:[{finish_reason:'stop',message:{content:'{"act":"HOLD","why":"x","lesson":"l","verdict":"LIKE","score":50}'}}]})};}});
+  team.turn();assert.deepEqual([st.rows[0].tp,st.rows[0].sl],[8,8]);
+  pos=[{...pos[0],tp:16,sl:0}];const tickle=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));};
+  for(let i=0;i<30;i++){now+=1000;team.turn();await tickle();}
+  assert.deepEqual([st.rows[0].tp,st.rows[0].sl],[16,0]);const watch=asked.filter(x=>x.includes('"targetPct"'));
+  assert.ok(watch.length,'the watcher was asked');for(const x of watch){assert.match(x,/"targetPct":16/);assert.match(x,/"stopPct":0/);}
+});
+test('R2. with less than 1 SOL of practice money no AI is asked about a coin, and the desk says why',()=>{
+  const q={...row(9e-5),priceAt:Date.now()},market={quotes:()=>[q],quote:()=>q,status:()=>({up:true}),safetyOf:()=>({verdict:null}),traders:()=>25};
+  const next=cash=>createBrain({state:{paper:S.book(cash)},market}).next();
+  assert.equal(next(100),A,'with the money it asks');assert.equal(next(40),null);
+  assert.match(picks({...S.book(40),rules:WIDE},[q],{up:true,big:true,mints:1}).why,/cash is below \$61/);
+});
+test('R3. a test book is compared with the account over the same time only',()=>{
+  const T=1e6,pair=(t,pct)=>[{mode:'paper',side:'buy',mint:A,time:t,price:1,qty:10,fee:0,at:{cap:9e4}},{mode:'paper',side:'sell',mint:A,time:t+1,price:1+pct/100,qty:10,fee:0,reason:'time'}];
+  const since=Array.from({length:60},(_,i)=>pair(T+1000+i*10,i%2?2:-2)).flat(),before=Array.from({length:30},(_,i)=>pair(1000+i*10,6)).flat();
+  const state={paper:{...S.book(100),log:since},tests:{since:500,aiFrom:0,books:{'+30/-10':{...S.book(100),log:[...before,...since]}}},big:{v:4,since:T,jumpFrom:T,first:500}};
+  assert.ok(!learnView(state).learned.tips.some(t=>/\+30%/.test(t.text)),'the same trades since the change: no better');
+});
+test('R4. the status box says in words that the rest was sold at the buy price',()=>{
+  assert.match(plainStatus({running:true,message:'Sell on trade: even'}),/just sold the rest at the buy price/);
 });

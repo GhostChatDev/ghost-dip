@@ -27,6 +27,7 @@ export function plainStatus({running=false,message='',aiWhy='',asking=false,rule
   else if(/^Scanning/.test(m))t='Looking for coins.';
   else if(/^Buy: /.test(m))t='It just bought a coin.';
   else if(/^Sell(?: on trade)?: TP1$/.test(m))t='It just sold half (TP1).';
+  else if(/^Sell(?: on trade)?: even$/.test(m))t='It just sold the rest at the buy price.';
   else if(/^Sell(?: on trade)?: /.test(m))t='It just sold: '+m.replace(/^Sell(?: on trade)?: /,'')+'.';
   else t=sentence(m);
   return 'Running. '+t+(m.includes(aiWhy)&&aiWhy?'':ai);

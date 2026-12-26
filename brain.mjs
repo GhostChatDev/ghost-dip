@@ -17,7 +17,7 @@ export function createBrain({state,market,save=()=>{},on=()=>true,now=()=>Date.n
   const st=state.agent??={since:now(),picks:[],warned:{},noes:0},book=()=>state.paper,selling=new Map(),line=new Map();
   const last=mint=>st.picks.findLast(p=>p.mint===mint),price=mint=>market?.quote(mint)?.price,age=t=>now()-t;
   const warned=mint=>age(st.warned[mint]??-Infinity)<=WARNED;
-  const free=b=>heldOf(b).length<WIDE.hold&&!(b.daily<=-WIDE.dayLossUsd)&&b.cash>=10;
+  const free=b=>heldOf(b).length<WIDE.hold&&!(b.daily<=-WIDE.dayLossUsd)&&b.cash>=(WIDE.minBuy??10); // no question about a coin it could not buy
   // Could it buy this coin now?
   const fits=q=>!!q&&eligible(q,WIDE)&&safety(market.safetyOf(q.mint)).ok&&market.traders(q.mint)>=TRADERS;
   const open=q=>{const b=book();return free(b)&&q.mint!==b.last&&!heldMints(b).includes(q.mint)&&!lossBlocks(b)?.has(q.mint)&&!warned(q.mint);};
