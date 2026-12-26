@@ -35,7 +35,7 @@ export async function bigRows(mints,api=(...a)=>fetch(...a)){
 // offer(q) = Jupiter's offer to buy and to sell a few dollars of it (2 questions), bid(q) = what a sale pays (1 question).
 // jump = how many percent it must have gone up in 2 minutes before it may be bought (0 = no such rule).
 export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=()=>true,held=()=>[],main=held,seek=()=>true,waiting=()=>false,followed=()=>0,wanted=()=>[],onPrice=()=>{}}){
-  const coins=new Map();let listAt=-Infinity,infoAt=-Infinity,priceAt=-Infinity,okAt=0,turn=0,asking=false,pricing=false;
+  const coins=new Map(),listed=new Map();let listAt=-Infinity,infoAt=-Infinity,priceAt=-Infinity,okAt=0,turn=0,asking=false,pricing=false;
   const looks=[]; // when a live price was asked and with how many questions (n): at most 10 in 10 seconds, that is half of the 20 offers Jupiter gives a server without a key
   const slot=m=>{let c=coins.get(m);if(!c)coins.set(m,c={seen:Date.now()});return c;};
   const past=(c,k,t,p)=>{const l=(c.past??={})[k]??=[];l.push([t,p]);if(l.length>40)l.shift();}; // the last prices, for rise()
@@ -44,6 +44,7 @@ export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=(
     const t=Date.now();
     for(const x of Array.isArray(rows)?rows:[]){
       if(typeof x?.id!=='string'||x.decimals!==6)continue; // the price offers count with 6 decimals
+      if(all&&x.audit?.mintAuthorityDisabled===true&&x.audit?.freezeAuthorityDisabled===true)listed.set(x.id,t); // for the pool practice, any size
       const cap=num(x.mcap)??0;if(!coins.has(x.id)&&(!all||cap<NEAR[0]||cap>NEAR[1]))continue;
       const s=x.stats5m??{},a=x.audit??{},c=slot(x.id);if(all)c.seen=t; // only a list keeps a coin here
       c.info={at:t,cap,price:num(x.usdPrice),name:typeof x.name==='string'?x.name.slice(0,60):'',liq:num(x.liquidity),pool:!!(x.graduatedAt||x.graduatedPool),traders:num(s.numTraders)??0,more:num(s.numNetBuyers),jump:num(s.liquidityChange),holders:num(x.holderCount),top:num(a.topHoldersPercentage),
@@ -97,6 +98,9 @@ export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=(
     const copy=ms=>{const keep=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)+2*Math.max(0,waits),m=due(copies,ms).find(x=>!list.includes(x));if(m&&spare>=cost(m)&&list.length<2&&left-cost(m)>=keep){list.push(m);left-=cost(m);spare-=cost(m);}};
     // Second prices first. Then 10 seconds for the copies and 20 seconds for new coins, in turn. With no new coin in sight the copies go every 8 seconds.
     more.filter(half).forEach(start);
+    // A coin of the copies that has waited half a minute goes before anything new, whatever the turn: with steady timing it could wait for minutes.
+    const late=due(copies,30000).find(x=>!list.includes(x));
+    if(late&&list.length<2&&spare>=cost(late)&&left-cost(late)>=Math.max(0,share-used(x=>x.kind==='own')-list.filter(m=>own.includes(m)).length)){list.push(late);left-=cost(late);spare-=cost(late);}
     if(!more.length&&!waits)copy(8000);else if(Math.floor(t/10000)%3===0){copy(12000);copy(12000);}
     more.filter(m=>!half(m)).forEach(start);
     await Promise.all(list.map(async m=>{
@@ -147,6 +151,8 @@ export function createMarket({jump=0,ask,dex,offer=async()=>null,bid=null,room=(
     // Once a second. Nothing waits for it.
     round:(size=WIDE)=>Promise.all([find(),price().then(()=>look(size))]),
     rise,quote,quotes:()=>[...coins.keys()].map(quote).filter(Boolean),trades:()=>[],
+    // The coins of any size whose supply cannot grow and that cannot be frozen, as the lists showed them lately: the pool practice (pools.mjs).
+    safe(){for(const [m,t] of listed)if(Date.now()-t>KEEP_MS)listed.delete(m);return [...listed.keys()];},
     traders:m=>{const i=coins.get(m)?.info;return i&&Date.now()-i.at<=OLD_MS?i.traders:null;},
     safetyOf:m=>({verdict:why(m),...(quote(m)&&coins.get(m).low>=2?{exit:'liquidity is gone'}:{})}),
     status:()=>({up:Date.now()-okAt<25000,big:true,mints:[...coins.keys()].filter(row).length,lastMsgAt:okAt,why}),

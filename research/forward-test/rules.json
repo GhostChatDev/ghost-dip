@@ -1,0 +1,6 @@
+[
+ {"name":"A dip, then +30% or 30% under the top","entry":"dip","window_min":240,"drop":0.20,"min_age_h":null,"target":0.30,"stop":0,"trail":0.30,"hold_min":14400},
+ {"name":"B dip, then +30% or -30%","entry":"dip","window_min":240,"drop":0.20,"min_age_h":null,"target":0.30,"stop":0.30,"trail":0,"hold_min":4320},
+ {"name":"C old coin crash, then +8%","entry":"crash","window_min":60,"drop":0.15,"min_age_h":168,"target":0.08,"stop":0.50,"trail":0,"hold_min":4320},
+ {"name":"D dip with a volume burst","entry":"dip_volume","window_min":1440,"drop":0.20,"volume_times":4,"min_age_h":null,"target":0.30,"stop":0.30,"trail":0,"hold_min":4320}
+]
