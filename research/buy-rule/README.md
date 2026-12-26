@@ -22,3 +22,6 @@ The owner's 2.55% rule on all coins: 1,580 trades, -5.74% each. The rule of toda
 Buy a coin of $10k to $100k when a minute closes above the highest price of the 15 minutes before it. Sell all at +50%, at -20%, or after 1 hour. The rest as above ($500 in 5 minutes, next
 minute, costs, an hour of rest after a loss). It counts only without hindsight: buying after the first callout of the coin. PASS: 50 trades or more, average above 0 after costs, above 0
 without the best 3. Then it must also hold on the coins recorded since 20:53 UTC. Shown beside it: the same coins and sale, bought at any minute with $500 traded, to see if the new high helps.
+
+**Result: FAILED.** Without hindsight 529 trades, -8.44% each, 24% up, -8.75% without the best 3: 79 reached +50%, 292 were stopped at -20%, 158 ended after the hour. Bought at any minute, the
+same coins lost -7.50%, so the new high did not help. Both $10k to $30k (-8.55%) and $30k to $100k (-8.26%) lost.
