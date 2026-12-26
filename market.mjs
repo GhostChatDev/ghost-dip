@@ -1,4 +1,4 @@
-// The coins for the practice account and its copies (wide.mjs, brain.mjs): $8k to $1M, with any liquidity, chosen by the owner on 2026-12-26.
+// The coins for the practice account and its copies (wide.mjs, brain.mjs): $5k to $1M, with any liquidity, chosen by the owner on 2026-12-26.
 // Most of them come from pump.fun; Jupiter's lists have them, also before they get a pool.
 // It answers the same questions as the live feed (quotes, quote, safetyOf, status), so the same engine buys and sells. Paper only.
 // Jupiter's public lists find the coins and say how the pool and the buyers changed; DEX Screener tells what is in the pool and who trades,
@@ -8,18 +8,20 @@ import {JUMP_MS,TRADERS,WIDE} from './bigrules.mjs';
 import {eligible,request,valid} from './strategy.mjs';
 export const CROWD=5,GONE=500; // more buyers than sellers by this many; a pool with less than this many dollars is empty
 const LISTS=['toptraded/5m','toptraded/1h','toptrending/5m','toporganicscore/5m','toptrending/1h'],API='https://api.jup.ag/tokens/v2/';
-const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,NEAR=[6000,WIDE.capMax*1.2]; // a little around the sizes, so a price is there when a coin gets in
+const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,NEAR=[4000,WIDE.capMax*1.2]; // a little around the sizes, so a price is there when a coin gets in
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 const FAIR=.97,DEAR_MS=60000; // there and back may cost 3%; a coin that costs more twice in a row is asked again only after a minute
-// Jupiter's lists of popular coins start far above $8k. The live link (feed.mjs) sees every new pump coin as it trades: these of them are
+// Jupiter's lists of popular coins start far above $5k. The live link (feed.mjs) sees every new pump coin as it trades: these of them are
 // worth a look. A coin whose creator sold is left out, and never bought (dumped).
 export const dumped=(feed,m)=>{if(!feed)return false;const s=feed.safetyOf(m);return feed.births().get(m)?.sold===true||s?.creatorSold===true||s?.moved===true;};
 export const newcomers=coins=>coins.filter(c=>c.cap>=NEAR[0]&&c.cap<=NEAR[1]&&c.buys>=8&&c.buys>=c.sells&&c.creatorSold!==true).sort((a,b)=>b.buys-a.buys).slice(0,30).map(c=>c.mint);
 
 // A price offer counts only when it is within 4% of the price seen (over = how far above it may be, for a book that buys a rising coin) and there and back costs at most 3% (it was 5% until the first two trades lost 14% each).
-export function fairOffer(q,o,over=.04){
+// How much of the money must come back when a coin is bought and sold straight away: the rules may allow more loss on a small one.
+export const fairFor=(rules,cap)=>cap<=rules.splitOver?rules.smallFair??FAIR:FAIR;
+export function fairOffer(q,o,over=.04,fair=FAIR){
   const b=o?.buy?.price,s=o?.sell?.price;
-  return b>0&&s>0&&b/q.price-1>=-.04&&b/q.price-1<=over&&s/b>=FAIR?o:null;
+  return b>0&&s>0&&b/q.price-1>=-.04&&b/q.price-1<=over&&s/b>=fair?o:null;
 }
 const SOL='So11111111111111111111111111111111111111112';
 // DEX Screener's rows of up to 30 coins, one for each: the pool with the most money in it. The curve a coin left behind keeps an old price, and
@@ -114,7 +116,7 @@ export function createMarket({jump=0,found=()=>[],sold=()=>false,ask,dex,offer=a
       try{if(n===1){s=await bid(q);b=s/c.skim*(2-c.skim);}else{const o=await offer(q);b=o?.buy?.price;s=o?.sell?.price;}}catch{/* no offer */}finally{if(c.asked===t)c.asked=null;}
       const now=Date.now();
       if(now-t>WAIT_MS||!(b>0&&s>0&&s/b>=.85)||!(b/q.price<3&&b/q.price>1/3)){c.looks=0;return;}
-      const mid=(b+s)/2;if(n===2){c.skim=s/mid;c.costly=s/b<FAIR?(c.costly??0)+1:0;c.dear=c.costly>=2?now:-Infinity;} // how far a sale is under the middle, so that one question is enough the next time
+      const mid=(b+s)/2;if(n===2){c.skim=s/mid;c.costly=s/b<fairFor(size,q.cap)?(c.costly??0)+1:0;c.dear=c.costly>=2?now:-Infinity;} // how far a sale is under the middle, so that one question is enough the next time
       c.looks=c.live&&now-c.live.at<12000?(c.looks??0)+1:1;c.live={price:mid,sell:s,at:now};past(c,'live',now,mid);
       (c.line??=[]).push(mid);if(c.line.length>60)c.line.shift();if(all.includes(m))await onPrice(m);
     }));
@@ -158,6 +160,8 @@ export function createMarket({jump=0,found=()=>[],sold=()=>false,ask,dex,offer=a
     rise,quote,quotes:()=>[...coins.keys()].map(quote).filter(Boolean),trades:()=>[],
     // The coins of any size whose supply cannot grow and that cannot be frozen, as the lists showed them lately: the pool practice (pools.mjs).
     safe(){for(const [m,t] of listed)if(Date.now()-t>KEEP_MS)listed.delete(m);return [...listed.keys()];},
+    // Why a coin is not safe to buy, whoever wants it, or null: the checks of stop() without those on how busy it is (callouts.mjs).
+    basic(m){const c=coins.get(m),i=c?.info;if(!i||!row(m))return 'not known';return Date.now()-i.at>OLD_MS?'its numbers are too old':sold(m)?'its creator has sold':c.low>0?'almost nothing in its pool':!i.mint?'more of it can be printed':!i.freeze?'it can be frozen':!(i.top!==null&&i.top<=50)?'few wallets own most of it':null;},
     traders:m=>{const i=coins.get(m)?.info;return i&&Date.now()-i.at<=OLD_MS?i.traders:null;},
     safetyOf:m=>({verdict:why(m),...(quote(m)&&coins.get(m).low>=2?{exit:'liquidity is gone'}:{})}),
     status:()=>({up:Date.now()-okAt<25000,big:true,mints:[...coins.keys()].filter(row).length,lastMsgAt:okAt,why}),

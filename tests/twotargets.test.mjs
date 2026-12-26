@@ -87,7 +87,7 @@ test('T9. a small coin, $60k or less when bought, is sold all at once at +8% (th
 });
 
 test('S1. coins up to $1M, 1 SOL a buy; once proven $60k gets 2 SOL and $250k 3 SOL; real money is as before',()=>{
-  assert.deepEqual([WIDE.capMax,WIDE.stake,WIDE.takeProfitPct,WIDE.tp2Pct,WIDE.stopLossPct,B.GROW.after,B.SIZE_SAY],[1e6,61,8,16,8,50,'$8k to $1M']);
+  assert.deepEqual([WIDE.capMax,WIDE.stake,WIDE.takeProfitPct,WIDE.tp2Pct,WIDE.stopLossPct,B.GROW.after,B.SIZE_SAY],[1e6,61,8,16,8,50,'$5k to $1M']);
   const size=(r,cap)=>S.sizeUsd(r,cap);
   assert.deepEqual([9000,6e4,60001,2.5e5,250001,1e6].map(c=>size(WIDE,c)),[61,61,61,61,61,61]);
   assert.deepEqual([9000,6e4,60001,2.5e5,250001,1e6].map(c=>size(B.GROWN,c)),[61,61,122,122,183,183]);
@@ -125,7 +125,7 @@ test('P2. the count starts again for these rules, once; the money, the trades an
 });
 test('P3. the card says the two targets, the range and how far the bigger buys are',()=>{
   const state={paper:S.book(100)};W.moveUp(state,1);let v=W.wideView(state);
-  assert.match(v.rules.now,/\$8k to \$1M/);assert.match(v.rules.now,/up to \$60k sell all at \+8%/);assert.match(v.rules.now,/TP1 half at \+8%/);assert.match(v.rules.now,/TP2 the rest at \+16%/);
+  assert.match(v.rules.now,/\$5k to \$1M/);assert.match(v.rules.now,/up to \$60k sell all at \+8%/);assert.match(v.rules.now,/TP1 half at \+8%/);assert.match(v.rules.now,/TP2 the rest at \+16%/);
   assert.match(v.rules.sizes,/Each buy is 1 SOL/);assert.match(v.rules.sizes,/0 of 50/);
   state.paper.log=trades(50,1,10);v=W.wideView(state);assert.match(v.rules.sizes,/2 SOL above \$60k and 3 SOL above \$250k/);
 });

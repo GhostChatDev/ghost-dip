@@ -88,8 +88,8 @@ test('K8. Sign out leaves nothing of the owner in the page or in the browser: no
 test('K9. Sign out leaves nothing of the practices in the page: no total, no coin, no bet',()=>{
   const p=visit(),open=[{coin:'ZZA',mint:'ZZA',at:1,since:1,src:'pool',half:true,value:9,fees:1,price:1,cost:1,net:7,pct:9,perDay:.01}],done=[{coin:'ZZB',mint:'ZZB',at:1,in:1,out:2,why:'ZZC',half:true,fees:1,price:1,cost:1,net:7,pct:9}];
   const bets={since:1,stake:61,running:true,coins:987654,can:3,n:31,wins:20,net:4321.5,avg:1,avgWo3:.5,other:.1,need:30,verdict:'passing',tp1:3,tp2:2,open,done};
-  const page=()=>JSON.stringify([...p.els.values()]),of=['pool','fall','fall2','new'];
-  p.draw({...OWNER,falls:bets,falls2:bets,newcoins:{...bets,day:1,next:[{coin:'ZZD',at:3}]},pools:{start:244,value:251.5,net:4321.5,fees:4,price:5,costs:1.5,since:1,closed:1,tp1:1,tp2:1,running:true,open,done}});
+  const page=()=>JSON.stringify([...p.els.values()]),of=['pool','fall','fall2','new','call'];
+  p.draw({...OWNER,callouts:{why:'',running:true,calls:987654,coins:3,need:100,days:7,stake:61,rows:[{id:'first',name:'ZZA',closed:3,wins:1,avg:1,net:4321.5,open:['ZZA'],verdict:'too few'}],done:[{who:'First call',mint:'ZZB',out:2,net:7,pct:9,why:'ZZC'}]},falls:bets,falls2:bets,newcoins:{...bets,day:1,next:[{coin:'ZZD',at:3}]},pools:{start:244,value:251.5,net:4321.5,fees:4,price:5,costs:1.5,since:1,closed:1,tp1:1,tp2:1,running:true,open,done}});
   for(const c of of){assert.match(p.$(c+'net').textContent,/4,?321/,c);assert.match(JSON.stringify([p.$(c+'rows'),p.$(c+'done')]),/ZZA[\s\S]*ZZB/,c);assert.ok(p.$(c+'say').textContent&&p.$(c+'note').textContent,c);}assert.match(page(),/ZZD/);
   p.forget();p.draw({viewer:'public',wc:null});assert.doesNotMatch(page(),/ZZ|4,?321|987,?654/);
   for(const c of of)for(const x of ['net','say','rows','done','note'])assert.equal(p.$(c+x).textContent,'',c+x);

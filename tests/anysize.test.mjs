@@ -1,4 +1,4 @@
-// The owner's choice of 2026-12-25: the size of the coin is the target ($8k to $1M since 2026-12-26), no limit on the liquidity, and X news before a buy. Paper only.
+// The owner's choice of 2026-12-25: the size of the coin is the target ($5k to $1M since 2026-12-26), no limit on the liquidity, and X news before a buy. Paper only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -23,9 +23,9 @@ function world(t,{i={},p={},held=[]}={}){
 }
 const trade=(b,mint,cap,win,time)=>b.log.push({mode:'paper',side:'buy',mint,time,price:1,qty:5,fee:.1,at:{cap}},{mode:'paper',side:'sell',mint,time:time+1,price:win?1.5:.8,qty:5,fee:.1,reason:'time'});
 
-test('N1. coins from $8k to $1M can be bought, whatever is in the pool and without a jump of it',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax],[8000,1000000]);
-  for(const cap of [11500,45000,4.9e5,9.9e5]){const o={mcap:cap,usdPrice:cap/1e9},w=world(t,{i:o,p:{cap,price:cap/1e9,liq:900}});await w.sec(25);assert.equal(w.why(),null,String(cap));assert.ok(S.eligible(w.m.quote(A),WIDE));}
+test('N1. coins from $5k to $1M can be bought, whatever is in the pool and without a jump of it',async t=>{
+  assert.deepEqual([WIDE.capMin,WIDE.capMax],[5000,1000000]);assert.equal(S.RULES.capMin,8000,'real money keeps its own');
+  for(const cap of [5100,11500,45000,4.9e5,9.9e5]){const o={mcap:cap,usdPrice:cap/1e9},w=world(t,{i:o,p:{cap,price:cap/1e9,liq:900}});await w.sec(25);assert.equal(w.why(),null,String(cap));assert.ok(S.eligible(w.m.quote(A),WIDE));assert.equal(S.eligible({...w.m.quote(A),cap:4999},WIDE),false);}
   const w=world(t,{i:{stats5m:{numNetBuyers:2}}});await w.sec(25);assert.match(w.why(),/more buyers than sellers/);
 });
 test('N2. a small pool is not "gone": only a pool that lost most of its money sells the coin',async t=>{
@@ -55,8 +55,8 @@ test('N6. what we learned has the new sizes, and says why it sold by the rules o
   const v=learnView(state);assert.deepEqual(v.journal.rows.map(r=>r.why),['5 minutes were over','5 minutes were over','10 minutes were over']);assert.deepEqual(v.learned.groups.find(g=>g.id==='cap').rows.map(r=>r.name),['$11k to $30k','$300k to $500k']);
 });
 test('N7. no text speaks of the old size, the liquidity limit or a jump any more',()=>{
-  assert.match(ruleOf('scan'),/\$8k–1M/);for(const f of ['deskpage.mjs','serviceRules.mjs','wide.mjs','team.mjs','autopilot.mjs','RENDER.md'])assert.doesNotMatch(src(f),/\$60k|\$300k|\$20k|liquidity (is )?jumping/,f);
-  const state={paper:S.book(100)};moveUp(state,1);assert.match(wideView(state).rules.now,/\$8k to \$1M/);assert.match(wideView(state).rules.now,/any liquidity/);
+  assert.match(ruleOf('scan'),/\$5k–1M/);for(const f of ['deskpage.mjs','serviceRules.mjs','wide.mjs','team.mjs','autopilot.mjs','RENDER.md'])assert.doesNotMatch(src(f),/\$60k|\$300k|\$20k|liquidity (is )?jumping/,f);
+  const state={paper:S.book(100)};moveUp(state,1);assert.match(wideView(state).rules.now,/\$5k to \$1M/);assert.match(wideView(state).rules.now,/any liquidity/);
 });
 test('N11. one dear X search rests X for an hour, not for the whole day; the day limit stays',async t=>{
   const real=Date.now;let now=Date.parse('2026-12-25T02:00:00Z');Date.now=()=>now;t.after(()=>{Date.now=real;});const st={},ai={spent:0,total:0,log:[],limit:10,day:S.day()},sent=[];let open=[];
