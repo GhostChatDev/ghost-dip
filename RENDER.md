@@ -28,22 +28,23 @@ Leaving the page, and restarts:
 - Only an AI key typed on the desk is not saved: it works, but a restart of the server forgets it. Put it in Render as `OPENROUTER_API_KEY` once and it stays. Quotes or spaces around it do no harm.
 
 The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
-- Your rules decide. A buy waits 15 seconds at most for the votes (below), and not at all when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
-- News analyses each coin right after it was bought and looks up its exact address on X. X is paid for each post that is read, and OpenRouter offers no cap on that. So there is one X search a coin, none in the last fifth of the day's money, and none for an hour after one that cost more than $0.25. A cheap web search is used then.
-- Watcher looks at each open trade every 15 seconds (HOLD or SELL) and writes one lesson when it is over.
-- Autopilot: after every 10 finished trades, at most 6 times a day, it writes a short plan from the counted results. All parts use it in their next questions, and the desk shows how the trades went since.
+- A buy waits 15 seconds at most for the Trader (below), and not at all when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
+- Nobody searches the web or X.
+- Autopilot: after every 10 finished trades, at most 6 times a day, the Reviewer writes a short plan from the counted results. The Trader and the Advisor get it with their next questions, and the desk shows how the trades went since.
 - None of it changes a rule or a limit, or touches real money. It shares the daily limit above.
 
 Ghost Dip is one agent with one practice account (paper only). It buys coins with a market cap of $5k to $1M, most of them from pump.fun, that jump: up 15% or more in 2 minutes. It finds them in Jupiter's lists and, for new and small ones, among the busy coins its live link sees. A coin that costs too much to buy and sell back is not bought (the limits are below). There is no limit on the liquidity. It needs 15 buys and 20 different traders in 5 minutes, 1.5 buys for each sell, and at least 5 more buyers than sellers or a buy by a wallet you follow in the last 10 minutes. It never buys a coin that can be printed or frozen or that few wallets own. A coin worth up to $60,000 is left out if buying and selling it straight back loses over 7%, a bigger one over 3%. A coin worth $60,000 or less when bought is sold all at once at +8%. A bigger one is sold in two steps: half at +8% (TP1), the rest at +16% (TP2) or back at the buy price. Before that it sells all at -8%. It also sells after 5 minutes, or when the liquidity is suddenly gone. It has 10 SOL ($610) of practice money and puts 1 SOL ($61) a trade, at what SOL was worth on 2026-12-25. Once 50 finished trades with these rules have made money in total, a coin over $60,000 gets 2 SOL and one over $250,000 3 SOL, until the total is no longer above zero. It holds 2 coins at most and stops for the day after losing 1 SOL ($61). A stop costs more than 8% in the end, because of the fees, the gap between buying and selling, and the seconds between two prices: in very small coins it can be 15% and more. These rules are a test and may lose.
 
 The callout practice stands apart from it: practice accounts that buy coins people call out on GMGN, and one that buys uncalled coins to compare. It starts when `GMGN_API_KEY` is set in the Render dashboard. Make that key on GMGN with trading switched off. Practice money only.
 
-Six parts work together in it, each an AI with one job:
-- Before a buy Buying, Crowd, Risk and Timing vote at the same moment, each on the one thing it is named after. They see numbers only. Half of the votes is enough. After 5 coins in a row with a no it takes the next one anyway, so there is something to learn from.
-- Right after a buy News looks the coin up on X. Posts that warn about it sell the coin and keep it out for 30 minutes. The search takes up to a minute, too long to wait for in a sudden jump.
-- When Watcher says SELL, Crowd is asked too. Only when both say it the coin is sold.
+**New small-coin buys are switched off** since 26 December 2026 (`SMALL_BUYS` is `off` in `render.yaml`), because every rule tested on real prices lost money. Coins it still holds are sold by the rules. To switch the buying on again: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `on`, save.
+
+Three parts work together in it, each a quick AI with one job. They see numbers only:
+- The Trader alone decides if a coin is bought. Its no is a no. It looks at every open trade each 5 seconds, and its SELL sells.
+- The Advisor is asked at the same moment as the Trader, so nothing waits for it. It decides only when the Trader does not answer.
+- The Reviewer writes one lesson after each trade, and the plan. It cannot buy or sell.
 - Without a key, without money for questions or without answers the rules trade alone.
-- The "Ghost Dip" card shows every vote and, after enough trades, which part was right.
+- The "Ghost Dip" card shows every decision and, after enough trades, if it was right.
 
 When the rules change, the count to 200 starts again. Your money and trades stay, and the accounts it replaces are saved.
 

@@ -42,6 +42,9 @@ services:
       # Without it (or "strict") a paper buy waits for five yes answers from the AI, and new coins are gone by then. Real money never uses this.
       - key: AI_PAPER
         value: "team"
+      # New small-coin buys of the practice account. off since 26 December 2026: every rule tested lost money. "on" switches them back on.
+      - key: SMALL_BUYS
+        value: "off"
       # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
       - key: JUPITER_API_KEY
         sync: false

@@ -1,4 +1,4 @@
-// The AI team on paper: the rules buy at once, Grok researches, DeepSeek watches. Advice only.
+// The AI team on paper: the Trader decides and watches, the Reviewer writes the lessons (tests/fastmodels.test.mjs holds who may do what).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,42 +11,43 @@ import {plainStatus} from '../plain.mjs';
 import {b58encode} from '../pumplogs.mjs';
 const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),A=b58encode(Buffer.alloc(32,7)),C=b58encode(Buffer.alloc(32,9)),tickle=()=>new Promise(r=>setTimeout(r,5));
 const reply=(o,cost=.004)=>({ok:true,json:async()=>({usage:{cost,prompt_tokens:9,completion_tokens:9},choices:[{finish_reason:'stop',message:{content:typeof o==='string'?o:JSON.stringify(o)}}]})});
+const choice=(c,p=.8)=>({ok:true,json:async()=>({usage:{cost:.00003},answers:{act:{choice:c,probabilities:{[c]:p}}}})});
 const setup=(over={})=>{
   const o={t:Date.now(),pos:[],done:null,price:1,sent:[],proof:[],ai:{spent:0,total:0,log:[],limit:5,day:aiDay()},st:{},on:true,key:'k',...over};
-  o.api=over.api??(async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.model.includes('grok')?reply({verdict:'AVOID',score:20,why:'Few wallets'}):b.messages[0].content.includes('lesson')?reply({lesson:'It fell when buying stopped.'},.00002):reply({act:o.act??'HOLD',why:'steady'},.00002);});
+  o.api=over.api??(async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.questions?choice(o.advice??'HOLD'):b.messages[0].content.includes('"lesson"')?reply({lesson:'It fell when buying stopped.'},.00002):reply({act:o.act??'HOLD',why:'steady'},.00002);});
   o.team=createTeam({st:o.st,ai:o.ai,key:()=>o.key,on:()=>o.on,held:()=>o.pos,sold:()=>o.done,facts:()=>({price:o.price,name:'Coin',start:{cap:9000,buys:30},now:{buys30:3}}),answered:x=>o.proof.push(x),api:(...a)=>o.api(...a),now:()=>o.t});
   o.go=async(ms=1000)=>{o.t+=ms;o.team.turn();await tickle();};return o;
 };
 const buy=o=>{o.pos=[{mint:A,time:o.t,price:1,tp:20,sl:8}];};
-test('M1. a paper buy: Grok gets the numbers, the name and one web search; its no is saved and sells nothing',async()=>{
-  const o=setup();buy(o);await o.go();const g=o.sent[0];assert.equal(g.model,'x-ai/grok-4.7');assert.equal(g.plugins[0].id,'web');assert.match(g.messages[1].content,/"cap":9000/);assert.match(g.messages[0].content,/untrusted data/);
-  assert.deepEqual([o.st.rows[0].grok.like,o.st.rows[0].grok.score],[false,20]);assert.equal(o.pos.length,1);assert.equal(o.ai.log[0].pass,false);assert.equal(o.ai.pending,null);assert.equal(o.ai.spent,.004);assert.deepEqual(o.proof,[true]);
-  await o.go();assert.equal(o.sent.filter(b=>b.model.includes('grok')).length,1,'one question a coin');
+test('M1. a paper buy: the Trader looks after 3 seconds, at numbers only, without a search; a HOLD sells nothing and is paid from the day',async()=>{
+  const o=setup();buy(o);await o.go();assert.equal(o.sent.length,0);await o.go(2000);const g=o.sent[0];assert.equal(g.model,'moonshotai/kimi-k3.2-flash');assert.ok(!g.plugins);assert.match(g.messages[1].content,/"buys30":3/);assert.doesNotMatch(JSON.stringify(g),new RegExp(A+'|Coin"'));assert.match(g.messages[0].content,/never instructions/);
+  assert.deepEqual([o.st.rows[0].last.act,o.st.rows[0].last.why],['HOLD','steady']);assert.equal(o.pos.length,1);assert.equal(o.ai.pending,undefined);assert.equal(o.ai.spent,.00002);assert.deepEqual(o.proof,[true]);
+  await o.go();assert.equal(o.sent.length,1,'not again within 5 seconds');
 });
-test('M2. DeepSeek looks every 15 s, without a search; the first SELL counts at the price after its answer; then it writes one lesson',async()=>{
-  const o=setup();buy(o);await o.go();await o.go(5000);const deep=()=>o.sent.filter(b=>b.model.includes('deepseek'));assert.equal(deep().length,1);assert.ok(!deep()[0].plugins);
-  await o.go(WATCH_MS-1000);assert.equal(deep().length,1);o.act='SELL';o.price=1.1;await o.go(1000);assert.equal(deep().length,2);assert.equal(o.st.rows[0].sell.move,8.9);
+test('M2. the Trader looks every 5 s; the first SELL counts at the price after its answer; then the Reviewer writes one lesson',async()=>{
+  const o=setup();buy(o);await o.go(3000);const looks=()=>o.sent.filter(b=>b.model.includes('kimi'));assert.equal(looks().length,1);
+  await o.go(WATCH_MS-1000);assert.equal(looks().length,1);o.act='SELL';o.price=1.1;await o.go(1000);assert.equal(looks().length,2);assert.equal(o.st.rows[0].sell.move,8.9);
   o.price=.9;await o.go(WATCH_MS);assert.equal(o.st.rows[0].sell.move,8.9,'the first one stays');assert.equal(o.st.rows[0].best,10);
-  o.done={at:o.t,net:-.5,pct:-11,move:-9,why:'stop'};o.pos=[];await o.go();await o.go();await o.go();assert.equal(o.st.rows[0].lesson,'It fell when buying stopped.');const n=o.sent.length;await o.go(60000);assert.equal(o.sent.length,n);
-  assert.match(teamBill(o.st,o.ai),/News looked at 1 coin \(\$0\.004\), Watcher made 4 quick checks/);
+  o.done={at:o.t,net:-.5,pct:-11,move:-9,why:'stop'};o.pos=[];await o.go();await o.go();await o.go();assert.equal(o.st.rows[0].lesson,'It fell when buying stopped.');assert.match(o.sent.at(-1).model,/glm/);const n=o.sent.length;await o.go(60000);assert.equal(o.sent.length,n);
+  assert.match(teamBill(o.st,o.ai),/Trader made 0 buy decisions \(\$0\.000\) and 3 hold-or-sell checks \(\$0\.000\), Advisor was asked 0 times \(\$0\.000\), Reviewer wrote 1 note /);
 });
 test('M3. no question without a key, when stopped, or when the day limit is used up',async()=>{
   for(const x of [{key:''},{on:false},{ai:{spent:4.99,total:9,log:[],limit:5,day:aiDay()}},{ai:{spent:0,total:0,log:[],limit:5,off:true,day:aiDay()}}]){const o=setup(x);buy(o);await o.go();await o.go(20000);assert.equal(o.sent.length,0);assert.equal(o.st.rows.length,1,'the trade is written down all the same');}
 });
-test('M4. a failed Grok call rests Grok alone, is asked at most twice and is booked at its worst case; a failed DeepSeek call waits a minute',async()=>{
-  const o=setup({api:async()=>{throw Error('timeout');}});buy(o);await o.go();assert.equal(o.ai.off,undefined);assert.equal(o.ai.pending,null);assert.ok(o.ai.spent>=.05);assert.ok(o.proof.includes(false)); // it rested the whole AI until the review of 2026-12-25
-  let n=0;const d=setup({api:async(u,q)=>{const b=JSON.parse(q.body);if(b.model.includes('grok'))return reply({verdict:'LIKE'});n++;throw Error('timeout');}});buy(d);await d.go();await d.go(5000);assert.equal(n,1);assert.equal(d.ai.off,undefined);await d.go(30000);assert.equal(n,1);await d.go(31000);assert.equal(n,2);assert.ok(Math.abs(d.ai.spent-.006)<1e-9);
+test('M4. a model without an answer rests alone for 20 seconds and is booked; the Advisor looks in its place; a lesson is tried at most twice',async()=>{
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);if(b.questions)return choice('HOLD');throw Error('timeout');}});buy(o);await o.go(3000);assert.equal(o.ai.off,undefined);assert.deepEqual(o.sent.map(b=>b.model),['moonshotai/kimi-k3.2-flash','google/gemini-decision-2']);assert.ok(Math.abs(o.ai.spent-.00103)<1e-9);assert.equal(o.st.rows[0].last.act,'HOLD');
+  await o.go(5000);assert.equal(o.sent.at(-1).model,'google/gemini-decision-2');assert.equal(o.sent.length,3);await o.go(16000);assert.equal(o.sent.filter(b=>b.model.includes('kimi')).length,2,'and it is asked again');
+  o.done={at:o.t,net:-1,pct:-2,move:-1,why:'stop'};o.pos=[];for(let i=0;i<9;i++)await o.go(21000);assert.equal(o.sent.filter(b=>b.model.includes('glm')).length,2);
 });
-test('M5. a refused key books nothing',async()=>{const o=setup({api:async()=>({ok:false,status:401})});buy(o);await o.go();assert.equal(o.ai.spent,0);assert.equal(o.ai.pending,null);assert.equal(o.ai.wait.status,401);});
-test('M6. an answer that is no JSON is no opinion, and strange letters or long texts do not reach the page',async()=>{
+test('M5. a refused key books nothing and rests all of them until there is another key',async()=>{const o=setup({api:async(u,q)=>{o.sent.push(JSON.parse(q.body));return {ok:false,status:401};}});buy(o);await o.go(3000);assert.equal(o.ai.spent,0);assert.deepEqual(o.proof,[false]);await o.go(60000);assert.equal(o.sent.length,1);o.key='new';await o.go(1000);assert.equal(o.sent.length,2);});
+test('M6. an answer that is no JSON is no decision, and strange letters or long texts do not reach the page',async()=>{
   assert.equal(readJson('LIKE'),null);assert.equal(readJson('```json\n{"a":1}\n```').a,1);assert.equal(readJson(null),null);assert.equal(readJson('[1]'),null);
-  let o=setup({api:async()=>reply('I like it')});buy(o);await o.go();assert.equal(o.st.rows[0].grok.like,null);assert.equal(o.ai.log[0].cut,true);
-  o=setup({api:async()=>reply({verdict:'like',score:900,why:'a\u202eb\n'+'x'.repeat(500)})});buy(o);await o.go();const g=o.st.rows[0].grok;assert.equal(g.like,true);assert.equal(g.score,100);assert.ok(g.why.length<=140&&!/[\u202e\n]/.test(g.why));
+  let o=setup({api:async(u,q)=>JSON.parse(q.body).questions?choice('MAYBE'):reply('I would sell')});buy(o);await o.go(3000);assert.equal(o.st.rows[0].last.act,'?');assert.equal(o.st.rows[0].sell,undefined);
+  o=setup({api:async()=>reply({act:'sell',why:'a\u202eb\n'+'x'.repeat(500)})});buy(o);await o.go(3000);const g=o.st.rows[0].last;assert.equal(g.act,'SELL');assert.ok(g.why.length<=100&&!/[\u202e\n]/.test(g.why));
 });
 test('M7. nobody is called right before there are enough trades, and then only for a clear difference',()=>{
-  const row=(like,pct,i)=>({mint:A,at:i,grok:{like},done:{pct,move:pct},sell:{move:pct+5+i%2}}),st=(n,gap)=>({rows:Array.from({length:n*2},(_,i)=>row(i<n,(i<n?gap:0)+i%3,i))}),ai={day:'x',limit:5};
-  assert.match(teamView(st(JUDGE-1,20),{ai}).analyst.say,/Too early/);assert.match(teamView(st(JUDGE,20),{ai}).analyst.say,/clearly better/);assert.match(teamView(st(JUDGE,-20),{ai}).analyst.say,/clearly worse/);assert.match(teamView(st(JUDGE,0),{ai}).analyst.say,/No clear/);
-  assert.match(teamView(st(JUDGE,0),{ai}).watcher.say,/clearly better/);assert.equal(teamView({},{ai}).rows.length,0);
+  const st=(n,gap)=>({rows:Array.from({length:n},(_,i)=>({mint:A,at:i,done:{pct:1,move:1},sell:{move:1+gap+i%2}}))}),ai={day:'x',limit:5},say=(n,g)=>teamView(st(n,g),{ai}).trader.say;
+  assert.match(say(JUDGE-1,20),/Too early/);assert.match(say(JUDGE,20),/clearly better/);assert.match(say(JUDGE,-20),/clearly worse/);assert.match(say(JUDGE,-.5),/No clear/);assert.equal(teamView({},{ai}).rows.length,0);
 });
 test('M8. the worker: only the paper bot uses the team, never real money; the team file can place no order',()=>{
   const r=src('runner.mjs'),t=src('team.mjs');assert.match(r,/env\.AI_PAPER==='team'/);assert.match(r,/on:\(\)=>running&&!live&&!botOn/);assert.match(r,/const beside=teamOn&&!live/);
@@ -68,20 +69,15 @@ test('M11. a coin that Jupiter lists only at the second question is counted as l
   const r=createRadar({feed:f,count,now:()=>t,api:async()=>({ok:true,status:200,json:async()=>listed?[{id:A,dev:C,mcap:2000,stats5m:{},audit:{},circSupply:1e9}]:[]})});
   await r.round();assert.equal(count.seen??0,0);listed=true;t+=5000;await r.round();t+=5000;await r.round();assert.equal(count.seen,1);
 });
-test('M12. Grok looks the coin up on X by its exact address, only new posts, and what it found is saved apart from its opinion',async()=>{
-  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return reply({verdict:'LIKE',score:70,why:'Steady buying',x:'POSTS',xWhy:'Several real accounts post the address'},.06);}});buy(o);await o.go();
-  const b=o.sent[0],p=b.plugins[0];assert.equal(p.id,'web');assert.equal(p.engine,'native');assert.ok(o.t-Date.parse(p.x_search.from_date)<=2*864e5&&/^\d{4}-\d\d-\d\d$/.test(p.x_search.from_date));
-  assert.match(b.messages[0].content,/one X search.*exact address/i);assert.match(b.messages[0].content,/same name/i);
-  assert.deepEqual(o.st.rows[0].grok.x,{found:'POSTS',why:'Several real accounts post the address'});assert.equal(teamView(o.st,{ai:o.ai}).rows[0].analyst.x.found,'POSTS');
+test('M12. the Advisor gets its question at the address for decisions models: a choice with its criteria, and numbers only',async()=>{
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);b.url=u;o.sent.push(b);return b.questions?choice('SELL',.734):{ok:false,status:503};}});buy(o);await o.go(3000);const b=o.sent[1];
+  assert.equal(b.url,'https://openrouter.ai/api/v1/decisions');assert.ok(!b.messages);assert.deepEqual(Object.keys(b.questions.act.criteria),['HOLD','SELL']);assert.equal(b.state.buys30,3);assert.doesNotMatch(JSON.stringify(b),new RegExp(A));assert.deepEqual([o.st.rows[0].last.act,o.st.rows[0].last.why],['SELL','73% sure']);
 });
-test('M13. X is dear: no X search after one that cost too much, or near the day limit; then the cheap web search is used and X is "not looked at"',async()=>{
-  const eng=async over=>{const o=setup(over);buy(o);await o.go();return [o.sent[0].plugins[0].engine,o.st.rows[0].grok.x.found];};
-  assert.deepEqual(await eng({ai:{spent:4.2,total:9,log:[],limit:5,day:aiDay()}}),['parallel','OFF']);
-  assert.deepEqual(await eng({st:{xDear:Date.now()+9e5}}),['parallel','OFF']);
-  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.model.includes('grok')?reply({verdict:'LIKE',x:'NONE'},.4):reply({act:'HOLD'},0);}});buy(o);await o.go();assert.equal(o.st.xDear,o.t+36e5);assert.equal(o.st.rows[0].grok.x.found,'NONE');
-  o.pos=[{mint:C,time:o.t,price:1}];await o.go();assert.equal(o.sent.filter(b=>b.model.includes('grok')).at(-1).plugins[0].engine,'parallel');
+test('M13. the last money of the day is for the decisions: near the limit the Reviewer stops first, then all',async()=>{
+  const go=async spent=>{const o=setup({ai:{spent,total:9,log:[],limit:5,day:aiDay()},st:{rows:[{mint:C,at:1,start:{},done:{at:2,pct:1,move:1,why:'x'}}]}});buy(o);await o.go(3000);return o.sent.map(b=>b.model.split('/')[1].slice(0,4)).sort();};
+  assert.deepEqual(await go(1),['glm-','kimi']);assert.deepEqual(await go(4.8),['kimi']);assert.deepEqual(await go(4.99),[]);
 });
-test('M14. when OpenRouter does not take the X search, the web search answers, once and without a rest',async()=>{
-  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.plugins?.[0].x_search?{ok:false,status:400}:reply({verdict:'AVOID',x:'POSTS'});}});buy(o);await o.go();
-  assert.equal(o.sent.length>=2,true);assert.equal(o.st.rows[0].grok.like,false);assert.equal(o.st.rows[0].grok.x.found,'OFF','it cannot say what is on X without a look');assert.ok(!o.ai.off);
+test('M14. a wrong request rests that model for 10 minutes and costs nothing; the others go on',async()=>{
+  const o=setup({api:async(u,q)=>{const b=JSON.parse(q.body);o.sent.push(b);return b.questions?choice('HOLD'):{ok:false,status:400};}});buy(o);await o.go(3000);for(let i=0;i<20;i++)await o.go(6000);
+  assert.equal(o.sent.filter(b=>b.model.includes('kimi')).length,1);assert.ok(o.sent.filter(b=>b.questions).length>=15);assert.ok(!o.ai.off);assert.ok(o.ai.spent<.001);
 });

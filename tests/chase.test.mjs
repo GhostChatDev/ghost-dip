@@ -35,6 +35,6 @@ test('C4. an offer above the price seen is taken when chasing, one that costs ov
 });
 test('C5. a yes from the AI still counts when the price went up since the vote, not when it fell',()=>{
   let px=P;const market={quote:()=>row(px),quotes:()=>[],status:()=>({up:true}),safetyOf:()=>({verdict:null}),traders:()=>25};
-  const brain=createBrain({state:{paper:S.book(610)},market});brain.asked(A,P);brain.voted(A,[{who:'flow',yes:true},{who:'risk',yes:true}]);
+  const brain=createBrain({state:{paper:S.book(610)},market});brain.asked(A,P);brain.voted(A,[{who:'trader',yes:true}]);
   px=P*1.4;assert.equal(brain.news(A),null);px=P*.9;assert.equal(brain.news(A),'the price moved since the vote');
 });

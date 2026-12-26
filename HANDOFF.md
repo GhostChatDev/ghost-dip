@@ -53,7 +53,9 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 16. **26 December:** a rising price is the signal and does not block a practice buy (`chase` in `bigrules.mjs`). For later, when real money is turned on: "do quick double check then buy it". Not built: real money still buys only if the price did not fall and rose at most 2%.
 17. **26 December:** a coin of $60k or less may cost 7% there and back (`smallFair` in `bigrules.mjs`), bigger ones 3%. At 450 MB the recording is cleared to its newest 20 MB (`record.mjs`).
 18. **26 December:** "adjust the lowest buy 5k mc": Ghost Dip and the callout accounts buy coins of $5k to $1M. A coin of $5k to $60k: 1 SOL, sold all at +8%, out at -8% or after 5 minutes, at most 7% cost there and back, all safety checks. Real money keeps $8k to $15k.
-19. **26 December:** practice accounts that buy callouts (`callouts.mjs`), apart from Ghost Dip. Judge them only by the pass mark in `JOURNAL.md`. The key `GMGN_API_KEY` goes into Render only, read-only, trading off.
+19. **26 December:** practice accounts that buy callouts (`callouts.mjs`), apart from Ghost Dip. Judge them only by the pass mark in `JOURNAL.md`. On past prices "First call" failed (test 50), so the owner was advised not to pay for a key. The key `GMGN_API_KEY` goes into Render only, read-only, trading off.
+20. **26 December:** only three quick models in the practice (`voters.mjs`): Trader (decides alone, buy and sell), Advisor (a decisions model, stands in), Reviewer (lessons, plan). No Grok, no X. Test a model before building it in.
+21. **26 December:** new small-coin buys are off (`SMALL_BUYS`) until a rule passes its test. Before testing a rule on called coins, buy only after the first callout: else the data knows the future.
 
 ## What the owner wants
 

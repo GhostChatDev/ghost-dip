@@ -278,7 +278,10 @@ export function exitReason(b,q,live=false,r=RULES){
 }
 // A position sold in two steps (twoSteps): half at the first target (TP1), the rest at the second (TP2), at the price paid ('even') or as
 // before. Every other one is judged by exitReason alone, and so is real money, which has no tp2Pct.
+// A price from before the buy says nothing about how the trade goes: a rising coin is bought above the price last seen, and that old price
+// looked like a fall of 8% at once. Only the time counts until a newer price comes.
 export function paperReason(b,q,r=RULES){
+  if(Number.isFinite(q.priceAt)&&q.priceAt<b.pos.time)return Date.now()-b.pos.time>=r.timeMs?'time':null;
   if(!twoSteps(b.pos,r))return exitReason(b,q,false,r);
   const p=b.pos,why=exitReason(b,q,false,{...r,takeProfitPct:r.tp2Pct,profitUsd:Infinity});
   if(p.half)return why!=='profit'&&q.price<=p.price?'even':why;
