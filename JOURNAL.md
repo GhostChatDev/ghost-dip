@@ -507,7 +507,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Settings tried:** 360, one scored; the owner's three as he gave them
 - **Pass mark set before:** At least 50 trades, above 0 after costs, also without the best 3, and the same without hindsight and on newly recorded coins
 - **Result:** Picked: a new 30-minute high at $5k to $8k, +50/-20%, 30 minutes: +3.62% on the second half, but +0.62% and -0.93% without the best 3 once it buys only after the first callout. Up 2.55%: 1,580 trades, -5.74%. $10k to $100k, new 15-minute high, +50/-20%, 1 hour: 529 trades, -8.44%. $10k to $50k, new 30-minute high: 373 trades, -8.51%, about -12.6% with 3 SOL a buy. The rule of today: 1,086 trades, -6.42%
-- **Verdict:** FAILED, all of them. The check of the picked rule on newly recorded coins was still to come on 26 December
+- **Second check:** 523 coins recorded while young, 491 of them under $3k two hours later. The picked rule: 19 trades, -13.81%. Up 2.55%: 173, -6.90%. The rule of today: 161, -7.20%. The owner's $10k to $100k rule: 56, +0.75%, but -1.82% without the best 3; $10k to $50k: 49, +0.04%, -2.87% without the best 3
+- **Verdict:** FAILED, all of them
 - **Weak points:** One day. Coins are in the data because somebody called them, often after a rise: that hindsight made the picked rule look good
 
 ### 53. Rules from data and math

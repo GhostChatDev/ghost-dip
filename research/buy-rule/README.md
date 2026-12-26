@@ -34,3 +34,17 @@ the pump.fun curve, 2 x 2 SOL / the SOL in the curve, about 5.5% at $10k and 2.5
 
 **Result: FAILED.** +50/-20% in an hour: 373 trades, -8.51% each, 25% up, -8.94% without the best 3 (62 targets, 221 stops, 90 by time). +8/-8% in 5 minutes: 467 trades, -6.64% each. With the
 estimated extra cost of 3 SOL (about 4.1%): -12.6% and -10.7% a trade, about $23 and $20 lost on each $183 buy. Bought at any minute the same coins lost -9.07% and -6.77%: no clear gain from the high.
+
+## Check 2, on 523 coins recorded while young, 20:53 to 22:43 UTC (run once, 23:54 UTC)
+
+491 of the 523 coins were worth under $3k at the end; the middle coin had a trade in only 7 different minutes. Bought only after the minute each coin was recorded:
+
+| Rule | Trades | Each, after costs | Without the best 3 |
+|---|---|---|---|
+| Picked: new 30-minute high, $5k to $8k, +50/-20%, 30 min | 19 | -13.81% | -24.78% |
+| Owner: up 2.55%, +8/-8%, 5 min | 173 | -6.90% | -7.12% |
+| The bot until 26 December: up 15%, +8/-8%, 5 min | 161 | -7.20% | -7.44% |
+| Owner: $10k to $100k, new 15-minute high, +50/-20%, 1 hour | 56 | +0.75% | -1.82% |
+| Owner: $10k to $50k, new 30-minute high, +50/-20%, 1 hour | 49 | +0.04% (about -3.9% with 3 SOL) | -2.87% |
+
+**The picked rule is dead** (and has too few trades). The owner's two high rules came out even here, but fail the mark without the best 3, and lost over 8% on 529 and 373 trades before.
