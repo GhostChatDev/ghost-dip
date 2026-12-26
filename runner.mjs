@@ -77,7 +77,7 @@ const market=createMarket({jump:JUMP,found:()=>live||botOn||!feed?[]:newcomers(f
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
-const wide=createWide({state,market,book:state.paper,news:mint=>brain.news(mint),save:()=>save(),quotes:async(q,usd)=>fairOffer(q,await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,usd)),
+const wide=createWide({state,market,book:state.paper,news:mint=>brain.news(mint),save:()=>save(),quotes:async(q,usd)=>fairOffer(q,await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,usd),WIDE.chase?.5:.04),
   calm:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:3)}); // Ghost Dip's practice account
 // What its models say about a coin (brain.mjs).
 const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>save()});

@@ -6,8 +6,9 @@ import {PAPER} from './strategy.mjs';
 // In dollars at what 1 SOL was worth that day. dayGainUsd: the paper books stop buying after a day this good, so a bad price cannot run on. Paper only.
 // Two targets (2026-12-26): takeProfitPct = TP1, half is sold; tp2Pct = TP2, the rest (strategy.mjs paperReason). Only a coin bigger than
 // splitOver when bought: a smaller one is sold all at once at takeProfitPct, as the owner chose (small coins jump suddenly). minBuy: 1 SOL is the smallest buy.
+// chase: a price that keeps rising does not block a buy, it is the signal (the owner's choice). A falling one still does.
 export const SOL_USD=61,PRACTICE_USD=10*SOL_USD;
-export const WIDE=Object.freeze({...PAPER,capMin:8000,capMax:1e6,exitCap:1e9,takeProfitPct:8,tp2Pct:16,splitOver:60000,stopLossPct:8,timeMs:300000,stake:SOL_USD,stakePct:1,minBuy:SOL_USD,hold:2,dayLossUsd:SOL_USD,dayGainUsd:2*PRACTICE_USD});
+export const WIDE=Object.freeze({...PAPER,capMin:8000,capMax:1e6,exitCap:1e9,takeProfitPct:8,tp2Pct:16,splitOver:60000,stopLossPct:8,timeMs:300000,stake:SOL_USD,stakePct:1,minBuy:SOL_USD,chase:true,hold:2,dayLossUsd:SOL_USD,dayGainUsd:2*PRACTICE_USD});
 // Bigger buys only once it has made money: after `after` finished trades with these rules and a profit in total (wide.mjs proven). sizes =
 // [above this market cap, this much a buy], the biggest first. Under the smallest of them a buy stays 1 SOL.
 export const GROW=Object.freeze({after:50,sizes:Object.freeze([Object.freeze([250000,3*SOL_USD]),Object.freeze([60000,2*SOL_USD])])});

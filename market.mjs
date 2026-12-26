@@ -16,10 +16,10 @@ const FAIR=.97,DEAR_MS=60000; // there and back may cost 3%; a coin that costs m
 export const dumped=(feed,m)=>{if(!feed)return false;const s=feed.safetyOf(m);return feed.births().get(m)?.sold===true||s?.creatorSold===true||s?.moved===true;};
 export const newcomers=coins=>coins.filter(c=>c.cap>=NEAR[0]&&c.cap<=NEAR[1]&&c.buys>=8&&c.buys>=c.sells&&c.creatorSold!==true).sort((a,b)=>b.buys-a.buys).slice(0,30).map(c=>c.mint);
 
-// A price offer counts only when it is within 4% of the price seen and there and back costs at most 3% (it was 5% until the first two trades lost 14% each).
-export function fairOffer(q,o){
+// A price offer counts only when it is within 4% of the price seen (over = how far above it may be, for a book that buys a rising coin) and there and back costs at most 3% (it was 5% until the first two trades lost 14% each).
+export function fairOffer(q,o,over=.04){
   const b=o?.buy?.price,s=o?.sell?.price;
-  return b>0&&s>0&&Math.abs(b/q.price-1)<=.04&&s/b>=FAIR?o:null;
+  return b>0&&s>0&&b/q.price-1>=-.04&&b/q.price-1<=over&&s/b>=FAIR?o:null;
 }
 const SOL='So11111111111111111111111111111111111111112';
 // DEX Screener's rows of up to 30 coins, one for each: the pool with the most money in it. The curve a coin left behind keeps an old price, and

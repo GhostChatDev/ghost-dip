@@ -329,8 +329,8 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   });
   if(!q)return refusal?'Paper safety: '+refusal+' — no buy':skipped?'Coin was sold at a loss less than 60 minutes ago: no buy':candidates.length?'Price too old or age unknown: no buy':`Watching ${rows.length} pairs`;
   if(!await approve(q)||!running())return 'Review blocked entry';
-  const next=await refresh(q.mint);
-  if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*1.02)return 'Quote changed';
+  const next=await refresh(q.mint),top=r.chase?Infinity:1.02; // chase (bigrules.mjs): a rise does not block the buy, a fall still does
+  if(!running()||!eligible(next,r)||next.mint!==q.mint||next.price<q.price||next.price>q.price*top)return 'Quote changed';
   if(opts.fresh&&!freshPrice(next))return 'Price too old or age unknown: no buy';
   // opts.quotes (paper): the buy needs a buy quote AND a sell-back quote, and the fill uses them. No quote, no buy.
   let quotes=null,usd=null;
@@ -355,10 +355,12 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
   if(opts.paperSafety&&opts.fresh){
     last=await refresh(next.mint);
     if(!running())return 'Stopped or pending';
-    if(!eligible(last,r)||last.mint!==next.mint||last.price<next.price*0.98||last.price>next.price*1.02)return 'Quote changed';
+    if(!eligible(last,r)||last.mint!==next.mint||last.price<next.price*0.98||last.price>next.price*top)return 'Quote changed';
     if(!freshPrice(last))return 'Price too old or age unknown: no buy';
   }
   // A sale of another held coin can have used up the day's loss limit while all of this was asked.
   if(r.hold>1&&!(b.daily>-(r.dayLossUsd??2)))return 'Limit reached';
+  // The price rose after the offer was asked: the buy pays the newer price, never the older lower one.
+  if(r.chase&&quotes&&last.price>next.price)quotes={...quotes,buy:{...quotes.buy,price:quotes.buy.price*last.price/next.price}};
   await order(last,'buy','rising momentum',quotes,usd);return 'Buy: rising momentum';
 }
