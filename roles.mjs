@@ -5,7 +5,7 @@
 //   risk      - DeepSeek V4.1 Flash 1214: is this entry inside the bot's limits (stake, stop, daily loss)?
 //   execution - DeepSeek: the model that executes the trade, final go before the code places the order
 //   exit      - DeepSeek: are the exit rules (profit, stop, time) armed for this trade?
-import {request,RULES} from './strategy.mjs';
+import {request,RULES,sizeUsd} from './strategy.mjs';
 export const MODEL='deepseek/deepseek-v4.1-flash-1214';
 export const GROK_MODEL='x-ai/grok-4.7';
 export const ORDER=['research','decision','risk','execution','exit'];
@@ -71,7 +71,7 @@ const saysYes=(r,said)=>{
 };
 // The numbers the last three steps must judge: the bot's own limits, and today's loss so far.
 // A practice account with its own rules (q.rules) sends those.
-const limits=q=>{const r=q.rules??RULES;return {stakeUsd:r.stake,takeProfitPct:r.takeProfitPct,stopLossPct:r.stopLossPct,maxMinutes:r.timeMs/60000,dayLossLimitUsd:r.dayLossUsd??2,dayLossUsd:q.dayLoss??0};};
+const limits=(q,cap)=>{const r=q.rules??RULES;return {stakeUsd:sizeUsd(r,cap),takeProfitPct:r.takeProfitPct,stopLossPct:r.stopLossPct,maxMinutes:r.timeMs/60000,dayLossLimitUsd:r.dayLossUsd??2,dayLossUsd:q.dayLoss??0};};
 const OWN={risk:'You are the risk check. Given the numbers, answer OK when dayLossUsd is under dayLossLimitUsd and a stop loss is set, otherwise DENY.',
   exit:'You check the exit plan: take profit, stop loss and the longest time in minutes. Answer ARMED when all three are set for this trade, otherwise HOLD.'};
 // One call for one role. The real cost (usage.cost) is added to the allowance; an unknown cost throws so the
@@ -85,7 +85,7 @@ export async function ask(ai,id,input,key,save,api=fetch,paper=null){
   ai.pending={at:Date.now(),mint:input.mint,model:r.model,role:id};save();
   const body={model:r.model,max_tokens:paper?2000:160,messages:[
     {role:'system',content:(paper?.rules&&OWN[id]||paper&&r.paperJob||r.job)+' Answer with one word only: '+r.word+' or the opposite. No explanation.'},
-    {role:'user',content:JSON.stringify(r.send==='text'?{name:input.name??'',address:input.mint}:{cap:input.cap,buys:input.buys,sells:input.sells,change:input.change,volume:input.volume,...(Number.isInteger(input.smart)?{smartWalletBuys:input.smart}:{}),...(paper&&['risk','execution','exit'].includes(id)?limits(paper):{})})}
+    {role:'user',content:JSON.stringify(r.send==='text'?{name:input.name??'',address:input.mint}:{cap:input.cap,buys:input.buys,sells:input.sells,change:input.change,volume:input.volume,...(Number.isInteger(input.smart)?{smartWalletBuys:input.smart}:{}),...(paper&&['risk','execution','exit'].includes(id)?limits(paper,input.cap):{})})}
   ]};
   // Both models think before they answer (OpenRouter: "high" unless told otherwise) and that counts in max_tokens. With 160 the thinking used
   // all of it and the answer came back empty, so it never was a yes.

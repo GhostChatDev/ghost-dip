@@ -1,4 +1,4 @@
-// The owner's choice of 2026-12-26: scan smaller coins too, a market cap of $8k to $500k. Practice money only; real money keeps its own rules.
+// The owner's choice of 2026-12-26: scan smaller coins too, a market cap of $8k to $500k, then up to $1M. Practice money only; real money keeps its own rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -20,9 +20,9 @@ function world(t,cap){
   return {m,why:()=>safety(m.safetyOf(A)).why,sec:async n=>{for(let k=0;k<n;k++){now+=1000;await m.round();}}};
 }
 
-test('L1. coins from $8k to $500k can be bought; under $8k cannot',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax],[8000,500000]);
-  for(const cap of [8100,9500,4.9e5]){const w=world(t,cap);await w.sec(25);assert.equal(w.why(),null,String(cap));assert.ok(S.eligible(w.m.quote(A),WIDE),String(cap));}
+test('L1. coins from $8k to $1M can be bought; under $8k cannot',async t=>{
+  assert.deepEqual([WIDE.capMin,WIDE.capMax],[8000,1000000]);
+  for(const cap of [8100,9500,4.9e5,9.9e5]){const w=world(t,cap);await w.sec(25);assert.equal(w.why(),null,String(cap));assert.ok(S.eligible(w.m.quote(A),WIDE),String(cap));}
   const w=world(t,7900);await w.sec(25);assert.ok(w.m.quote(A),'watched');assert.ok(!S.eligible(w.m.quote(A),WIDE),'not bought');
 });
 test('L2. a coin just under the range is watched, so its price is there when it gets in',async t=>{
@@ -34,8 +34,8 @@ test('L3. real money, the trade size and the copies are as they were',()=>{
   const state={paper:S.book(100),ai:{log:[]}};moveUp(state,5);testBooks(state,0);assert.equal(state.big.since,5);moveUp(state,9);assert.equal(state.big.since,5,'the count does not start again');
 });
 test('L4. every text says the new range',()=>{
-  assert.equal(SIZE_SAY,'$8k to $500k');assert.match(ruleOf('scan'),/\$8k–500k/);
-  const state={paper:S.book(100)};moveUp(state,1);assert.match(wideView(state).rules.now,/\$8k to \$500k/);
+  assert.equal(SIZE_SAY,'$8k to $1M');assert.match(ruleOf('scan'),/\$8k–1M/);
+  const state={paper:S.book(100)};moveUp(state,1);assert.match(wideView(state).rules.now,/\$8k to \$1M/);
   for(const f of ['bigrules.mjs','market.mjs','team.mjs','autopilot.mjs','voters.mjs','serviceRules.mjs','wide.mjs','deskpage.mjs','RENDER.md','README.md'])assert.doesNotMatch(src(f),/\$11k to \$500k|\$11k–500k/,f);
 });
 
@@ -57,7 +57,7 @@ test('L6. a coin found while it was still too small is read again, and gets in w
 });
 test('L7. which coins the live link hands over: the right size, busy, creator not out, the busiest first, 30 at most',()=>{
   const c=(mint,o={})=>({mint,cap:9000,buys:20,sells:5,creatorSold:false,...o});
-  assert.deepEqual(newcomers([c('a'),c('small',{cap:5000}),c('big',{cap:7e5}),c('none',{cap:null}),c('quiet',{buys:7,sells:0}),c('dumped',{sells:25}),c('sold',{creatorSold:true}),c('unknown',{creatorSold:null,buys:30})]),['unknown','a']);
+  assert.deepEqual(newcomers([c('a'),c('small',{cap:5000}),c('big',{cap:2e6}),c('mid',{cap:7e5}),c('none',{cap:null}),c('quiet',{buys:7,sells:0}),c('dumped',{sells:25}),c('sold',{creatorSold:true}),c('unknown',{creatorSold:null,buys:30})]),['unknown','a','mid']);
   assert.equal(newcomers(Array.from({length:50},(_,i)=>c('m'+i))).length,30);
   const r=src('runner.mjs');assert.match(r,/found:\(\)=>live\|\|botOn\|\|!feed\?\[\]:newcomers\(feed\.coins\(\)\)\.filter\(m=>!dumped\(feed,m\)\)/);assert.match(r,/sold:m=>dumped\(feed,m\)/);
 });

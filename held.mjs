@@ -2,6 +2,8 @@
 // b.pos is the first coin, as it always was; b.more holds the others. A book that never held two has no b.more.
 export const heldOf=b=>[b?.pos,...(b?.more??[])].filter(Boolean);
 export const heldMints=b=>heldOf(b).map(p=>p.mint);
+// Every coin of a position that was bought: after TP1 half of them are sold, but the trade is still one trade until the rest is sold too.
+export const wholeQty=p=>p.qty+(p.half?.qty??0);
 
 // One place in the book, seen as a book with one coin, so the same buy and sell code runs for each. Cash, day, log and everything else
 // are the book's own. mint = the coin in this place; null = an empty place, which takes the coin that is bought through it.

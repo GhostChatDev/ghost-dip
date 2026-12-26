@@ -7,7 +7,7 @@ import {WIDE} from './bigrules.mjs';
 import {heldMints,inPairs} from './held.mjs';
 import {shadowBook,exitFromTrade} from './engine.mjs';
 
-const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...WIDE,takeProfitPct,stopLossPct,timeMs:7200000}),
+const set=(name,takeProfitPct,stopLossPct)=>Object.freeze({name,rules:Object.freeze({...WIDE,takeProfitPct,tp2Pct:null,stopLossPct,timeMs:7200000}), // one target: these books show other exits
   lossUsd:10}); // down this much today: no new buy in this book until tomorrow (UTC)
 export const TEST_BOOKS=Object.freeze([set('+30/-10',30,10),set('+40/-12',40,12),set('+80/-20',80,20)]);
 

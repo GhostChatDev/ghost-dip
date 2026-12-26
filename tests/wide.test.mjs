@@ -22,9 +22,9 @@ const make=(px,people,over={})=>{const f=market(px,people),state={paper:S.book(1
   const go=async(k=1.01,o={})=>{for(const m of Object.keys(px))px[m]*=k;const r=await scanBoth({b:state.paper,rules:S.PAPER,feed:f,dex:[],feedUp:true,paperSafety:true,wide,...over,...o});await (o.wide??wide).job;return r;};return {f,state,wide,go,b:state.wide.book};};
 
 test('W1. the new rules are the owner\'s; everything else is as the first paper account; real money and the first account are untouched',()=>{
-  const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,dayGainUsd,timeMs,exitCap,stake,stakePct,hold,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,timeMs:e,exitCap:g,stake:h,stakePct:i,hold:j,...paper}=S.PAPER;
-  assert.deepEqual([stake,stakePct,hold,dayGainUsd,h,i,j],[61,1,2,1220,5,.1,3]);
-  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[8000,500000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[61,300000,600000,35000]);assert.ok(exitCap>1e8);
+  const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,dayGainUsd,timeMs,exitCap,stake,stakePct,hold,tp2Pct,splitOver,minBuy,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,timeMs:e,exitCap:g,stake:h,stakePct:i,hold:j,...paper}=S.PAPER;
+  assert.deepEqual([stake,stakePct,hold,dayGainUsd,h,i,j],[61,1,2,1220,5,.1,3]);assert.deepEqual([tp2Pct,splitOver,minBuy],[16,60000,61]);
+  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[8000,1000000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[61,300000,600000,35000]);assert.ok(exitCap>1e8);
   assert.ok(Object.isFrozen(WIDE));assert.ok(!('dayLossUsd' in S.RULES)&&!('dayLossUsd' in S.PAPER));
 });
 test('W2. it buys coins the first account does not, with its own money, and the first account stays as it was',async()=>{
@@ -39,7 +39,7 @@ test('W3. fewer than 20 different traders: no buy, and the next coin is tried',a
 });
 test('W4. it sells at +8% or -8%, not at +7% or -7%, also between two scans',async()=>{
   const m=make({[A]:9e-5});await m.go();await m.go();const p=m.b.pos.price,at=async k=>{m.f.px[A]=p*k;return exitFromTrade(m.b,m.f,A,()=>true,WIDE,true);};
-  assert.equal(await at(1.07),null);assert.equal(await at(.931),null);assert.equal(await at(1.081),'profit');
+  assert.equal(await at(1.07),null);assert.equal(await at(.931),null);assert.equal(await at(1.081),'TP1','a coin over $60k: half at +8%');assert.ok(m.b.pos.half);assert.equal(await at(1.161),'profit','the rest at +16%');assert.equal(m.b.pos,null);
   const n=make({[A]:9e-5});await n.go();await n.go();n.f.px[A]=n.b.pos.price*.915;await sellPass({b:n.state.paper,tests:[n.wide],feed:n.f,feedUp:true,rules:S.PAPER});assert.equal(n.b.pos,null);assert.equal(n.b.log.at(-1).reason,'stop');
 });
 test('W5. it asks for a price at most once in 15 seconds, only when nobody else needs Jupiter, and a coin that failed waits longer',async()=>{

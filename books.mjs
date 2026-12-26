@@ -2,7 +2,7 @@
 // log adds up to. It never changes a book and never calls the network. A mismatch is reported in words, never guessed away.
 // Paper book: cash must equal the start cash + every sell (qty*price - fee) - every buy (qty*price + fee), and the open position
 // must be the last buy that has no sell (with several coins at once: each buy that has no sell). Bot book: the open position, today's profit and today's spent USDC must match the log.
-import {heldOf} from './held.mjs';
+import {heldOf,wholeQty} from './held.mjs';
 const near=(a,b)=>Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a),Math.abs(b));
 const today=t=>new Date(t).toISOString().slice(0,10);
 
@@ -18,10 +18,11 @@ export function booksPaper(b,start){
       cash+=f.qty*f.price-f.fee;buys.delete(f.mint);
     }
   }
+  for(const p of held)if(p.half)cash+=p.half.gross-p.half.fee; // a half sold at TP1 is paid in; the log gets its sale with the rest
   if(Number.isFinite(start)){if(!near(cash,b.cash))problems.push('cash is '+b.cash.toFixed(4)+' but the log adds up to '+cash.toFixed(4));}
   if(buys.size>held.length)problems.push('the log has an open buy but no position is open');
   if(buys.size<held.length)problems.push('a position is open but the log shows no open buy');
-  if(buys.size===held.length&&held.some(p=>!buys.has(p.mint)||!near(buys.get(p.mint).qty,p.qty)))problems.push('the open position does not match the last buy');
+  if(buys.size===held.length&&held.some(p=>!buys.has(p.mint)||!near(buys.get(p.mint).qty,wholeQty(p))))problems.push('the open position does not match the last buy');
   return {kind:'paper',ok:!problems.length,problems,cashChecked:Number.isFinite(start),lines:log.length};
 }
 export function booksBot(b,now=Date.now()){

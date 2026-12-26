@@ -6,7 +6,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
 - Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
-- The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). Its practice version still runs on the live page.
+- The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
@@ -517,6 +517,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 - 26 December, the owner's rule "add tp1 and tp2": (1) a new practice, `newcoins.mjs`, with a card of its own: the bet of test 44 with 1 SOL a bet, half out at 5% down (TP1), then the stop at the entry price, the rest at 20% down (TP2). It reads Binance's public day files, so it runs a day behind and a stop loses nothing. (2) The coin pools: half out when the coin is 25% up (TP1), the rest at 50% up (TP2) or when it is back at the price it began with. Practice money only. The main practice account still sells everything at +8% or -8%: its selling code is shared with the real-money part, which the owner does not want touched.
 - 26 December, a second session, after pull request 81 was merged: tests 48 and 49 and their scripts. Nothing in the bot or the page changed. At 14:48 UTC the live page loaded at phone width with no script error and all five practices running; the new-coin card had read 947 coins through 25 December; the value line had a point every five minutes for 24 hours. No small-coin trade since 05:09 UTC.
+- 26 December, the owner's choices in chat, built the same day (not live until merged): (1) both bets on a fall are switched off; an open bet is still followed to its end. (2) Ghost Dip buys coins of $8k to $1M, 1 SOL a buy. (3) A coin of $60k or less when bought is sold all at once at +8%, as before ("buy then exit once you got 8% or more ... on small mc token"). A bigger one sells half at +8% (TP1), the rest at +16% (TP2) or back at the buy price; before TP1 the stop is -8%; 5 minutes as before. The log gets one sale for the whole trade. (4) After 50 finished trades with these rules that made money in total, a coin over $60k gets 2 SOL and one over $250k 3 SOL, and back to 1 SOL when no longer ahead. (The owner first named other sizes, up to 5 SOL, then chose the recommendation.) The count of trades starts again; money and trades stay. Real money and its lock are untouched.
 
 ## Faults found and fixed
 
@@ -562,7 +563,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - The pool practice was not checked over several days.
 - The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
-- TP1 and TP2 are not in the main practice account (see "What was built").
+- TP1 and TP2 are in the main practice account for coins over $60k only (the owner's choice of 26 December). These exact rules have no test on past prices. The nearest ones lost: buying any new coin with +8/-8 (test 17, about -5% a trade) and two targets on small coins (test 37). TP1 then a sale back at the buy price comes out about even, a little below after costs.
 - The FOMO site's trader data could not be read without a login.
 - Not changed: the green line under the demo balance is always green.
 - Visitors can read why a coin was sold if trades are shown (noted around PR #78).

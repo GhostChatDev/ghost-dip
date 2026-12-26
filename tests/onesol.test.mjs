@@ -40,7 +40,7 @@ test('S5. a good day does not stop the buying at $200, and a loss of 1 SOL does 
   assert.equal((await run(300)).held,1);assert.equal((await run(-60)).held,1);assert.equal((await run(-61)).held,0);assert.equal((await run(1220)).held,0);
 });
 test('S6. the worker asks Jupiter for offers of the size it trades, so the price of a big sale is in the numbers',()=>{
-  const r=src('runner.mjs');assert.match(r,/\(q,WIDE\.stake\),bid:q=>jupBid\(\{mint:q\.mint,price:q\.price,usd:WIDE\.stake,/);
+  const r=src('runner.mjs');assert.match(r,/\(q,sizeUsd\(rulesNow\(state\),q\.cap\)\),bid:q=>jupBid\(\{mint:q\.mint,price:q\.price,usd:heldUsd\(q\),/);assert.match(r,/const heldUsd=q=>\{const p=heldOf\(state\.paper\)\.find\(x=>x\.mint===q\.mint\);return p\?p\.qty\*q\.price:sizeUsd\(rulesNow\(state\),q\.cap\);\};/);
 });
 test('S7. the page and the notes take the sizes from the rules',()=>{
   assert.doesNotMatch(src('deskpage.mjs'),/At most 3 coins|losing \$10|lost \$10/);assert.match(src('deskpage.mjs'),/wd\.rules\.hold/);

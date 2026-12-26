@@ -38,8 +38,8 @@ function world(t,{votes=['BUY','BUY','BUY','BUY'],x='NONE',watch=['HOLD','HOLD']
 }
 const trade=(b,mint,pct,time)=>b.log.push({mode:'paper',side:'buy',mint,time,price:1,qty:5,fee:0,at:{cap:9e4}},{mode:'paper',side:'sell',mint,time:time+1,price:1+pct/100,qty:5,fee:0,reason:'time'});
 
-test('G1. the rules: a sudden jump of 15% in 2 minutes, sold at +8%, -8% or after 5 minutes; sizes, 2 coins at once and 1 SOL ($61) a day',()=>{
-  assert.deepEqual([JUMP,JUMP_MS],[15,120000]);assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.hold,WIDE.dayLossUsd,WIDE.stake],[8000,500000,8,8,300000,2,61,61]);
+test('G1. the rules: a sudden jump of 15% in 2 minutes, sold at +8% (a coin over $60k: half, the rest at +16%), -8% or after 5 minutes; sizes, 2 coins at once and 1 SOL ($61) a day',()=>{
+  assert.deepEqual([JUMP,JUMP_MS],[15,120000]);assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.hold,WIDE.dayLossUsd,WIDE.stake,WIDE.tp2Pct,WIDE.splitOver],[8000,1000000,8,8,300000,2,61,61,16,60000]);
   assert.ok(TEST_BOOKS.every(b=>b.rules.timeMs===7200000),'the copies still show what holding longer does');assert.deepEqual([S.RULES.takeProfitPct,S.RULES.stopLossPct,S.RULES.timeMs],[20,8,600000],'real money keeps its own');
 });
 test('G2. five models of five makers, each with its own job; four vote on numbers only',()=>{
@@ -89,8 +89,8 @@ test('G11b. a second model that is down does not put the first one to rest',asyn
   const w=world(t,{watch:['SELL','SELL']}),api=w.watch;await w.sec();await w.scan();await w.scan();Object.defineProperty(w,'watch',{get(){return new Proxy(api,{get:(o,k)=>{if(k==='1')throw Object.assign(Error('no such model'),{status:404});return o[k];}});}});
   await w.sec(40);assert.deepEqual(w.held(),[A]);const n=k=>w.kinds('watch').filter(b=>nth(b)===k).length;assert.ok(n(0)>=2,'looks '+n(0));assert.equal(n(1),1,'it rests');
 });
-test('G12. without any AI the limits still sell: +8%, -8%, 5 minutes',async t=>{
-  for(const [k,late,why] of [[1.081,0,'profit'],[.915,0,'stop'],[1,301000,'time'],[1.07,0,null],[.93,0,null]]){const w=world(t,{key:''});await w.scan();await w.scan();const p=w.state.paper.pos;assert.ok(p);p.time-=late;w.px[A]=p.price*k;assert.equal(await exitFromTrade(w.state.paper,w.f,A,()=>true,WIDE,true),why);}
+test('G12. without any AI the limits still sell: +8%, -8%, 5 minutes; at +8% a bigger coin sells half (TP1), a small one all',async t=>{
+  for(const [px,k,late,why] of [[9e-5,1.081,0,'TP1'],[4e-5,1.081,0,'profit'],[9e-5,.915,0,'stop'],[9e-5,1,301000,'time'],[9e-5,1.07,0,null],[9e-5,.93,0,null]]){const w=world(t,{key:'',px:{[A]:px}});await w.scan();await w.scan();const p=w.state.paper.pos;assert.ok(p);p.time-=late;w.px[A]=p.price*k;assert.equal(await exitFromTrade(w.state.paper,w.f,A,()=>true,WIDE,true),why);assert.equal(!!w.state.paper.pos,why==='TP1'||why===null,'what is left at '+k);}
 });
 test('G13. the market says "no sudden jump" until the coin went up 15% within 2 minutes; without the setting it asks for none',async t=>{
   const real=Date.now;let now=real();Date.now=()=>now;t.after(()=>{Date.now=real;});let price=1e-4;

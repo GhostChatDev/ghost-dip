@@ -27,7 +27,7 @@ Not a coder. Uses an Android phone (the wallet app's browser) and a MacBook. Exp
 
 ## Where the work is
 
-Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged on 26 December at 12:50 UTC; GitHub shows Render and the site deployed. A second session then worked on branch `claude/kind-cori-15iccr`: research only (tests 48 and 49), no pull request, the bot unchanged. Pull request 81 held:
+Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged on 26 December at 12:50 UTC; GitHub shows Render and the site deployed. A second session then worked on branch `claude/kind-cori-15iccr`: tests 48 and 49, and later the owner's changes of 26 December (rules 11, 14 and 15), waiting for a pull request and the owner's merge. Pull request 81 held:
 
 - scanning coins from $8k;
 - **TP1 and TP2**: in the coin pools (half out at 25% up, the rest at 50% up or back at the price it began with) and in the new-coin practice;
@@ -45,10 +45,11 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 8. A new pull request only when the owner asks.
 9. At the end of each part: what changed, what passed, what could not be checked.
 10. Show only the public wallet, never a private key. The page shows roles, never the names of AI models.
-11. 10 SOL practice money ($610), 1 SOL a trade, at most 2 open in the main practice.
+11. 10 SOL practice money ($610), 1 SOL a buy, at most 2 open in the main practice. After 50 finished trades with these rules that made money in total: 2 SOL for a coin over $60k, 3 SOL over $250k (26 December).
 12. If a rule passes its test, put it live as practice. If not, keep trying.
 13. Every new test goes into `JOURNAL.md`, with its pass mark written down **before** the run.
-14. **26 December: "add tp1 and tp2. Thats the rule."** Take profit in two steps.
+14. **26 December: "add tp1 and tp2. Thats the rule."** Take profit in two steps. Later that day, for small coins: "buy then exit once you got 8% or more". In the main practice a coin of $60k or less sells all at +8%; a bigger one in two steps (+8%, +16%).
+15. **26 December:** both bets on a fall are switched off. Buy coins of $8k to $1M.
 
 ## What the owner wants
 
@@ -87,11 +88,11 @@ On 2025 and 2026, years it was not picked on: 275 bets, 73% won, +1.24% a bet af
 ## Next steps, in this order
 
 1. Done: on 26 December at 14:48 UTC the live page loaded and all five practices were running (new-coin card: 947 coins, read through 25 December). Still to look at, signed in: the SCANNER card, because no small-coin trade had happened since 05:09 UTC.
-2. Ask the owner whether to stop the two older bets on a fall: both failed their big tests (26 and 40).
+2. Done: the owner had both older bets on a fall switched off (26 December). After the merge, check their cards are gone from the live page.
 3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat. The second session is set to run it at 18:49 UTC and write it in.
-4. Ask the owner about TP1 and TP2 in the main practice account. It is **not** there: that account sells through `exitReason` in `strategy.mjs`, which real money uses too, and its finished trades count for the lock on real money. On small coins two targets lost as well (test 37), so it would not make it profitable.
+4. Done: TP1 and TP2 are in the main practice account for coins over $60k (`paperReason` in `strategy.mjs`; real money still uses `exitReason` alone). The log gets one sale for the whole trade, so the lock on real money counts it as one.
 5. Look at the new-coin card after 30 finished bets, in 3 to 8 months: a first look, not a proof.
-6. Open question to the owner: use $5 a trade for coins under $60k (practice), and 1 SOL for bigger ones?
+6. Answered: no $5 buys; 1 SOL is the smallest. These exact rules have no test on past prices: watch the Ghost Dip card (it counts again from the merge).
 7. When the owner is ready: make the repository private and keep only the page public.
 
 Both ideas that were not tested yet have now failed: collecting the funding without a price bet (test 49) and the slow jump with a bet against the weakest coins beside it (test 48). No untested idea is left on this list.

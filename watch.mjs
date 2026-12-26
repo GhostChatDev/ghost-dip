@@ -11,7 +11,7 @@ const receipt=s=>typeof s==='string'&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s)?s:
 // The pool practice (pools.mjs), when there is one: its numbers and its coins.
 const pools=p=>({...pick(p,['start','value','net','fees','price','costs','since','closed','running','tp1','tp2']),open:list(p.open).map(x=>pick(x,['mint','calm','half','since','value','fees','net','perDay'])),done:list(p.done).map(x=>pick(x,['mint','in','out','fees','price','cost','net','why']))});
 // The same for the bet-on-a-fall practice (falls.mjs).
-const falls=f=>({...pick(f,['since','stake','running','coins','can','n','wins','net','avg','avgWo3','other','need','verdict','skipped','void']),open:list(f.open).map(x=>pick(x,['coin','at','src','waiting','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','src','net','pct']))});
+const falls=f=>({...pick(f,['since','stake','running','coins','can','n','wins','net','avg','avgWo3','other','need','verdict','skipped','void']),...(f.off?{off:true}:{}),open:list(f.open).map(x=>pick(x,['coin','at','src','waiting','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','src','net','pct']))});
 
 // The new-coin practice (newcoins.mjs): its numbers, its bets and the coins whose day comes next.
 const newcoins=f=>({...pick(f,['since','stake','running','day','coins','n','wins','net','tp1','tp2','avg','avgWo3','other','need','verdict']),next:list(f.next).map(x=>pick(x,['coin','at'])),open:list(f.open).map(x=>pick(x,['coin','at','half','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','half','net','pct']))});
@@ -28,7 +28,7 @@ export function watchView(s,{wallet=null}={}){
       say:'REAL money: these are real trades, each with its receipt on the blockchain. '+does+holds(coins.length)+'.'};
   }
   if(s.mode!=='paper')return null;
-  const coins=list(s.positions).map(p=>pick(p,['mint','time','cost','price','move','open']));
+  const coins=list(s.positions).map(p=>({...pick(p,['mint','time','cost','price','move','open']),...(p.half?{half:true}:{})})); // half: taken at TP1
   return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
     trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),...(s.newcoins?{newcoins:newcoins(s.newcoins)}:{}),
     say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};

@@ -3,7 +3,7 @@ import {homedir,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {heldOf,heldMints} from './held.mjs';
-import {RULES,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,keyProof,jupBid,scan,step,day,strictAi,aiCost,request} from './strategy.mjs';
+import {RULES,restGate,awake,refusedKey,book,positive,gate,clearAi,aiRetry,keyProof,jupBid,scan,step,day,strictAi,aiCost,request,sizeUsd} from './strategy.mjs';
 import {createFeed,mergeRows,entryOpts,WATCH} from './feed.mjs';
 import {startFeed,refreshSolUsd,refreshPaid,solanaRpc} from './net.mjs';
 import {paperScanMs,nextScanMs} from './scanMs.mjs';
@@ -29,7 +29,7 @@ import {testBooks,booksTable} from './testbooks.mjs';
 import {booksBot,booksLine} from './books.mjs';
 import {addWalletPoint,walletSeries} from './walletlog.mjs';
 import {record,portfolioView,paperMoney} from './portfolio.mjs';
-import {createWide,moveUp,wideView,WIDE,TRADERS} from './wide.mjs';
+import {createWide,moveUp,wideView,rulesNow,WIDE,TRADERS} from './wide.mjs';
 import {realGate,pageGate,sinceMove} from './lock.mjs';
 import {JUMP,PRACTICE_USD} from './bigrules.mjs';
 import {createBrain,brainView} from './brain.mjs';
@@ -71,7 +71,9 @@ if(!state.rules)state.rules=shadowBook(state.paper);
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the practice accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({jump:JUMP,found:()=>live||botOn||!feed?[]:newcomers(feed.coins()).filter(m=>!dumped(feed,m)),sold:m=>dumped(feed,m),ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
+// What a sale of a held coin is asked for: what the position holds now (half of it after TP1), else the size a buy of it would be.
+const heldUsd=q=>{const p=heldOf(state.paper).find(x=>x.mint===q.mint);return p?p.qty*q.price:sizeUsd(rulesNow(state),q.cap);};
+const market=createMarket({jump:JUMP,found:()=>live||botOn||!feed?[]:newcomers(feed.coins()).filter(m=>!dumped(feed,m)),sold:m=>dumped(feed,m),ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,sizeUsd(rulesNow(state),q.cap)),bid:q=>jupBid({mint:q.mint,price:q.price,usd:heldUsd(q),solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
@@ -83,10 +85,10 @@ const brain=createBrain({state,market,on:()=>running&&!live&&!botOn,save:()=>sav
 const pools=createPools({state,coins:()=>market.safe(),ask:u=>request(u),offer:async q=>{if(Date.now()-jup.offerAt()<5000||jup.recent(true)>=(jup.state()==='ok'?6:3))return undefined;const o=await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,POOL.stake/2);return o?fairOffer(q,o):false;},on:()=>running&&!live&&!botOn,save:()=>save()});
 const poolTimer=setInterval(()=>{void pools.tick();},60000);
 // The bet-on-a-fall practice (falls.mjs): after a very big 4-hour jump of a big coin, practice money bets it falls back. Once a minute.
-const falls=createFalls({state,...liveSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});
+const falls=createFalls({state,...liveSources((u,o)=>request(u,o)),off:true,on:()=>running&&!live&&!botOn,save:()=>save()});
 const fallTimer=setInterval(()=>{void falls.tick();},60000);
 // The second bet on a fall: a 4-hour jump while Bitcoin is up, picked by one search on futures prices. Not proven. Its own practice money.
-const falls2=createFalls({state,rule:FALL2,key:'falls2',...perpSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});
+const falls2=createFalls({state,rule:FALL2,key:'falls2',...perpSources((u,o)=>request(u,o)),off:true,on:()=>running&&!live&&!botOn,save:()=>save()});
 const fall2Timer=setInterval(()=>{void falls2.tick();},60000);
 // The new-coin practice (newcoins.mjs): 30 days after a coin was first listed, a bet that it falls, with TP1 and TP2. Its own practice money. Paper only.
 const newCoins=createNewCoins({state,...dayFiles(),on:()=>running&&!live&&!botOn,save:()=>save()});
@@ -184,7 +186,7 @@ const smartState={blocked:null};
 const waiting=()=>busy&&running&&!live&&!botOn;
 const sellTimer=setInterval(()=>{if(waiting())void (async()=>{
   const n=fills(),said=await sellPass({b:state.paper,shadow:state.rules,tests,feed:market,feedUp:market.status().up,running:()=>running,rules:WIDE,paperSafety:true});
-  if(fills()!==n)save();
+  if(said||fills()!==n)save();
   if(said)say(said);
 })().catch(()=>{});},5000);
 const fills=()=>[state.paper,state.rules,...tests.map(t=>t.book)].reduce((n,b)=>n+(b?.log.length??0),0);
@@ -260,7 +262,7 @@ async function tick(){
     // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
     // means NO buy, and the card says why (aiWhy).
     if(!(teamOn&&!live))askedKey=aiKey(); // the team says itself which key it asked with
-    const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0,rules:WIDE}});
+    const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0,rules:rulesNow(state)}});
     // With the AI team the votes are asked beside the scan (brain.mjs). The scan is still recorded with a yes, so a replay makes the same buy.
     const beside=teamOn&&!live,waved=[];
     asked=beside?{approve:async q=>{waved.push({mint:q.mint,cost:0});return true;},done(){}}:restGate(aiGate,state.ai,resting,live?null:yes);
@@ -275,7 +277,7 @@ async function tick(){
       // scanBoth (engine.mjs) runs the paper book first, then the rules-only shadow book on the same rows and quotes. It is not recorded: a replay
       // knows the live feed of small coins only.
       const onSafety=verdict=>{lastSafety={...verdict,at:Date.now()};};
-      result=await scanBoth({b,rules:WIDE,feed:market,feedUp:market.status().up,approve,running:()=>running,canBuy,paperSafety:true,onSafety,
+      result=await scanBoth({b,rules:rulesNow(state),feed:market,feedUp:market.status().up,approve,running:()=>running,canBuy,paperSafety:true,onSafety,
         resting:mint=>rule.rest(mint)??wide.no(mint)??(resting.has(mint)?'the AI was asked about this coin a moment ago':null),quotesFor:wide.quotes,kept:mint=>yes.get(mint)>Date.now(),aiLog:beside?waved:state.ai.log,tests,shadow:state.rules});
     }
     // Say why a coin was refused: no followed smart wallet bought it (or the feed has no buyer data for it yet).
@@ -300,7 +302,7 @@ async function tick(){
 }
 // The AI team looks once a second. What it reads: the open paper trades, their sales, and the live numbers of those coins.
 if(teamOn)team=createTeam({st:state.team??={},ai:state.ai,key:aiKey,save,on:()=>running&&!live&&!botOn,facts:mint=>market.about(mint),
-  pick:brain,held:()=>heldOf(state.paper).map(p=>({mint:p.mint,time:p.time,price:p.price,tp:WIDE.takeProfitPct,sl:WIDE.stopLossPct})),
+  pick:brain,held:()=>heldOf(state.paper).map(p=>({mint:p.mint,time:p.time,price:p.price,tp:p.half?WIDE.tp2Pct:WIDE.takeProfitPct,sl:p.half?0:WIDE.stopLossPct})),
   sold:row=>{const log=state.paper.log,d=closedTrades(log).find(t=>t.mint===row.mint&&t.in===row.at);if(!d)return null;const s=log.find(f=>f.side==='sell'&&f.mint===row.mint&&f.time===d.out);return {at:d.out,net:d.net,pct:d.pct,why:d.why,move:s&&row.price>0?Number(((s.price/row.price-1)*100).toFixed(2)):null};},
   answered:(ok,k)=>{const s=state.ai.wait?.status;askedKey=k;proof=ok?{key:k,ok:true}:[401,402,403].includes(s)?{key:k,no:s}:proof;}});
 const teamTimer=setInterval(()=>{try{team?.turn();}catch{/* the trades never depend on it */}void brain.act().catch(()=>{});},1000);

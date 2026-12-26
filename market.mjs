@@ -1,4 +1,4 @@
-// The coins for the practice account and its copies (wide.mjs, brain.mjs): $8k to $500k, with any liquidity, chosen by the owner on 2026-12-26.
+// The coins for the practice account and its copies (wide.mjs, brain.mjs): $8k to $1M, with any liquidity, chosen by the owner on 2026-12-26.
 // Most of them come from pump.fun; Jupiter's lists have them, also before they get a pool.
 // It answers the same questions as the live feed (quotes, quote, safetyOf, status), so the same engine buys and sells. Paper only.
 // Jupiter's public lists find the coins and say how the pool and the buyers changed; DEX Screener tells what is in the pool and who trades,
@@ -8,7 +8,7 @@ import {JUMP_MS,TRADERS,WIDE} from './bigrules.mjs';
 import {eligible,request,valid} from './strategy.mjs';
 export const CROWD=5,GONE=500; // more buyers than sellers by this many; a pool with less than this many dollars is empty
 const LISTS=['toptraded/5m','toptraded/1h','toptrending/5m','toporganicscore/5m','toptrending/1h'],API='https://api.jup.ag/tokens/v2/';
-const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,NEAR=[6000,600000]; // a little around the sizes, so a price is there when a coin gets in
+const LIST_MS=30000,INFO_MS=20000,PRICE_MS=10000,LIVE_MS=5000,ROOM=10,WAIT_MS=4000,OLD_MS=60000,KEEP_MS=600000,MOST=90,NEAR=[6000,WIDE.capMax*1.2]; // a little around the sizes, so a price is there when a coin gets in
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 const FAIR=.97,DEAR_MS=60000; // there and back may cost 3%; a coin that costs more twice in a row is asked again only after a minute
 // Jupiter's lists of popular coins start far above $8k. The live link (feed.mjs) sees every new pump coin as it trades: these of them are

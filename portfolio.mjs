@@ -93,7 +93,8 @@ function line(all){
 function position(pos,price,unrealized,rules=RULES){
   if(!pos)return null;
   return {coin:pos.mint,entry:pos.price,size:round(pos.cost),
-    stop:round(pos.price*(100-rules.stopLossPct)/100),takeProfit:round(pos.price*(100+rules.takeProfitPct)/100),
+    // After TP1 (half sold) the stop is the price paid, and the next target is TP2.
+    stop:round(pos.half?pos.price:pos.price*(100-rules.stopLossPct)/100),takeProfit:round(pos.price*(100+(pos.half&&rules.tp2Pct?rules.tp2Pct:rules.takeProfitPct))/100),
     unrealized:num(price)?round(unrealized(price)):null};
 }
 

@@ -8,7 +8,7 @@
 // A line that is not that shape is one problem. The check stops there, so one bad line never invents more.
 
 import {PAPER} from './strategy.mjs';
-import {inPairs} from './held.mjs';
+import {inPairs,wholeQty} from './held.mjs';
 
 const ok=(f)=>f&&typeof f==='object'&&Number.isFinite(f.time)&&f.time>0
   &&Number.isFinite(f.qty)&&f.qty>0&&Number.isFinite(f.price)&&f.price>0
@@ -45,7 +45,7 @@ export function audit(log,pos=null){
   if(stopped)return {ok:false,lines:lines.length,problems};
   if(open&&!pos)problems.push({line:lines.length,why:'the journal has an open buy but no position is open'});
   if(!open&&pos)problems.push({line:lines.length,why:'a position is open but the journal shows no open buy'});
-  if(open&&pos&&(pos.mint!==open.mint||pos.qty!==open.qty))problems.push({line:lines.length,why:'the open position does not match the journal'});
+  if(open&&pos&&(pos.mint!==open.mint||wholeQty(pos)!==open.qty))problems.push({line:lines.length,why:'the open position does not match the journal'});
   return {ok:!problems.length,lines:lines.length,problems};
 }
 
@@ -70,7 +70,7 @@ function auditMany(log,held){
   }
   const end=why=>problems.push({line:lines.length,why});
   if(held.length!==open.size)end(open.size+' coin(s) open in the journal, but the book holds '+held.length);
-  for(const p of held)if(open.get(p.mint)!==p.qty){end('an open position does not match the journal');break;}
+  for(const p of held)if(open.get(p.mint)!==wholeQty(p)){end('an open position does not match the journal');break;}
   return done();
 }
 // One line for the desk. Nothing invented: a dash when there is no journal yet.
