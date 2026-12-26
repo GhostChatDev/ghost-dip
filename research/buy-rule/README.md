@@ -16,3 +16,9 @@ minute each was recorded. Both must have 50 trades, an average above 0 and above
 
 **Check 1, only after the first callout:** 88 trades, +0.62% each, but -0.93% without the best 3. **The rule fails.** The good first result came partly from hindsight in the data.
 The owner's 2.55% rule on all coins: 1,580 trades, -5.74% each. The rule of today: 1,086 trades, -6.42% each. Check 2 is still run on the recorded coins, only to learn from it.
+
+## The owner's candidate, written 21:18 UTC before it was run
+
+Buy a coin of $10k to $100k when a minute closes above the highest price of the 15 minutes before it. Sell all at +50%, at -20%, or after 1 hour. The rest as above ($500 in 5 minutes, next
+minute, costs, an hour of rest after a loss). It counts only without hindsight: buying after the first callout of the coin. PASS: 50 trades or more, average above 0 after costs, above 0
+without the best 3. Then it must also hold on the coins recorded since 20:53 UTC. Shown beside it: the same coins and sale, bought at any minute with $500 traded, to see if the new high helps.
