@@ -9,3 +9,22 @@ it. No name, no address, no time of day. Each model is asked once, BUY or SKIP.
 **It is good enough to trade alone** if its BUYs also made money on average after costs.
 If none is useful, that is the result, and the choice goes by speed and price only.
 **Not in this test:** the counts of buyers and sellers and of holders, which the live bot has. One day, and only coins that somebody called.
+
+Changed at 21:05 UTC, before any answer was read: the owner named the three models, so only those are asked: Kimi 3.2 Flash, GLM 5.3 Flash and Gemini Decision 2. The
+last one is a decisions model: it picks BUY or SKIP and gives a probability, through OpenRouter's /decisions address. The mark of 2.6 times the noise stays.
+Also looked at, only to describe: buying only where two or all three say BUY, and the tenth of the jumps with the highest probability.
+
+First try (384 jumps): all three said SKIP every time, so nothing could be compared; the question said "most such jumps lose money". The tenth with the highest probability of the
+decisions model did no better than the rest (-6.65% against -7.51%, 0.6 times the noise). Second and last try, written at 21:06 UTC before it ran: the wording of the live bot,
+BUY unless a number gives a clear reason against it, and a chance of 0 to 100 from the chat models. Same mark.
+
+**Result of the second try:** none is useful by the mark, and none makes money. All 384 jumps: -7.43% each after costs, 32% up.
+
+| Model | BUY | Average of its BUYs | Average of its SKIPs | Gap | Median time |
+|---|---|---|---|---|---|
+| Kimi 3.2 Flash | 90 | -6.12% | -7.83% | 1.8 x noise | 1.0 s |
+| Gemini Decision 2 | 205 | -7.04% | -7.87% | 1.1 x noise | 0.3 s |
+| GLM 5.3 Flash | 14 | -5.31% | -7.51% | 1.1 x noise | 1.0 s |
+
+Only to describe: where all three said BUY, 8 jumps, -0.75% (far too few). The tenth with the highest chance by Gemini Decision 2: 38 jumps, -4.08%, 2.8 times the noise better than
+the rest, still a loss, and seen in only one of the two tries.
