@@ -8,6 +8,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
+- Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
 - The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
 - The scripts of tests 33 to 49 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
@@ -477,6 +478,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Result:** Before 2025 none of the 12 was up in more than half of the weeks; the best (K=1, floor 0.1%) made $209 in five years, about 11 cents a day on $610. On 2025-2026 it lost $405.48: funding +$90.17, costs -$84.18, the two prices -$411.47. Up in 21% of weeks. 6 of 69 holds lost $518 on price, when the normal coin fell much harder than the future around a closing, or the future jumped much higher than the coin. Had the two always moved together, it would have made $6 in 23 months: the funding hardly paid the costs
 - **Verdict:** FAILED all four
 - **Weak points:** When the exchange closed a future, the test sells the normal coin at the end of that hour; the real settlement price was not read. A data fault was found after the first score: the monthly files go on printing a closed future's last price with no trade, and the first run held that frozen price. It gave -$381 (K=1, floor 0.3%), also failing all four. The pass mark and the rule were not changed
+
+### 50. Buy what people call out on GMGN
+
+- **Tested:** "First": buy a coin at its first callout. "Crowd": buy when the third different person calls it within 5 minutes. Bought in the first minute that begins 30 seconds or more after the callout, sold as Ghost Dip sells (up to $60k all at +8%, bigger ones in two steps, -8% stop, 5 minutes). `research/callouts`
+- **Data:** 2,730 callouts of 23.5 hours, 25 to 26 December 2026, from GMGN's own feed; 1-minute prices of 446 coins from GMGN: 300 drawn from those of $8k to $1M, and 146 called at $5k to $8k
+- **Settings tried:** 1 for each rule, nothing was picked
+- **Pass mark set before:** At least 100 trades; average above 0 after costs (5.3% there and back up to $60k, 3% above); above 0 without the best 3; better than random minutes of the same coins in 95% of 1,000 draws. Set before any price was read, for $5k to $8k before any score
+- **Result:** First, $8k to $1M: 191 trades, -7.39% each, 30% up, -$860 at 1 SOL a trade, no better than random minutes (-7.13%). First, $5k to $8k: 122 trades, -5.85% each, 43% up, -$436; better than random minutes (-7.75%) in 98% of draws, but still a loss. Before costs both lose too (-2.43% and -0.55%). Crowd: 49 trades, -9.03% each; $5k to $8k only 3 trades
+- **Verdict:** First FAILED in both sizes. Crowd not judged, under 100 trades
+- **Weak points:** One day only. When a minute touched both the stop and the target, the stop was counted; with the target counted instead First still loses (-3.76% and -1.92%), Crowd too (-5.35%). The cost of a $5k to $8k coin is assumed. "Good callers" was not tested: GMGN tells a caller's record only to an account's own key. A first score, on prices GMGN had cut short, was thrown away; the rules and the pass mark were not changed after it
 
 ## What was built and changed
 
