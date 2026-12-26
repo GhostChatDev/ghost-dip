@@ -67,8 +67,8 @@ test('G7. one model that is down does not stop the others, and rests; a refused 
   const n=k=>w.kinds('vote').filter(b=>nth(b)===k).length;assert.equal(n(0),4);assert.equal(n(1),1);assert.ok(w.state.agent.picks.every(p=>p.buy));assert.ok(!w.state.ai.off);
   const r=world(t,{px,votes:Array(4).fill(Object.assign(Error('key'),{status:401}))});await r.sec(6);assert.equal(r.kinds('vote').length,4);
 });
-test('G8. the vote holds a minute, and not when the price ran away or fell since',async t=>{
-  const w=world(t);await w.sec();assert.equal(w.no(),null);w.px[A]*=1.12;assert.match(w.no(),/price moved/);w.px[A]*=.8;assert.match(w.no(),/price moved/);w.px[A]=9e-5;assert.equal(w.no(),null);w.add(61000);assert.match(w.no(),/waiting/);
+test('G8. the vote holds a minute, also when the price ran up since, not when it fell',async t=>{
+  const w=world(t);await w.sec();assert.equal(w.no(),null);w.px[A]*=1.12;assert.equal(w.no(),null,'a rise is the signal');w.px[A]*=.8;assert.match(w.no(),/price moved/);w.px[A]=9e-5;assert.equal(w.no(),null);w.add(61000);assert.match(w.no(),/waiting/);
 });
 test('G9. it asks only about a coin it could buy now: a jump, a free place, not one that just lost, not after the loss of the day',async t=>{
   const n=async f=>{const w=world(t);f(w);await w.sec(3);return w.kinds('vote').length;};

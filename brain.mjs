@@ -31,7 +31,7 @@ export function createBrain({state,market,save=()=>{},on=()=>true,now=()=>Date.n
         if(!p.said)return age(p.at)<=WAIT?'waiting for the models':null;
         if(p.buy===false)return 'the models said no';
         if(p.buy===null)return null; // no answers: the rules decide
-        const k=price(mint)/p.price;return k>=.95&&k<=1.1?null:'the price moved since the vote';
+        const k=price(mint)/p.price;return k>=.95&&(WIDE.chase||k<=1.1)?null:'the price moved since the vote';
       }
       if(!on()||!this.can||!fits(market?.quote(mint)))return null;
       for(const [m,t] of line)if(age(t)>AGAIN)line.delete(m);

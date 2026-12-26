@@ -50,6 +50,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 13. Every new test goes into `JOURNAL.md`, with its pass mark written down **before** the run.
 14. **26 December: "add tp1 and tp2. Thats the rule."** Take profit in two steps. Later that day, for small coins: "buy then exit once you got 8% or more". In the main practice a coin of $60k or less sells all at +8%; a bigger one in two steps (+8%, +16%).
 15. **26 December:** both bets on a fall are switched off. Buy coins of $8k to $1M.
+16. **26 December:** a rising price is the signal and does not block a practice buy (`chase` in `bigrules.mjs`). For later, when real money is turned on: "do quick double check then buy it". Not built: real money still buys only if the price did not fall and rose at most 2%.
 
 ## What the owner wants
 
