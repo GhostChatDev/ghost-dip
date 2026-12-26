@@ -20,7 +20,7 @@ export function account(state,key,now){
 // The move of the owner's own account to these rules, once for each change of them. first = when it left the small-coin rules (lock.mjs). Its money and trades stay. The accounts it replaces (the rule test, the ones where the AI or a sudden pump decided, the copies without the AI
 // and with other exits) had other rules or are the same now: they are put away with their trades.
 export function moveUp(state,now=Date.now()){
-  if(state.big?.v===3)return; // 1 = bigger coins, 2 = $11k to $500k with any liquidity, 3 = one agent that buys a sudden jump
+  if(state.big?.v===3)return; // 1 = bigger coins, 2 = up to $500k with any liquidity, 3 = one agent that buys a sudden jump
   for(const key of ['wide','rules','tests','brain','pump'])if(state[key]){(state.past??=[]).push({key,until:now,...state[key]});delete state[key];}
   // The plan and the finished trades of the AI team go with them: they were about other rules. Its bill of today stays.
   const t=state.team,done=t?.rows?.filter(r=>r.done)??[];if(t&&(t.plan||done.length)){(state.past??=[]).push({key:'team',until:now,plan:t.plan??null,rows:done});delete t.plan;t.rows=(t.rows??[]).filter(r=>!r.done);}

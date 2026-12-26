@@ -33,9 +33,10 @@ import {createWide,moveUp,wideView,WIDE,TRADERS} from './wide.mjs';
 import {realGate,pageGate,sinceMove} from './lock.mjs';
 import {JUMP,PRACTICE_USD} from './bigrules.mjs';
 import {createBrain,brainView} from './brain.mjs';
-import {createMarket,bigRows,fairOffer} from './market.mjs';
+import {createMarket,bigRows,fairOffer,newcomers,dumped} from './market.mjs';
 import {createPools,poolsView,POOL} from './pools.mjs';
 import {createFalls,fallsView,liveSources,perpSources,FALL2} from './falls.mjs';
+import {createNewCoins,newCoinsView,dayFiles} from './newcoins.mjs';
 import {createFollow} from './follow.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit,aiBill} from './roles.mjs';
@@ -70,7 +71,7 @@ if(!state.rules)state.rules=shadowBook(state.paper);
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the practice accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({jump:JUMP,ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
+const market=createMarket({jump:JUMP,found:()=>live||botOn||!feed?[]:newcomers(feed.coins()).filter(m=>!dumped(feed,m)),sold:m=>dumped(feed,m),ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);
@@ -87,6 +88,9 @@ const fallTimer=setInterval(()=>{void falls.tick();},60000);
 // The second bet on a fall: a 4-hour jump while Bitcoin is up, picked by one search on futures prices. Not proven. Its own practice money.
 const falls2=createFalls({state,rule:FALL2,key:'falls2',...perpSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});
 const fall2Timer=setInterval(()=>{void falls2.tick();},60000);
+// The new-coin practice (newcoins.mjs): 30 days after a coin was first listed, a bet that it falls, with TP1 and TP2. Its own practice money. Paper only.
+const newCoins=createNewCoins({state,...dayFiles(),on:()=>running&&!live&&!botOn,save:()=>save()});
+const newTimer=setInterval(()=>{void newCoins.tick();},60000);
 // The accounts that began with less get the difference once, as money paid in.
 if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
@@ -307,7 +311,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(newTimer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -346,7 +350,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),newcoins:live||botOn?null:newCoinsView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(sinceMove(state)).map(t=>t.out),open:botGate(realGate(state,aiTotal(state.ai)),env).ok,fits:!paperGate().other,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,

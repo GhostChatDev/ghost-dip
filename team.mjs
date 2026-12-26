@@ -9,7 +9,7 @@
 // it was worth anything (teamView, brainView).
 import {request,aiFailed,bookPending,setAside} from './strategy.mjs';
 import {MODEL,GROK_MODEL,aiToday,aiTotal,aiRoom,aiLimitOf} from './roles.mjs';
-import {WIDE,JUMP} from './bigrules.mjs';
+import {WIDE,JUMP,SIZE_SAY} from './bigrules.mjs';
 import {VOTERS,votePrompt} from './voters.mjs';
 import {PLANNER,withSkills,planDue,planQuestion,planMark,planDone,planView} from './autopilot.mjs';
 
@@ -27,10 +27,10 @@ const GROK='You are the analyst of a PAPER trading bot for Pump.fun coins that a
 const WATCH='You watch one open PAPER trade in a Pump.fun coin that is minutes old. Such coins often fall by half within seconds once buying dries up. From the numbers, say if it is better to HOLD or to SELL now.'+SAFE+' Answer with JSON only: {"act":"HOLD" or "SELL","why":"at most 10 plain words"}';
 const LESSON='One PAPER trade in a new Pump.fun coin is over. From the numbers, write the one most useful lesson about why it won or lost. Do not guess at things the numbers do not show.'+SAFE+' Answer with JSON only: {"lesson":"at most 20 plain words"}';
 // The coins of Ghost Dip are bigger and older (market.mjs).
-const BIG='Solana coins with a market cap of $11k to $500k';
+const BIG='Solana coins with a market cap of '+SIZE_SAY;
 const isBig=row=>row.start?.liquidityUsd!=null;
 const big=(ask,row)=>!isBig(row)?ask:ask.replace('Pump.fun coins that are seconds or minutes old',BIG).replace('Finding nothing on the web or on X is normal for a coin this young.','More buyers than sellers, growing liquidity, a buy by a followed wallet and real news or posts by known accounts on X are good. The coin jumped up a moment ago, that is why it was bought: buying the end of a jump is bad.')
-  .replace('a Pump.fun coin that is minutes old. Such coins often fall by half within seconds once buying dries up.','a Solana coin with a market cap of $11k to $500k. It was bought because it jumped, and sells by itself at the target, at the stop or after '+WIDE.timeMs/60000+' minutes. Buying and selling cost about 4 percent, so do not sell because of a small move. Shrinking liquidity and more sellers than buyers are bad signs.').replace('a new Pump.fun coin','a Solana coin with a market cap of $11k to $500k');
+  .replace('a Pump.fun coin that is minutes old. Such coins often fall by half within seconds once buying dries up.','a Solana coin with a market cap of '+SIZE_SAY+'. It was bought because it jumped, and sells by itself at the target, at the stop or after '+WIDE.timeMs/60000+' minutes. Buying and selling cost about 4 percent, so do not sell because of a small move. Shrinking liquidity and more sellers than buyers are bad signs.').replace('a new Pump.fun coin','a Solana coin with a market cap of '+SIZE_SAY);
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null,r2=x=>num(x)===null?null:Math.round(x*100)/100,r6=x=>Number(x.toFixed(6));
 const words=(x,n)=>typeof x==='string'?x.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 // The JSON object in an answer, or null. A model may put a code fence or a word around it.

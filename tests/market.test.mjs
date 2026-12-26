@@ -1,4 +1,4 @@
-// The bigger coins ($11k to $500k) for the two test accounts: where they come from, what stops a buy, and the wallets the owner follows. Paper only.
+// The bigger coins ($8k to $500k) for the two test accounts: where they come from, what stops a buy, and the wallets the owner follows. Paper only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -54,7 +54,7 @@ test('K7. an account with these rules trades these coins and never the small one
   const p=wide.book.pos.price;w.pairs[A]={price:p*.915};await w.sec(5);await sellPass({b:state.paper,tests:[wide],feed:small,feedUp:false,rules:S.PAPER,paperSafety:true});assert.equal(wide.book.log.at(-1).reason,'stop');
 });
 test('K8. it sells at +8%, -8%, after 5 minutes, and when the pool is emptied',async t=>{
-  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[11000,500000,8,8,300000,61]);
+  assert.deepEqual([WIDE.capMin,WIDE.capMax,WIDE.takeProfitPct,WIDE.stopLossPct,WIDE.timeMs,WIDE.dayLossUsd],[8000,500000,8,8,300000,61]);
   for(const [k,over,later,why] of [[1.081,{},0,'profit'],[.919,{},0,'stop'],[1.07,{},0,null],[.93,{},0,null],[1,{},300,'time'],[1,{},200,null],[1,{liq:400},0,'liquidity is gone'],[4.2,{cap:4.2e5},0,'profit']]){
     const w=world(t);await w.sec(25);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()-later*1000};w.held=[A];w.pairs[A]={price:1e-4*k,...over};await w.sec(22);assert.equal(await exitFromTrade(b,w.m,A,()=>true,WIDE,true),why,String([k,why]));}
 });
@@ -117,8 +117,8 @@ test('T1. the models get the numbers and the words of the bigger coins for those
   assert.ok(old.done,'the account of this trade started again');for(let i=0;i<120;i++){now+=1000;team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));}
   const watch=sent.filter(b=>b.model.includes('deepseek')),big=watch.filter(b=>/after 5 minutes/.test(b.messages[0].content)),small=watch.filter(b=>!big.includes(b));
   assert.ok(big.length>=6,'every 15 seconds: '+big.length);assert.ok(small.length>=6);
-  for(const b of big){assert.match(b.messages[0].content,/\$11k to \$500k/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
-  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$11k/);assert.ok(asked.includes(A)&&asked.includes(B));
+  for(const b of big){assert.match(b.messages[0].content,/\$8k to \$500k/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
+  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$8k to/);assert.ok(asked.includes(A)&&asked.includes(B));
 });
 test('T2. the plan sees small and bigger coins apart',()=>{
   const r=(cap,pct,big)=>({mint:A,at:1,start:{capUsd:cap,...(big?{liquidityUsd:4e4}:{})},done:{at:2,pct,move:1,why:'x'}}),q=planQuestion({rows:[r(9000,5),r(2e5,7,true)]});

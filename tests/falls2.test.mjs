@@ -88,3 +88,7 @@ test('R12. before the futures list has been read the card says so, not "0 coins"
   const none=world();none.dead=true;await none.falls.tick();assert.equal(fallsView(none.state,true,'falls2').coins,null);
   assert.match(readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),/It has not read the futures list yet/);
 });
+test('R13. both cards say how the rule did in its big test: it lost',()=>{
+  const p=readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),card=p.slice(p.indexOf('function drawFalls('),p.indexOf('function drawNew('));
+  assert.match(card,/on six years of prices it lost about 0\.4% a bet/);assert.match(card,/on coins it was not picked on, it lost money/);
+});
