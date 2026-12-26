@@ -388,3 +388,17 @@ test('T2. the Ghost Dip card is readable on a phone, an iPad and a computer, and
     const page=await openDesk(PHONE,{owner:false,details:false});assert.equal(await page.locator('#widecard').isVisible(),false);await page.context().close();
   }finally{extra={};}
 });
+test('F1. the practice cards on a very small phone, a phone and a computer: the total stays on one line, the bets stand apart from the text, nothing is cut off',async()=>{
+  const open=[{coin:'1000000MOGWAI',mint:coin,at:t0,since:t0,src:'pool',half:true,value:9,fees:1,price:1,cost:1,net:-1234.56,pct:-20.4,perDay:.01}],done=[{...open[0],in:t0-1,out:t0,why:'TP1 was taken, then it was back at the price it began with'}];
+  const bets={since:1,stake:61,running:true,coins:947,can:3,n:31,wins:20,net:-10234.56,avg:1,avgWo3:.5,other:.1,need:30,verdict:'passing',tp1:3,tp2:2,open,done};
+  extra={falls:bets,falls2:bets,newcoins:{...bets,day:t0,next:[{coin:'XIAOMI',at:t0}]},pools:{start:244,value:251.5,net:-10234.56,fees:4,price:5,costs:1.5,since:1,closed:1,tp1:1,tp2:1,running:true,open,done}};
+  for(const o of [{viewport:{width:320,height:568}},PHONE,WIDE]){
+    const page=await openDesk(o),bad=await page.evaluate(()=>['pool','fall','fall2','new'].flatMap(c=>{
+      const $=x=>document.getElementById(c+x),box=e=>e.getBoundingClientRect(),r=document.createRange(),out=[];r.selectNodeContents($('net'));
+      if($('card').hidden)out.push(c+': not there');if(r.getClientRects().length!==1)out.push(c+': the total breaks');
+      const gap=box($('rows').firstElementChild).top-box($('say')).bottom;if(gap<8)out.push(c+': '+gap+' px between text and bets');
+      for(const e of $('card').querySelectorAll('*'))if(box(e).right>box($('card')).right+.5)out.push(c+': '+e.className+' is cut off');return out;}));
+    assert.deepEqual(bad,[],o.viewport.width+' px');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.context().close();
+  }
+  extra={};
+});

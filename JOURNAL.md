@@ -5,7 +5,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 **Read this first**
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. A second, separate check got the same numbers and called it a weak lead: it can still be luck. It now runs as practice.
+- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). Its practice version still runs on the live page.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
@@ -452,9 +452,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** The hours of 553 coins that turned 30 days old in 2025 and 2026, then the real public files of 1 to 25 December 2026
 - **Settings tried:** none
 - **Pass mark set before:** The same bets, the same hours and the same results as the test
-- **Result:** 272 bets, 73.2% won, +1.24%, worst -50%, $206 on $61 a bet. All 269 bets that are in both begin in the same hour and end the same; the other 6 and 3 come from the 25-hour slip of test 44. On the real files it read 947 coins and 25 days without an error and made one bet, JNJ, -0.65%
+- **Result:** 272 bets, 73.2% won, +1.24%, worst -50%, $206 on $61 a bet. All 269 bets that are in both begin in the same hour and end the same; the other 6 and 3 come from the 25-hour slip of test 44. On the real files it read 947 coins and 25 days without an error and made one bet, JNJ, -0.65% (-$0.40). Run again after the faults under "Faults" were fixed: the same 272 bets and the same JNJ bet. A reviewer's own simulation gave the same 16,500 bets in 3,800 made-up markets
+- **By month:** 2025: 175 bets, +$114.17. 2026 to November: 97 bets, +$91.55, of which June to November 59 bets, 38 won, +$9.56; the last three of those months 11 bets
 - **Verdict:** PASSED: the practice does what was tested
-- **Weak points:** Its prices come a day late, so it shows what happened the day before
+- **Weak points:** It makes fewer bets and less money lately. Its prices come a day late, so it shows what happened the day before
 
 ## What was built and changed
 
@@ -523,6 +524,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - In the $8k change, found before it was pushed: a coin whose creator had sold could be bought; one unlucky price check could hide a coin for a minute just as it jumped; the page still said the practice account did not use the new-coin list.
 
 - In the new-coin practice, found before it was pushed: the first version read Hyperliquid's price list, which had only 8 new coins in 2026, so it would hardly ever have made a bet. It now reads the files the rule was tested on. Two more: a day without a file (2 days in two years, for some coins) would have closed a bet as if the coin was gone, and an empty list of coins would have skipped a day without a word.
+- Two reviewers then went through TP1 and TP2 and the new practice. Eleven findings, all fixed with a test that failed first: a price file that comes late (10 of 270,000 in 2026 came 54 hours late) was never read again, so a bet could miss its target or not be made: it now waits up to 4 days; one file that cannot be read would have stopped the practice for good; a late first file moved a bet by some hours; a fall of exactly 5% or 20% was often not counted; a crash in the middle of a pool's price offer counted TP2 twice; a half-sold pool could be left for a better one it could not pay; the card said "behind" next to a profit; it did not say that $1M a day must be traded; its text stayed in the page after Sign out; two spacing slips on small phones; and three tests did not test all they named. Afterwards the code was broken on purpose in 95 ways, and the tests noticed every one (before: 50 of 78).
 
 ## Not done, or not checked
 

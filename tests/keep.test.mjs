@@ -44,7 +44,8 @@ test('K3. the bot goes on scanning with nobody on the page',async t=>{
 // The page's own script against a small made-up browser that keeps its storage between two visits.
 function visit(store={},{broken=false}={}){
   const els=new Map(),heard={},calls=[];
-  const node=id=>{const c=new Set();return {id,hidden:id==='scans',textContent:'',value:'',dataset:{},style:{setProperty(){}},disabled:false,checked:false,className:'',children:[],
+  const node=id=>{const c=new Set();let text='';return {id,hidden:id==='scans',get textContent(){return text;},set textContent(v){text=String(v);this.children=[];}, // as in a real browser, a text takes the place of what was inside
+    value:'',dataset:{},style:{setProperty(){}},disabled:false,checked:false,className:'',children:[],
     classList:{toggle:(k,on=!c.has(k))=>(on?c.add(k):c.delete(k),on),add:k=>c.add(k),remove:k=>c.delete(k),contains:k=>c.has(k)},attrs:{},setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return this.attrs[k]??null;},
     append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},querySelectorAll:()=>[],closest(){return this;},addEventListener(){},remove(){},select(){},scrollIntoView(){},focus(){}};};
   const $=id=>els.get(id)??els.set(id,node(id)).get(id),body=node('body');
@@ -53,7 +54,7 @@ function visit(store={},{broken=false}={}){
   const fetch=async u=>{calls.push(String(u));throw Error('no server in this test');};
   const script=/<script>\n([\s\S]*)<\/script>/.exec(deskPage)[1],window={addEventListener:(e,f)=>{heard[e]=f;}};
   const fns=new Function('document','window','localStorage','fetch','location','navigator','setInterval','setTimeout',script+';return {draw,forget};')(document,window,localStorage,fetch,{hash:'',origin:'http://x',href:'http://x/'},{userAgent:''},()=>0,()=>0);
-  return {$,body,heard,calls,store,document,...fns};
+  return {$,els,body,heard,calls,store,document,...fns};
 }
 test('K4. what was opened on the page is open again on the next visit',()=>{
   const a=visit();assert.equal(a.body.classList.contains('details'),false);assert.equal(a.$('scans').hidden,true);
@@ -83,4 +84,13 @@ test('K8. Sign out leaves nothing of the owner in the page or in the browser: no
   assert.equal(p.store['ghostdip.view'],undefined);assert.equal(p.body.classList.contains('details'),false);assert.equal(p.$('scans').hidden,true);
   assert.doesNotMatch(p.$('setuppill').textContent,/ready|to do/);assert.doesNotMatch(JSON.stringify(p.$('setuprows').dataset),/212/);
   p.draw({...OWNER,setup:[{id:'trades',now:'done',name:'Paper trades first',say:'213 closed.'}]});assert.ok(p.$('setuprows').children.length,'and it is drawn again at the next sign-in');
+});
+test('K9. Sign out leaves nothing of the practices in the page: no total, no coin, no bet',()=>{
+  const p=visit(),open=[{coin:'ZZA',mint:'ZZA',at:1,since:1,src:'pool',half:true,value:9,fees:1,price:1,cost:1,net:7,pct:9,perDay:.01}],done=[{coin:'ZZB',mint:'ZZB',at:1,in:1,out:2,why:'ZZC',half:true,fees:1,price:1,cost:1,net:7,pct:9}];
+  const bets={since:1,stake:61,running:true,coins:987654,can:3,n:31,wins:20,net:4321.5,avg:1,avgWo3:.5,other:.1,need:30,verdict:'passing',tp1:3,tp2:2,open,done};
+  const page=()=>JSON.stringify([...p.els.values()]),of=['pool','fall','fall2','new'];
+  p.draw({...OWNER,falls:bets,falls2:bets,newcoins:{...bets,day:1,next:[{coin:'ZZD',at:3}]},pools:{start:244,value:251.5,net:4321.5,fees:4,price:5,costs:1.5,since:1,closed:1,tp1:1,tp2:1,running:true,open,done}});
+  for(const c of of){assert.match(p.$(c+'net').textContent,/4,?321/,c);assert.match(JSON.stringify([p.$(c+'rows'),p.$(c+'done')]),/ZZA[\s\S]*ZZB/,c);assert.ok(p.$(c+'say').textContent&&p.$(c+'note').textContent,c);}assert.match(page(),/ZZD/);
+  p.forget();p.draw({viewer:'public',wc:null});assert.doesNotMatch(page(),/ZZ|4,?321|987,?654/);
+  for(const c of of)for(const x of ['net','say','rows','done','note'])assert.equal(p.$(c+x).textContent,'',c+x);
 });

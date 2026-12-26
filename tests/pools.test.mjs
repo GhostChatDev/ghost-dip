@@ -22,7 +22,7 @@ function world({rows={},rt=.99,fail=false,state={}}={}){
   w.set=(m,o)=>{w.rows[pairOf(m)]=row(m,o);};
   const ask=async url=>{w.asked.push(url);if(w.fail)throw Error('down');const last=url.split('/').pop().split(',');
     return url.includes('/latest/dex/pairs/')?{pairs:last.map(p=>w.rows[p]).filter(Boolean)}:Object.values(w.rows).filter(r=>last.includes(r.baseToken.address));};
-  const offer=async(q)=>{w.offers++;if(w.gate!==undefined){if(w.gate<=0)return undefined;w.gate--;}if(w.silent?.has(q.mint))return false;return w.rt<.97||w.refuse?.has(q.mint)?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
+  const offer=async(q)=>{w.offers++;w.atOffer?.();if(w.gate!==undefined){if(w.gate<=0)return undefined;w.gate--;}if(w.silent?.has(q.mint))return false;return w.rt<.97||w.refuse?.has(q.mint)?null:{buy:{price:q.price},sell:{price:q.price*w.rt}};};
   const coins=()=>[...new Set(Object.values(w.rows).map(r=>r.baseToken.address))].filter(m=>m!==SOL);
   w.pools=createPools({state:w.state,coins,ask,offer,now:()=>w.now,on:()=>w.on});
   w.run=async(minutes,step=1)=>{for(let i=0;i<minutes;i+=step){w.now+=step*60000;await w.pools.tick();}};
@@ -180,7 +180,32 @@ test('P27. TP2: the rest at 50% up; the finished row holds both halves and the n
 test('P28. after TP1 the rest leaves when the coin is back at the price it began with, and a rise past both targets at once is one leaving',async()=>{
   const w=world({rows:{[A]:{}}});await w.run(1);w.set(A,{native:1.3e-6});await w.run(1);w.set(A,{native:1.01e-6});await w.run(1);assert.deepEqual(w.held(),[A]);
   w.set(A,{native:.99e-6});await w.run(1);assert.deepEqual(w.held(),[]);assert.match(w.state.pools.done[0].why,/back at the price it began with, after TP1/);assert.ok(w.state.pools.done[0].price>0);
-  const u=world({rows:{[A]:{}}});await u.run(1);u.set(A,{native:1.6e-6});await u.run(1);const d=u.state.pools.done[0];assert.match(d.why,/TP2/);assert.match(d.why,/rose 60%/);assert.equal(u.state.pools.open.some(x=>x.mint===A),false);assert.equal(poolsView(u.state,true).tp1,1);
+  const u=world({rows:{[A]:{}}});await u.run(1);u.set(A,{native:1.6e-6});await u.run(1);const d=u.state.pools.done[0];assert.match(d.why,/TP2/);assert.match(d.why,/rose 60%/);assert.equal(u.state.pools.open.some(x=>x.mint===A),false);assert.equal(poolsView(u.state,true).tp1,1);assert.equal(poolsView(u.state,true).tp2,1,'both were reached');
+});
+test('P31. stopped in the middle of the price offer that ends a pool: what is saved then has not counted it yet',async()=>{
+  for(const [native,half] of [[1.3e-6,false],[1.6e-6,false],[1.6e-6,true]]){
+    const w=world({rows:{[A]:{}}});await w.run(1);if(half){w.set(A,{native:1.3e-6});await w.run(1);}
+    let snap;w.atOffer=()=>{snap??=JSON.parse(JSON.stringify(w.state));};w.set(A,{native});await w.run(1);w.atOffer=null;
+    const again=world({state:snap});again.now=w.now;again.rows=w.rows;await again.run(1);const a=poolsView(w.state,true),b=poolsView(again.state,true);for(const k of ['tp1','tp2','closed'])assert.equal(b[k],a[k],k+' at '+native);
+  }
+});
+test('P32. after TP1 a pool is not given up for a better one when what is left cannot pay for that one',async()=>{
+  for(const [cash,moves] of [[0,false],[20,true]]){
+    const w=world({rows:{[A]:{},[B]:{},[C]:{}}});await w.run(1);assert.equal(w.held().length,3);w.set(A,{native:1.3e-6});await w.run(1);assert.ok(w.state.pools.open.find(p=>p.mint===A).half,'TP1');
+    w.state.pools.cash=cash;w.set(A,{native:1.001e-6,vol24:100000});w.set(D,{vol24:900000});await w.run(26*60,5);
+    assert.equal(w.held().includes(D),moves,'cash '+cash);assert.equal(w.held().includes(A),!moves,'cash '+cash);
+  }
+});
+test('P33. TP1 next to the other rules: another reason to leave goes first, fees count for the half that is left, no price offer means the 3% gap, and a pool that is gone keeps what TP1 brought',async()=>{
+  const start=async()=>{const w=world({rows:{[A]:{}}});await w.run(1);return [w,w.state.pools.open.find(p=>p.mint===A)];};
+  let [w,p]=await start();w.set(A,{native:1.1e-6,liq:20000});await w.run(1);w.set(A,{native:1.3e-6,liq:20000});await w.run(1);assert.match(w.state.pools.done[0].why,/pulled out/);assert.equal(poolsView(w.state,true).tp1,0);
+  [w,p]=await start();w.set(A,{native:1.3e-6});await w.run(1);assert.ok(p.half);const mine=p.inPool*Math.sqrt(1.3),fees=p.fees;w.set(A,{native:1.3e-6,vol5:10000});await w.run(1);near(p.fees-fees,.002*10000/5*mine/(50000+mine),'one minute of trading');
+  [w,p]=await start();const cost=p.cost,put=p.inPool;w.silent=new Set([A]);w.set(A,{native:1.3e-6});await w.run(1);near(p.cost-cost,put/2*Math.sqrt(1.3)/2*(.01+.03/2)+.02);
+  const cash=w.state.pools.cash;delete w.rows[pairOf(A)];await w.run(25*60,5);const d=w.state.pools.done[0];assert.match(d.why,/gone/);near(w.state.pools.cash,cash,'what TP1 brought stays, the rest is lost');near(d.price,put/2*Math.sqrt(1.3)-put);
+});
+test('P34. two looks at once are one',async()=>{
+  const w=world({rows:{[A]:{},[B]:{}}}),u=world({rows:{[A]:{},[B]:{}}});for(const x of [w,u]){await x.run(1);x.set(A,{native:1.3e-6});x.now+=60000;}
+  await w.pools.tick();await Promise.all([u.pools.tick(),u.pools.tick(),u.pools.tick()]);assert.deepEqual(u.asked,w.asked);assert.equal(u.offers,w.offers);assert.deepEqual(u.state,w.state);
 });
 test('P29. a pool saved before this rule goes on, and the calm pool has no targets',async()=>{
   const w=world({rows:{[A]:{}}});await w.run(1);delete w.state.pools.sum.tp1;delete w.state.pools.sum.tp2;const again=world({state:JSON.parse(JSON.stringify(w.state)),rows:{[A]:{native:1.3e-6}}});again.now=w.now;again.rows[CALM]=calmRow({native:61*1.6});await again.run(1);

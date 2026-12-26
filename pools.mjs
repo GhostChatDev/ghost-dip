@@ -72,16 +72,16 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     const B=state.pools,part=p.inPool/2,value=part*valueRatio(p,q),out=await outCost(value,q);
     B.cash+=value-out;p.cost+=out;p.inPool-=part;p.half={at:t,inPool:part,price:value-part};B.sum.tp1=(B.sum.tp1??0)+1;
   }
-  // q = the pool's row now, or null when the pool is gone: then nothing comes back.
-  async function leave(p,q,t,reason){
+  // q = the pool's row now, or null when the pool is gone: then nothing comes back. two = it leaves at TP2. All is counted after the price offer came.
+  async function leave(p,q,t,reason,two=false){
     const B=state.pools,value=q?p.inPool*valueRatio(p,q):0,out=await outCost(value,q);
     const cost=p.cost+out,price=value-p.inPool+(p.half?.price??0),net=p.fees+price-cost;
     B.cash+=value+p.fees-out;B.sum.fees+=p.fees;B.sum.price+=price;B.sum.cost+=cost;B.sum.n++;
+    if(two){B.sum.tp2=(B.sum.tp2??0)+1;if(!p.half)B.sum.tp1=(B.sum.tp1??0)+1;}
     B.done.unshift({mint:p.mint,in:p.joined,out:t,inPool:p.inPool+(p.half?.inPool??0),fees:p.fees,price,cost,net,why:reason});B.done.length=Math.min(B.done.length,50);
     B.cool[p.mint]=t+POOL.coolMs;B.open.splice(B.open.indexOf(p),1);
   }
   async function update(p,q,t){
-    const B=state.pools;
     if(!q){
       // Gone only after a whole day of looks without it. After a break (stopped, or no answer) the count starts again.
       if(!p.missing||t-p.missing.seen>POOL.dtMs)p.missing={from:t};
@@ -106,10 +106,8 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     p.dry=p.yield<POOL.minYield/3?p.dry??t:null;
     p.thin=thin?(p.thin??0)+1:0;
     const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?(p.half?'TP2':'TP1 and TP2')+': the coin rose '+by:p.half&&moved<=0?'it was back at the price it began with, after TP1':p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':p.blank&&t-p.blank.from>POOL.goneMs?'it no longer says what is in it':null;
-    if(reason){
-      if(moved>=POOL.rise){B.sum.tp2=(B.sum.tp2??0)+1;if(!p.half)B.sum.tp1=(B.sum.tp1??0)+1;}
-      await leave(p,q,t,reason);
-    }else if(!p.half&&moved>=POOL.tp1)await takeHalf(p,q,t);
+    if(reason)await leave(p,q,t,reason,moved>=POOL.rise);
+    else if(!p.half&&moved>=POOL.tp1)await takeHalf(p,q,t);
   }
   async function look(){
     const d=await ask(API+'latest/dex/pairs/solana/'+[...new Set([CALM,...(state.pools?.open??[]).map(p=>p.pair)])].join(','));
@@ -129,8 +127,9 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
       const offered=async q=>{const rt=await there(q);if(rt===undefined)shut=true;else if(rt===false)B.no[q.mint]=t+2*POOL.scanMs;else if(rt===null||rt<.97)B.no[q.mint]=t+POOL.restMs;return rt;};
       while(!shut&&held().length<POOL.slots&&i<found.length&&B.cash>=POOL.stake/2){const q=found[i++],rt=await offered(q);if(rt)join(q,rt,t);}
       // With no place free, a pool that pays twice as much takes the place of the weakest one that has had its day.
+      // After TP1 only half a share is left: when that and the free money cannot pay for the better pool, it stays.
       const weak=old.filter(p=>B.open.includes(p)&&!p.odd&&!p.missing&&!p.blank).sort((a,b)=>a.yield-b.yield)[0],q=found[i];
-      if(!shut&&held().length>=POOL.slots&&weak&&q&&q.yield>=POOL.better*weak.yield&&rows.has(weak.pair)){
+      if(!shut&&held().length>=POOL.slots&&weak&&q&&q.yield>=POOL.better*weak.yield&&rows.has(weak.pair)&&B.cash+weak.inPool*weak.ratio*.97+weak.fees>=POOL.stake/2){
         const rt=await offered(q);if(rt){await leave(weak,rows.get(weak.pair),t,'a better pool pays more');join(q,rt,t);}
       }
     }

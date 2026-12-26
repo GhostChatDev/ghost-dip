@@ -2,6 +2,17 @@
 
 Written 26 December 2026 (UTC) for the next Claude session, on another account. Read this file and the top of `JOURNAL.md` first.
 
+## Start on the new account (for the owner)
+
+1. Connect GitHub at https://claude.ai/connect-github. If it asks, install the Claude GitHub App for the repository `ghost-dip`.
+2. Start a new cloud session in Claude Code and choose the repository `GhostChatDev/ghost-dip`.
+3. In that session, open the cloud environment menu in the title bar, tap **Edit**, then **Network access**: choose **Limited**, leave **Allow package managers** ticked, and put these under **Allowed domains**: `ghost-dip-desk.onrender.com`, `ghostchatdev.github.io`, `api.jup.ag`, `dev.jup.ag`, `www.gmgn.cc`, `gmgn.ai`, `openrouter.ai`, `pumpportal.fun`, `api.mainnet-beta.solana.com`, `api.dexscreener.com`, `fomo.family`, `api.fomo.family`, `frontend-api-v3.pump.fun`, `api.geckoterminal.com`, `api.hyperliquid.xyz`.
+4. First message: "Continue my project ghost-dip. First read HANDOFF.md on the branch claude/relaxed-goodall-11g0hy, then the top of JOURNAL.md. Keep the rules in it. Practice money only."
+
+Render, the page, the practice money and the keys stay as they are: they hang on GitHub and Render, not on the Claude account. What does not come along: this chat, Claude's memories, and the one test that is set to run on 28 December (next steps, 3).
+
+For Claude: if your session has its own branch, start it from `claude/relaxed-goodall-11g0hy`, or from `main` once pull request 81 is merged.
+
 ## The owner
 
 Not a coder. Uses an Android phone (the wallet app's browser) and a MacBook. Explain in short, plain words. Say what to tap when a setting is needed.
@@ -69,15 +80,17 @@ On 2025 and 2026, years it was not picked on: 275 bets, 73% won, +1.24% a bet af
 | $61 (1 SOL) | +$3 | -$5 | -$30 | about +$9 |
 | $250 (4 SOL) | +$12.60 | -$22 | -$125 | about +$37 |
 
-**It is a weak lead, not a proven one.** A second, separate check got the same numbers, and found: it only works around day 28 to 31; the average can still be zero; most new listings are now company shares, not coins; at about 9 bets a month it takes years to prove.
+**Lately it made much less:** from June to November 2026 59 bets and +$9.56 in all at $61 a bet, so under $2 a month. December so far: one bet, -$0.40.
+
+**It is a weak lead, not a proven one.** A second, separate check got the same numbers, and found: it only works around day 28 to 31; the average can still be zero; most new listings are now company shares, not coins; at 4 to 10 bets a month it takes years to prove.
 
 ## Next steps, in this order
 
-1. The owner merges pull request 81. Then look at the live page: it must load, and the practices must go on. The new card first reads the list of 947 coins and all days since 1 December, one a minute: about 50 minutes.
+1. The owner merges pull request 81. Then look at the live page: it must load, and the practices must go on. The new card first reads the list of 947 coins and all days since 1 December: about an hour and a half.
 2. Ask the owner whether to stop the two older bets on a fall: both failed their big tests (26 and 40).
 3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat.
 4. Ask the owner about TP1 and TP2 in the main practice account. It is **not** there: that account sells through `exitReason` in `strategy.mjs`, which real money uses too, and its finished trades count for the lock on real money. On small coins two targets lost as well (test 37), so it would not make it profitable.
-5. Look at the new-coin card after 30 finished bets: a first look, not a proof.
+5. Look at the new-coin card after 30 finished bets, in 3 to 8 months: a first look, not a proof.
 6. Open question to the owner: use $5 a trade for coins under $60k (practice), and 1 SOL for bigger ones?
 7. When the owner is ready: make the repository private and keep only the page public.
 

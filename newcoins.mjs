@@ -12,7 +12,7 @@ const HOUR=3600000,DAY=24*HOUR,dayOf=t=>Math.floor(t/DAY)*DAY;
 // 24 hours before, the bet begins at the open of the next hour. TP1: half is taken at 5% down, then the stop of the rest is the price it began with.
 // TP2: the rest at 20% down. Before TP1 it gives up at 50% up. All of it ends after 3 days. The worst comes first when one hour holds both.
 // Costs: 0.1%, $0.06 for three orders, and 0.04% funding, the average of the test. from = the first day after the data of the test.
-export const NEWC={stake:SOL_USD,slots:5,ageH:720,baseH:3,tp1:.05,tp2:.2,stop:.5,holdH:72,goneH:48,fee:.001,funding:.0004,fixed:.06,minVol:1e6,need:30,
+export const NEWC={stake:SOL_USD,slots:5,ageH:720,baseH:3,tp1:.05,tp2:.2,stop:.5,holdH:72,goneH:48,waitD:4,fee:.001,funding:.0004,fixed:.06,minVol:1e6,need:30,
   from:Date.UTC(2026,11,1),perTick:40,gapMs:100,againMs:10*60000,settleMs:15*60000};
 const STORE='https://s3-ap-northeast-1.amazonaws.com/data.binance.vision',DIR='data/futures/um/daily/klines/',CLOCK='BTCUSDT'; // when its file is there, the day is there
 const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
@@ -28,36 +28,38 @@ export const dayFiles=(ask=bytes)=>({
   async names(){
     const out=new Set();let next='';
     do{const x=String(await ask(STORE+'?delimiter=/&prefix='+DIR+(next&&'&marker='+encodeURIComponent(next))));
-      for(const [,s] of x.matchAll(/<Prefix>data\/futures\/um\/daily\/klines\/([^/<]+)\/<\/Prefix>/g))if(s.endsWith('USDT')&&!s.includes('_'))out.add(s);
+      for(const [,s] of x.matchAll(/<Prefix>data\/futures\/um\/daily\/klines\/([^/<]+)\/<\/Prefix>/g))if(s.endsWith('USDT'))out.add(s); // not the ones with an end date, such as BTCUSDT_261225
       next=x.match(/<NextMarker>([^<]+)<\/NextMarker>/)?.[1]??'';
     }while(next);
     return [...out];
   },
   // The first day it was listed, or null.
   async first(c){const d=String(await ask(STORE+'?prefix='+DIR+encodeURIComponent(c)+'/1h/&max-keys=2')).match(/-1h-(\d{4}-\d\d-\d\d)\.zip<\/Key>/)?.[1];return d?Date.parse(d):null;},
-  // The hours of one day: [start, open, high, low, close, dollars traded], or null when there is no file.
+  // The hours of one day: [start, open, high, low, close, dollars traded], or null when there is no file, or none that can be read.
   async day(c,d){
     const s=encodeURIComponent(c),b=await ask(STORE+'/'+DIR+s+'/1h/'+s+'-1h-'+new Date(d).toISOString().slice(0,10)+'.zip');
-    return b&&unzip(b).split('\n').map(l=>{const x=l.split(',').map(Number);return [x[0],x[1],x[2],x[3],x[4],x[7]];}).filter(r=>r.every(Number.isFinite));
+    let text='';try{if(b)text=unzip(b);}catch{/* a broken file: as good as none */}
+    const rows=text.split('\n').map(l=>{const x=l.split(',').map(Number);return [x[0],x[1],x[2],x[3],x[4],x[7]];}).filter(r=>r.every(Number.isFinite));return rows.length?rows:null;
   }
 });
 
 export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
   let busy=false,askAt=0,ready=null,list=[],listedAt=0,todo=[];
+  [names,first,day]=[names,first,day].map(f=>async(...a)=>{if(!on())throw Error('stopped');return f(...a);}); // once the bot is stopped it asks nothing more
   // One bet through the hours of a day. Gives how it ended, or null while it is still open.
   function run(b,rows,until){
-    const p=b.entry,down=x=>1-x/p;
+    const p=b.entry,down=x=>1-x/p,hit=(moved,line)=>moved>=line-1e-9; // 80 is exactly 20% under 100; without the 1e-9 a rounding error says it is not
     for(;b.next<until;b.next+=HOUR){
       const r=rows.get(b.next),out=b.next+HOUR;
       // An hour without a price: a hole in the files (on two days of 2025 and 2026 some coins had none), or the coin was taken off the market.
       if(!r){b.gone??=b.next;if(out-b.gone<rule.goneH*HOUR)continue;return {price:b.price,out:b.gone,why:'it was taken off the market'};}
       delete b.gone;
-      const [,open,high,low,close]=r,stop=b.half?0:rule.stop,two=down(low)>=rule.tp2;
+      const [,open,high,low,close]=r,stop=b.half?0:rule.stop,two=hit(down(low),rule.tp2);
       if(b.next-b.at>=rule.holdH*HOUR)return {price:open,out:b.next,why:TIME(b)}; // its end fell in a hole
       b.price=close;
-      if(-down(high)>=stop){const price=Math.max(open,p*(1+stop));return {price,out,why:b.half?BACK:'the price rose '+Math.round(-down(price)*100)+'%'};}
+      if(hit(-down(high),stop)){const price=Math.max(open,p*(1+stop));return {price,out,why:b.half?BACK:'the price rose '+Math.round(-down(price)*100)+'%'};}
       if(two){const why=(b.half?'TP2':'TP1 and TP2')+': the price fell '+rule.tp2*100+'%';b.half=true;return {price:p*(1-rule.tp2),out,why,two};}
-      if(!b.half&&down(low)>=rule.tp1){b.half=true;if(close>=p)return {price:p,out,why:BACK};}
+      if(!b.half&&hit(down(low),rule.tp1)){b.half=true;if(close>=p)return {price:p,out,why:BACK};}
       if(out-b.at>=rule.holdH*HOUR)return {price:close,out,why:TIME(b)};
     }
     return null;
@@ -68,11 +70,14 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
     const files=new Map(),get=async(c,d)=>{const k=c+d;if(!files.has(k)){files.set(k,new Map((await day(c,d)??[]).map(r=>[r[0],r])));await wait(rule.gapMs);}return files.get(k);};
     // A coin at the start of hour e: its last price, the dollars traded in the 24 hours before, and the price that hour opens at.
     const market=async(c,e)=>{const d=dayOf(e),was=await get(c,d-DAY),is=await get(c,d),at=t=>is.get(t)??was.get(t);let usd=0;for(let t=e-DAY;t<e;t+=HOUR)usd+=at(t)?.[5]??0;return {last:at(e-HOUR)?.[4],open:at(e)?.[1],usd};};
-    for(const b of [...B.open,...B.side])await get(b.coin,D);
+    // A file that is not there may still come (in 2026 ten of 270,000 came two days late): the day waits for it, until 4 days after that day began.
+    const sure=async(c,d)=>{if(!(await get(c,d)).size&&now()-d<rule.waitD*DAY){askAt=now()+rule.againMs;throw Error('not there yet');}};
+    for(const b of [...B.open,...B.side])await sure(b.coin,D);
     const due=[],age=rule.ageH*HOUR;
     for(const [coin,n] of Object.entries(B.first)){
       if(n*DAY!==D-age&&n*DAY!==D-age-DAY)continue; // listed 30 days ago, or in the last hour of the day before that
       const t0=(await get(coin,n*DAY)).keys().next().value,e=t0+age+HOUR,b=t0+rule.baseH*HOUR;if(dayOf(e)!==D)continue;
+      await sure(coin,D-DAY);await sure(coin,D);
       const base=(await get(coin,dayOf(b))).get(b)?.[4],m=await market(coin,e);
       if(!(m.last<base&&m.usd>=rule.minVol&&m.open>0))continue;
       // Its twin, to compare: any other coin that trades enough, from the same hour on, sold by the same rules.
@@ -103,10 +108,12 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
   async function round(){
     const B=state.newcoins??={since:rule.from,day:rule.from,first:{},open:[],side:[],done:[],pcts:[],n:0,wins:0,net:0,tp1:0,tp2:0,other:{n:0,sum:0}},t=now();
     if(t<B.day+DAY||t<askAt)return;
-    if(ready?.day!==B.day){if(!await day(CLOCK,B.day)&&!await day(CLOCK,B.day+DAY)){askAt=t+rule.againMs;return;}ready={day:B.day,at:t};}
-    if(t-B.day<3*DAY&&t-ready.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other
+    const old=t-B.day>=rule.waitD*DAY;
+    if(ready?.day!==B.day){if(!await day(CLOCK,B.day)&&!old){askAt=t+rule.againMs;return;}ready={day:B.day,at:t};}
+    if(!old&&t-ready.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other
     if(!list.length||t-listedAt>DAY/2){
-      const l=await names();if(l.length){list=l;todo=l.filter(c=>!Object.hasOwn(B.first,c));}else if(!list.length)return; // a list without a single coin is no answer
+      const l=await names();if(l.length){list=l;todo=l.filter(c=>!(B.first[c]*DAY<=B.day-7*DAY));}else if(!list.length)return; // a list without a single coin is no answer
+      // A coin is asked again until it is a week old: the file of its very first day may have come late.
       listedAt=t;
     }
     for(let i=0;i<rule.perTick&&todo.length;i++){const d=await first(todo[0]),c=todo.shift();if(d!==null)B.first[c]=d/DAY;await wait(rule.gapMs);}
