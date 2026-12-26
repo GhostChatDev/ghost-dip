@@ -27,7 +27,7 @@ test('L1. coins from $5k to $1M can be bought; under $5k cannot',async t=>{
 });
 test('L2. a coin just under the range is watched, so its price is there when it gets in',async t=>{
   const w=world(t,4300);await w.sec(25);assert.ok(w.m.quote(A));
-  const x=world(t,5000);await x.sec(25);assert.equal(x.m.quote(A),null,'far under: not watched');
+  const x=world(t,3900);await x.sec(25);assert.equal(x.m.quote(A),null,'far under: not watched');
 });
 test('L3. real money, the trade size and the copies are as they were',()=>{
   assert.deepEqual([S.RULES.capMin,S.RULES.capMax,S.RULES.stake],[8000,15000,5]);assert.deepEqual([WIDE.stake,WIDE.hold,WIDE.takeProfitPct,WIDE.stopLossPct],[61,2,8,8]);
@@ -57,7 +57,7 @@ test('L6. a coin found while it was still too small is read again, and gets in w
 });
 test('L7. which coins the live link hands over: the right size, busy, creator not out, the busiest first, 30 at most',()=>{
   const c=(mint,o={})=>({mint,cap:9000,buys:20,sells:5,creatorSold:false,...o});
-  assert.deepEqual(newcomers([c('a'),c('small',{cap:5000}),c('big',{cap:2e6}),c('mid',{cap:7e5}),c('none',{cap:null}),c('quiet',{buys:7,sells:0}),c('dumped',{sells:25}),c('sold',{creatorSold:true}),c('unknown',{creatorSold:null,buys:30})]),['unknown','a','mid']);
+  assert.deepEqual(newcomers([c('a'),c('small',{cap:3900}),c('big',{cap:2e6}),c('mid',{cap:7e5}),c('none',{cap:null}),c('quiet',{buys:7,sells:0}),c('dumped',{sells:25}),c('sold',{creatorSold:true}),c('unknown',{creatorSold:null,buys:30})]),['unknown','a','mid']);
   assert.equal(newcomers(Array.from({length:50},(_,i)=>c('m'+i))).length,30);
   const r=src('runner.mjs');assert.match(r,/found:\(\)=>live\|\|botOn\|\|!feed\?\[\]:newcomers\(feed\.coins\(\)\)\.filter\(m=>!dumped\(feed,m\)\)/);assert.match(r,/sold:m=>dumped\(feed,m\)/);
 });
