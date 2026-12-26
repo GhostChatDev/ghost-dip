@@ -27,7 +27,7 @@ Not a coder. Uses an Android phone (the wallet app's browser) and a MacBook. Exp
 
 ## Where the work is
 
-Branch `claude/relaxed-goodall-11g0hy`, pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81), open, waiting for the owner to merge. It holds:
+Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged on 26 December at 12:50 UTC; GitHub shows Render and the site deployed. A second session then worked on branch `claude/kind-cori-15iccr`: research only (tests 48 and 49), no pull request, the bot unchanged. Pull request 81 held:
 
 - scanning coins from $8k;
 - **TP1 and TP2**: in the coin pools (half out at 25% up, the rest at 50% up or back at the price it began with) and in the new-coin practice;
@@ -86,15 +86,15 @@ On 2025 and 2026, years it was not picked on: 275 bets, 73% won, +1.24% a bet af
 
 ## Next steps, in this order
 
-1. The owner merges pull request 81. Then look at the live page: it must load, and the practices must go on. The new card first reads the list of 947 coins and all days since 1 December: about an hour and a half.
+1. Pull request 81 is merged. Look at the live page: it must load, and the practices must go on. The new card first reads the list of 947 coins and all days since 1 December: about an hour and a half.
 2. Ask the owner whether to stop the two older bets on a fall: both failed their big tests (26 and 40).
-3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat.
+3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat. The second session is set to run it at 18:49 UTC and write it in.
 4. Ask the owner about TP1 and TP2 in the main practice account. It is **not** there: that account sells through `exitReason` in `strategy.mjs`, which real money uses too, and its finished trades count for the lock on real money. On small coins two targets lost as well (test 37), so it would not make it profitable.
 5. Look at the new-coin card after 30 finished bets, in 3 to 8 months: a first look, not a proof.
 6. Open question to the owner: use $5 a trade for coins under $60k (practice), and 1 SOL for bigger ones?
 7. When the owner is ready: make the repository private and keep only the page public.
 
-Ideas not tested yet: collecting the funding without a price bet (hold the coin and bet the same amount on its fall; B7 in `research/jump-test/futures/PASS-MARKS.md`); the slow jump of test 41 with a bet against the weakest coins beside it.
+Both ideas that were not tested yet have now failed: collecting the funding without a price bet (test 49) and the slow jump with a bet against the weakest coins beside it (test 48). No untested idea is left on this list.
 
 ## Traps
 
@@ -102,6 +102,7 @@ Ideas not tested yet: collecting the funding without a price bet (hold the coin 
 - Binance's public price store can be read at `https://s3-ap-northeast-1.amazonaws.com/data.binance.vision/`. A day's files come at about 8 to 11 UTC the next day.
 - Hyperliquid listed only 8 new coins in 2026. GeckoTerminal answers about 18 questions a minute.
 - Lists of coins that are still traded make every rule look better than it is. Keep the dead ones in.
+- The store's monthly futures files go on printing a closed future's last price with no trade. Stop a test at the last hour with a trade.
 - A high share of wins says nothing by itself. Look at the average after costs, and at it without the best trades.
 - From this workspace only the REST part of the GitHub API works (`gh api repos/...`).
 - What a visitor sees: `curl -X POST -H 'content-type: application/json' -d '{}' https://ghost-dip-desk.onrender.com/status`

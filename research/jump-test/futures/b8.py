@@ -1,6 +1,6 @@
 # B8: the slow jump of test 41 with a bet against the weakest coins beside it. C1 has nothing to choose; C2 is picked before 2025 and scored once.
 import numpy as np,time,sys
-from b1 import G,first,last,hour,dayvol,FIX
+from b1 import G,first,hour,dayvol,FIX
 from b2 import ranks
 from numba import njit,prange
 @njit(cache=True)
@@ -42,7 +42,9 @@ def rnd2(OK,O,C,FC,last,off,a,b,H,K,tries,seed):
         out[q]=s/max(n,1)
     return out
 if __name__=='__main__':
-    t0=time.time();O,C,V,F=[np.array(G[k]) for k in 'OCVF'];D=dayvol(V,4);T,N=C.shape;OK=(D>=1e6)&(C>0);FC=np.cumsum(F,0,dtype=np.float64)
+    t0=time.time();O,C,V,F=[np.array(G[k]) for k in 'OCVF'];D=dayvol(V,4);T,N=C.shape;OK=(D>=1e6)&(C>0)&(V>0);FC=np.cumsum(F,0,dtype=np.float64)
+    # the monthly files go on after the exchange closed a future (the last price, no trade): a future is over after its last trade
+    last=np.where((V>0).any(0),T-1-np.argmax(V[::-1]>0,axis=0),-1)
     SPL=hour(2025,1);END=hour(2026,12)-1;A=hour(2020,6);base=.001+FIX
     TOP={}
     for L in (72,168,336):
@@ -66,10 +68,11 @@ if __name__=='__main__':
     line=lambda t:f"{t['n']} holds over {t['starts']} starting hours, won {t['win']:.0%} of holds, {t['days_up']:.0%} of days, {t['looks_up']:.0%} of looks, average {t['avg']:+.2%} a hold (rises {t['rise']:+.2%}, falls {t['fall']:+.2%}), without best 1% {t['cut']:+.2%}, score {t['sh']:+.2f}, worst hold {t['worst']:+.0%}, worst starting hour {t['worst_start']:+.2%}"
     print('before 2025 (picking):')
     for r in sorted(res,key=lambda x:(-x[0],-x[1])): print(f"  {nm(r[2],r[3],r[4])}: {line(r[5])}")
-    pool=[r for r in res if r[0]];best=max(pool or res,key=lambda r:r[1]);print(f"C2 frozen: {nm(*best[2:5])} ({len(pool)} of {len(res)} settings above 0 without their best 1%)")
+    pool=[r for r in res if r[0]];best=max(pool,key=lambda r:r[1]) if pool else None
+    print(f"C2 {'frozen: '+nm(*best[2:5]) if best else 'not picked: none qualifies'} ({len(pool)} of {len(res)} settings above 0 without their best 1%)")
     print('C1 before 2025:',line(many(168,24,2,A,SPL)))
     if len(sys.argv)>1:
-        for name,(L,H,K) in (('C1',(168,24,2)),('C2',best[2:5])):
+        for name,(L,H,K) in [('C1',(168,24,2))]+([('C2',best[2:5])] if best else []):
             t=many(L,H,K,SPL,END);t3=many(L,H,K,SPL,END,base+.002)
             x=rnd2(OK,O,C,FC,last,np.array(list(OFF(H))),SPL,END,H,K,1000,7)-t['cost'] # the random coins pay the same cost on average
             r=np.concatenate([run(L,H,K,SPL,END,base,o) for o in OFF(H)]);qq=((r[:,0]-SPL)//(91.25*24)).astype(int);n=r[:,2]-r[:,3];Q=[n[qq==k].mean() for k in range(8) if (qq==k).any()]

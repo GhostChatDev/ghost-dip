@@ -1,8 +1,10 @@
 # B7: collect the funding without a price bet (hold the coin, bet the same amount on its fall). Picked on 2020-2024; "score" runs the pick once on 2025-2026.
 import numpy as np,json,os,sys,time,calendar
-from b1 import G,S,first,last,hour,H0
+from b1 import G,S,first,hour,H0
 from grid import HN
 O,H,C,V,F=[np.array(G[k]) for k in 'OHCVF'];T,N=C.shape
+# The store's monthly files go on after the exchange closed a future: the last price, repeated, with no trade. A future is over after its last trade.
+last=np.where((V>0).any(0),T-1-np.argmax(V[::-1]>0,axis=0),-1)
 def spot_table():
     P=json.load(open('spotmap.json'));SO=np.full((T,N),np.nan);SC=np.full((T,N),np.nan);unit=np.ones(N)
     for j,s in enumerate(S):
@@ -36,7 +38,7 @@ def run(K,floor,a,b,cost=.004,SO=None,SC=None,unit=None):
             ok=(day>=1e7)&(got/3>floor+1e-9)&(basis>.85)&(basis<1.15)&(O[k]>0)&(SO[k]>0)&(last>=k)&(first<=i-168) # above the floor, not at it
             idx=np.nonzero(ok)[0];want=list(idx[np.argsort(-got[idx],kind='stable')][:K])
             for j in list(held):
-                if j not in want: p=held[j];close(j,k,O[k,j],SO[k,j],'dropped')
+                if j not in want: p=held[j];close(j,k,O[k,j] if O[k,j]>0 else p['fp'],SO[k,j] if SO[k,j]>0 else p['sp'],'dropped') # a market that has closed: its last price
             for j in want:
                 if j in held or len(held)>=K: continue
                 held[j]={'e':k,'f0':O[k,j],'s0':SO[k,j],'fp':O[k,j],'sp':SO[k,j]};add(k,-leg*cost/2,2)
