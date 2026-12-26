@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {day,valid,eligible,RULES,PAPER,lossBlocks} from './strategy.mjs';
 import {heldOf,inPairs} from './held.mjs';
+import {kM} from './bigrules.mjs';
 import {sortZone,followed,traderScan} from './zone.mjs';
 import {recLine} from './record.mjs';
 import {MODEL} from './roles.mjs';
@@ -32,7 +33,7 @@ export function feedLine(f){
   return 'Feed live: '+f.mints+' coins watched, last stored trade '+(f.tradeAge===null?'none yet':Math.round(f.tradeAge/1000)+' s ago')+'.'
     +(Number.isFinite(f.lag)?' Prices arrive '+(f.lag/1000).toFixed(1)+' s after the trade'+(f.lag>5000?': too late to buy.':'.'):'');
 }
-const sizeOf=r=>'$'+r.capMin/1000+'k–'+r.capMax/1000+'k';
+const sizeOf=r=>'$'+kM(r.capMin)+'–'+kM(r.capMax);
 // Why the first filter fails, in plain words (same numbers as eligible() in strategy.mjs).
 function failReason(q,r){
   if(!(q.cap>=r.capMin&&q.cap<=r.capMax))return 'market cap is outside '+sizeOf(r);
@@ -63,7 +64,7 @@ export function picks(b,rows,feed,now=Date.now(),decision=null){
   else if(feed.idle)why='the bot is stopped: nothing is bought or sold';
   else if(feed.big&&feed.up&&feed.noSol)why='no SOL price yet: no new buys';
   else if(!feed.up)why='feed is down: no new buys';
-  else if(!(b.cash>=10))why='cash is below $10: no new buys';
+  else if(!(b.cash>=(r.minBuy??10)))why='cash is below $'+(r.minBuy??10)+': no new buys';
   else if(b.day===day()&&!(b.daily>-(r.dayLossUsd??2)))why='daily limit reached: no new buys today';
   else if(!best)why='no coin in the '+sizeOf(r)+' range right now';
   else if(!eligible(best,r))why=tag+failReason(best,r);

@@ -6,10 +6,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
 - Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
-- The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). Its practice version still runs on the live page.
+- The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
+- The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
-- The scripts of tests 33 to 47 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
+- The scripts of tests 33 to 49 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
 - Failures are listed like everything else, so the same idea is not tried twice by mistake.
 - When a new test is run, add it at the end of "Trading tests" with its pass mark written down before the run.
 
@@ -457,6 +458,26 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** PASSED: the practice does what was tested
 - **Weak points:** It makes fewer bets and less money lately. Its prices come a day late, so it shows what happened the day before
 
+### 48. Jump to the strongest coins and bet against the weakest beside them (B8)
+
+- **Tested:** Test 41's slow jump with a second leg: every 24 hours, a bet on a rise of the 2 coins that rose most over 7 days and a bet on a fall of the 2 that rose least. Also 27 nearby settings for a second pick
+- **Data:** Binance futures, 933 coins, hourly prices and real funding, June 2020 to November 2026
+- **Settings tried:** 1 rule fixed beforehand (C1), and 27 to pick a second one from before 2025
+- **Pass mark set before:** On 2025-2026, all four: average per bet above 0, also without the best 1%; better than random coins at the same times in 98% of 1,000 tries; above 0 at 0.3% cost; above 0 in more than half of the quarters
+- **Result:** Before 2025 the bet against the weakest made -0.02% a bet, and none of the 27 settings stayed above 0 without its best 1%, so there was no second pick. On 2025-2026: 33,496 bets over 12 starting hours, 52% won, +1.03% a bet (rises +1.43%, falls +0.64%), but -0.47% without the best 1%. Better than random coins in all 1,000 tries, +0.95% at 0.3% cost, 6 of 8 quarters above 0. The worst single bet lost 643% of its stake: a coin bet to fall went up 7 times in a day
+- **Verdict:** FAILED one of four marks, the same one as test 41. The second leg does not remove the need for a few giant winners, and it adds bets that can lose many times the stake
+- **Weak points:** The rise side had already been seen on 2025-2026 (test 41). The first run held closed futures at a frozen price (see test 49); it gave 50.4% won and -0.43% without the best 1%, the same verdict
+
+### 49. Collect the funding without a price bet (B7)
+
+- **Tested:** Hold a coin and bet the same amount on its fall while those betting on a rise pay a high funding, so that price moves should cancel. Every day the K coins with the highest funding of the last 3 days
+- **Data:** 481 coins that have both a Binance future and a Binance normal market, hourly prices of both and real funding, 2020 to November 2026
+- **Settings tried:** 12 (K of 1, 2, 3, 5; a floor of 0, 0.1% or 0.3% of funding a day), picked on 2020-2024; one scored
+- **Pass mark set before:** On 2025-2026, all four: above 0 in more than half of the weeks; total above 0; above 0 without its best 5 weeks; above 0 at 0.6% cost
+- **Result:** Before 2025 none of the 12 was up in more than half of the weeks; the best (K=1, floor 0.1%) made $209 in five years, about 11 cents a day on $610. On 2025-2026 it lost $405.48: funding +$90.17, costs -$84.18, the two prices -$411.47. Up in 21% of weeks. 6 of 69 holds lost $518 on price, when the normal coin fell much harder than the future around a closing, or the future jumped much higher than the coin. Had the two always moved together, it would have made $6 in 23 months: the funding hardly paid the costs
+- **Verdict:** FAILED all four
+- **Weak points:** When the exchange closed a future, the test sells the normal coin at the end of that hour; the real settlement price was not read. A data fault was found after the first score: the monthly files go on printing a closed future's last price with no trade, and the first run held that frozen price. It gave -$381 (K=1, floor 0.3%), also failing all four. The pass mark and the rule were not changed
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -495,6 +516,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - 26 December: the practice account scans coins from $8k (it was $11k). It also takes busy new coins from the live link of new pump coins, never one whose creator has sold. A coin that twice in a row costs over 3% to get in and out is priced again only after a minute. The trade size stays 1 SOL, so most small coins are still not bought.
 
 - 26 December, the owner's rule "add tp1 and tp2": (1) a new practice, `newcoins.mjs`, with a card of its own: the bet of test 44 with 1 SOL a bet, half out at 5% down (TP1), then the stop at the entry price, the rest at 20% down (TP2). It reads Binance's public day files, so it runs a day behind and a stop loses nothing. (2) The coin pools: half out when the coin is 25% up (TP1), the rest at 50% up (TP2) or when it is back at the price it began with. Practice money only. The main practice account still sells everything at +8% or -8%: its selling code is shared with the real-money part, which the owner does not want touched.
+- 26 December, a second session, after pull request 81 was merged: tests 48 and 49 and their scripts. Nothing in the bot or the page changed. At 14:48 UTC the live page loaded at phone width with no script error and all five practices running; the new-coin card had read 947 coins through 25 December; the value line had a point every five minutes for 24 hours. No small-coin trade since 05:09 UTC.
+- 26 December, the owner's choices in chat, built the same day (not live until merged): (1) both bets on a fall are switched off; an open bet is still followed to its end. (2) Ghost Dip buys coins of $8k to $1M, 1 SOL a buy. (3) A coin of $60k or less when bought is sold all at once at +8%, as before ("buy then exit once you got 8% or more ... on small mc token"). A bigger one sells half at +8% (TP1), the rest at +16% (TP2) or back at the buy price; before TP1 the stop is -8%; 5 minutes as before. The log gets one sale for the whole trade. (4) After 50 finished trades with these rules that made money in total, a coin over $60k gets 2 SOL and one over $250k 3 SOL, and back to 1 SOL when no longer ahead. (The owner first named other sizes, up to 5 SOL, then chose the recommendation.) The count of trades starts again; money and trades stay. Real money and its lock are untouched.
 
 ## Faults found and fixed
 
@@ -519,6 +542,9 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Pool and fall practice faults found by review rounds (6 + 6 + 8 + 1): a pool written off after a data gap; 100% fee share when liquidity was missing; a bet settled wrongly after a long stop; made-up gain from a drained pool; calm-pool fee undercount (fixed in PR #80).
 - A flaky test (V11, caused by clock slots) that also failed on the main branch (fixed in PR #80).
 - Research data faults handled: a look-ahead bug in the first search pass (discarded); price jumps of up to about 2500x in the small-coin recordings (test 17); one coin with a broken price, jumping 3x back and forth 261 times, had inflated two results to +29.8% and +37.4% (test 20).
+- The store's monthly futures files go on after a future is closed, with the last price and no trade (155 of 933 coins end that way). Tests 48 and 49 first held that frozen price; they now stop at the last trade. Earlier tests were not rerun: in them a rule that picks by past change could have counted a closed coin for a few days.
+- In test 49's script, found on the picking years: a normal market that closed while its coin was held turned the totals into "not a number".
+- In the owner's new sell and size rules, found by a second reader before the merge: after TP1 the watcher still saw the old target and stop; with under 1 SOL of practice money the AI was still asked about coins; "What we learned" compared a test book over more days than the account; the status box said "It just sold: even". Each fixed with a test that failed first.
 - In the second fall practice, found before it was pushed: a missing bracket would have broken the whole page; two failed Bitcoin price reads in a row would have dropped every bet for that hour; coins with a quiet day were skipped although the tested rule includes them; the card could say it watched 0 coins just after a restart.
 
 - In the $8k change, found before it was pushed: a coin whose creator had sold could be bought; one unlucky price check could hide a coin for a minute just as it jumped; the page still said the practice account did not use the new-coin list.
@@ -534,11 +560,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - The AI votes and the X check were never tried with a real AI key during this work.
 - The signed-in Desk was never looked at during this work.
 - Price delay on the live server is unknown; lateness was measured only on the test machine.
-- The change to scan from $8k has not yet run on the live server.
+- The change to scan from $8k is on the live server since 26 December 12:51 UTC. Whether its scan finds coins shows only on the signed-in page, which was not looked at.
 - The pool practice was not checked over several days.
 - The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
-- TP1 and TP2 are not in the main practice account (see "What was built").
+- TP1 and TP2 are in the main practice account for coins over $60k only (the owner's choice of 26 December). These exact rules have no test on past prices. The nearest ones lost: buying any new coin with +8/-8 (test 17, about -5% a trade) and two targets on small coins (test 37). TP1 then a sale back at the buy price comes out about even, a little below after costs.
 - The FOMO site's trader data could not be read without a login.
 - Not changed: the green line under the demo balance is always green.
 - Visitors can read why a coin was sold if trades are shown (noted around PR #78).

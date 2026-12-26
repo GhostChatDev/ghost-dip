@@ -109,7 +109,7 @@ test('H14. the Desk lists every coin it holds, and says that a place is free or 
   assert.match(src('deskpage.mjs'),/s\.positions/);assert.match(src('serviceRules.mjs'),/WIDE\.hold/);
 });
 test('H15. the worker: paper uses the paper rules, asks for prices of every coin it holds, and real money never sees them',()=>{
-  const r=src('runner.mjs');assert.match(r,/rules:WIDE,feed:market/);assert.match(r,/heldMints\(b\)/);assert.ok(!/PAPER|held\.mjs/.test(src('botrun.mjs')+src('usdcbot.mjs')+src('wallet.mjs')));
+  const r=src('runner.mjs');assert.match(r,/rules:rulesNow\(state\),feed:market/);assert.match(r,/import \{[^}]*rulesNow[^}]*\} from '\.\/wide\.mjs'/);assert.match(r,/heldMints\(b\)/);assert.ok(!/PAPER|held\.mjs/.test(src('botrun.mjs')+src('usdcbot.mjs')+src('wallet.mjs')));
   assert.match(r,/if\(live\)result=await step\(b,awake\(rows,resting,b\.pos\?\.mint\),approve,refresh,\(\)=>running,order,canBuy,entryOpts\(true,feed\?\.status\(\)\)\)/);
 });
 test('H16. a recording with three coins replays to the same trades, and an old recording keeps the old rules',async t=>{

@@ -41,7 +41,7 @@ function spread(list){
 const score=(gap,se2)=>Math.abs(gap)<1e-6?0:se2>0?gap/Math.sqrt(se2):Math.sign(gap)*Infinity;
 const pc=n=>(n<0?'-':'+')+Math.abs(n).toFixed(1)+'%';
 
-const CAPS=[[0,11000,'under $11k'],[11000,30000,'$11k to $30k'],[30000,60000,'$30k to $60k'],[60000,150000,'$60k to $150k'],[150000,300000,'$150k to $300k'],[300000,Infinity,'$300k to $500k']];
+const CAPS=[[0,11000,'under $11k'],[11000,30000,'$11k to $30k'],[30000,60000,'$30k to $60k'],[60000,150000,'$60k to $150k'],[150000,300000,'$150k to $300k'],[300000,500000,'$300k to $500k'],[500000,Infinity,'$500k to $1M']];
 const RISES=[[-Infinity,15,'up less than 15%'],[15,40,'up 15% to 40%'],[40,100,'up 40% to 100%'],[100,Infinity,'up more than 100%']];
 const bands=(list,key,set)=>set.map(([lo,hi,name])=>({name,list:list.filter(t=>Number.isFinite(t.at?.[key])&&t.at[key]>=lo&&t.at[key]<hi)})).filter(g=>g.list.length);
 
@@ -64,7 +64,7 @@ function tipsOf(state,closed,groups){
     const x=spread(r.list),o=spread(g.rows.flatMap(q=>q===r?[]:q.list)),s=score(x.mean-o.mean,x.se2+o.se2);
     if(x.n>=GROUP_MIN&&o.n>=GROUP_MIN&&x.mean<0&&s<=-HINT)add('Coins '+(g.id==='cap'?'of ':'that were ')+r.name+' lost '+Math.abs(x.mean).toFixed(1)+'% a trade on average, clearly worse than the others ('+x.n+' trades). Maybe skip them.',s,x.n);
   }
-  const since=state.tests?.since;
+  const since=Math.max(state.tests?.since,state.big?.since??0); // the same days for both: the account's count started again with its new rules
   if(Number.isFinite(since)){
     const mine=closed.filter(t=>t.in>=since),own=spread(mine);
     for(const [name,b] of Object.entries(state.tests.books??{})){
@@ -92,7 +92,7 @@ function refusedOf(state,asked){
   return {...total(list),say:x.n<GROUP_MIN||o.n<GROUP_MIN?'Too few to judge the AI':s<=-HINT?'Did worse than the other coins: the AI helped':s>=HINT?'Did better than the other coins: the AI was wrong':'No clear difference yet'};
 }
 export function learnView(state){
-  const first=state.big?.first??state.big?.since,isNew=t=>!(first!==undefined?t.in>=first:t.at?.cap>RULES.exitCap)?RULES:t.in<state.big?.since?FIRST_BIG:WIDE; // the rules it was bought with
+  const first=state.big?.first??state.big?.since,isNew=t=>!(first!==undefined?t.in>=first:t.at?.cap>RULES.exitCap)?RULES:t.in<(state.big?.jumpFrom??state.big?.since)?FIRST_BIG:WIDE; // the rules it was bought with
   const {closed,opens}=read(state.paper?.log),recent=closedTrades(sinceMove(state)),asked=answers(state.ai?.log),groups=groupsOf(recent,isNew),tips=tipsOf(state,recent,groups),n=recent.length; // what we learn: from the rules in use only
   const aiOf=t=>{const l=asked(t.mint,t.in-10*MIN,Math.max(t.in+1000,Math.min(t.out,t.in+MIN)));return l.length?{yes:l.filter(x=>x.pass).length,no:l.filter(x=>!x.pass).length,cost:r6(l.reduce((a,x)=>a+(plus(x.cost)?x.cost:0),0))}:null;};
   const item=o=>({mint:o.mint,in:o.time,cost:r6(o.qty*o.price+o.fee),cap:o.at?.cap??null});

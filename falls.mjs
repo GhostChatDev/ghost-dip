@@ -89,8 +89,10 @@ export function perpSources(ask){
   };
 }
 
-export function createFalls({state,candles,perps,pools,past,rule=FALL,key='falls',now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
+// off = switched off (the owner's choice): no new bet and no new look. A bet that is already open is still followed to its end.
+export function createFalls({state,candles,perps,pools,past,rule=FALL,key='falls',off=false,now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
   let busy=false;
+  if(state[key]){if(off)state[key].off=true;else delete state[key].off;}
   const coins=B=>rule.perps?(B.universe??[]).map(perpCoin):COINS,coinOf=name=>rule.perps?perpCoin(name):of(name);
   const lastHour=()=>Math.floor(now()/HOUR)*3600-3600,since=end=>now()-(end+3600)*1000; // since = how long ago that hour ended
   async function prices(B,list){
@@ -214,6 +216,7 @@ export function createFalls({state,candles,perps,pools,past,rule=FALL,key='falls
     }
   }
   async function round(){
+    if(off){const B=state[key];if(!B)return;B.off=true;B.wait=[];if(B.open.length||B.side.length){await follow(B);save();}return;}
     const B=state[key]??={since:now(),open:[],side:[],done:[],seen:{},wait:[],skipped:0,pcts:[],n:0,wins:0,net:0,other:{n:0,sum:0}};
     if(B.open.length||B.side.length)await follow(B);
     await scan(B);
@@ -228,10 +231,11 @@ export function createFalls({state,candles,perps,pools,past,rule=FALL,key='falls
 // For the page. Money in dollars, pct in percent of the bet.
 export function fallsView(state,running,key='falls'){
   const B=state[key],rule=key==='falls2'?FALL2:FALL;if(!B)return null;
+  if(B.off&&!B.open.length&&!B.n&&!B.done.length)return null; // switched off and nothing to show: no card
   const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
   const avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),other=B.other.n?B.other.sum/B.other.n:null;
   const open=B.open.map(b=>{const net=b.stake*(1-b.price/b.entry)-(b.stake*rule.fee+rule.fixed)+b.funding;return {coin:b.coin,at:b.at,src:b.stand?'pool':b.src,waiting:!!b.waiting,net,pct:net/b.stake*100};});
   return {since:B.since,stake:rule.stake,running:!!running,coins:rule.perps?B.universe?.length??null:COINS.length,can:rule.perps?null:B.listed?.length??null,n:B.n,wins:B.wins,net:B.net,avg,avgWo3,other,need:rule.need,skipped:B.skipped,
-    void:B.void??0,verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
+    void:B.void??0,...(B.off?{off:true}:{}),verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
     open,done:B.done.slice(0,10).map(d=>({coin:d.coin,at:d.at,out:d.out,why:d.why,src:d.src,net:d.net,pct:d.pct}))};
 }

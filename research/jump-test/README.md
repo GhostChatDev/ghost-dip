@@ -35,5 +35,7 @@ that has a `data` folder:
 | `check/` | the second, separate check of the new-coin bet (test 46), as the helper wrote it; paths inside point to a temporary folder |
 | `dec.py` | the same bet on 1 to 25 December 2026, days that came after the test |
 | `export.py`, `same.mjs` | the practice's own code (`newcoins.mjs`) over 2025 and 2026, bet by bet against the test (test 47) |
+| `b8.py score` | the slow jump with a bet against the weakest coins beside it (test 48) |
+| `dl_spot.py`, `b7.py score` | normal-market hourly prices, then collecting the funding without a price bet (test 49) |
 
 Python with numpy, pandas and numba. Make the folders `k` and `f` first.

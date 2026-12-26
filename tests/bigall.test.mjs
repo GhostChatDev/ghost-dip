@@ -58,12 +58,12 @@ test('A7. jupBid asks one question: what a sale of a few dollars of the coin pay
 });
 test('A8. the desk says the sizes the bot really uses, and why a bigger coin is not bought',()=>{
   const b={...S.book(100),rules:WIDE},f={up:true,big:true,mints:31,lastMsgAt:Date.now(),why:()=>'not enough more buyers than sellers'};
-  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$8k–500k range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$8k–500k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
+  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$8k–1M range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$8k–1M/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
   b.day=S.day();b.daily=-3;assert.doesNotMatch(picks(b,[row(A)],f).why,/daily limit/);b.daily=-61;assert.match(picks(b,[row(A)],f).why,/daily limit/);
   assert.match(feedLine(f),/^Feed live: 31 coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,8000);assert.equal(r.scan[0].filter,true);
 });
 test('A9. the worker: the paper account, its copies and every sale use the bigger coins; the real-money parts keep theirs',()=>{
-  const r=src('runner.mjs');assert.match(r,/createWide\(\{state,market,book:state\.paper/);assert.match(r,/moveUp\(state/);assert.match(r,/scanBoth\(\{b,rules:WIDE,feed:market/);assert.match(r,/sellPass\(\{b:state\.paper,shadow:state\.rules,[^\n]*feed:market/);
+  const r=src('runner.mjs');assert.match(r,/createWide\(\{state,market,book:state\.paper/);assert.match(r,/moveUp\(state/);assert.match(r,/scanBoth\(\{b,rules:rulesNow\(state\),feed:market/);assert.match(r,/sellPass\(\{b:state\.paper,shadow:state\.rules,[^\n]*feed:market/);
   assert.match(r,/onPrice:async mint=>\{if\(!running\|\|live\|\|botOn\)return;/);assert.match(r,/if\(live\)result=await step\(b,awake\(rows,resting,b\.pos\?\.mint\),approve,refresh,\(\)=>running,order,canBuy,entryOpts\(true/);
   const p=src('deskpage.mjs');assert.doesNotMatch(p,/\$8k–15k/);
 });

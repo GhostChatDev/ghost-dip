@@ -67,3 +67,32 @@ Marks: 1. average above 0 after costs and funding, also without the best 1%; 2. 
 # Added 26 Dec 2026, 11:57 UTC, after the score
 At 11:37 UTC, after the score, four clock times in this file were corrected: they had been guessed too late (for example 11:45 instead of 11:34).
 Nothing else was changed. From here on this file is only added to.
+
+# B7 made exact and B8 added, written 26 Dec 2026, 12:58 UTC, in a new session, before any price or funding for them was read
+
+Data for both: the same public store, futures hourly prices and real funding to 30 Nov 2026. B7 also reads the store's normal (spot) hourly prices.
+
+## B7, the collection of the funding (the line of 11:31 stays; these lines only add to it)
+- Coins: a USDT future that also has a normal USDT market on Binance in that hour (a future named 1000X or 1000000X is matched to the coin X and
+  scaled), with $10M a day or more traded on the future (average of the 7 days before).
+- Every day at 00:00 UTC rank by the funding a bet on a fall would have received over the 72 hours before. Hold the K highest of those above the
+  floor. In and out at the 01:00 open, both legs. A coin that stays is not closed and opened again. Both legs close if the future rises 60% above
+  where it was entered, at that hour's close.
+- Money: $610 in K equal parts, each half coin and half margin of the bet, so each leg is $305/K. Made = funding received + change of the coin
+  - change of the future - 0.4% of one leg for each way in and out.
+- Pick K (1, 2, 3, 5) and floor (0, 0.1%, 0.3% of funding a day) on 1 Jan 2020 - 31 Dec 2024: most dollars a day among those above 0 in more than
+  half of the weeks (if none is, most dollars a day). One setting frozen, scored once on 1 Jan 2025 - 30 Nov 2026.
+- PASS only if ALL: 1. above 0 in more than half of the weeks (the line of 11:31); 2. total above 0; 3. total above 0 without its best 5 weeks;
+  4. total above 0 at 0.6% cost.
+
+## B8. The slow jump of test 41 with a bet against the weakest coins beside it
+Test 41 has already shown the rise side alone on 2025-2026, so this is not a fully unseen test.
+- Coins: USDT futures with $1M a day or more (average of the 7 days before).
+- C1, nothing to choose: every 24 hours, bet on a rise of the 2 coins that rose most over the last 168 hours (the frozen setting of test 41) and on a
+  fall of the 2 that rose least over the same hours, equal stakes, in at the next hour's open. A coin that stays on its side is not closed and opened
+  again. 0.1% cost there and back + $0.04 on $61, real funding.
+- C2: the best of: look back 72, 168 or 336 hours; move every 24, 72 or 168 hours; 2, 5 or 10 coins a side; picked on 1 June 2020 - 31 Dec 2024
+  (best average per day over its spread, among those still above 0 without their best 1% of holds, each from up to 12 starting hours).
+- PASS only if on 1 Jan 2025 - 30 Nov 2026 ALL: 1. average per hold (one coin, one side) above 0 after costs and funding, also without the best 1% of
+  holds; 2. better than random coins at the same times, as many rises and as many falls, in at least 98% of 1,000 tries; 3. above 0 at 0.3% cost;
+  4. above 0 in more than half of the quarters. The share of holds and of days that win is reported too: "most of the time" means more than half.
