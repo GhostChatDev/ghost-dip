@@ -58,14 +58,14 @@ test('N7. no text speaks of the old size, the liquidity limit or a jump any more
   assert.match(ruleOf('scan'),/\$5k–1M/);for(const f of ['deskpage.mjs','serviceRules.mjs','wide.mjs','team.mjs','autopilot.mjs','RENDER.md'])assert.doesNotMatch(src(f),/\$60k|\$300k|\$20k|liquidity (is )?jumping/,f);
   const state={paper:S.book(100)};moveUp(state,1);assert.match(wideView(state).rules.now,/\$5k to \$1M/);assert.match(wideView(state).rules.now,/any liquidity/);
 });
-test('N11. one dear X search rests X for an hour, not for the whole day; the day limit stays',async t=>{
-  const real=Date.now;let now=Date.parse('2026-12-25T02:00:00Z');Date.now=()=>now;t.after(()=>{Date.now=real;});const st={},ai={spent:0,total:0,log:[],limit:10,day:S.day()},sent=[];let open=[];
-  const team=createTeam({st,ai,key:()=>'k',now:()=>now,held:()=>open,sold:()=>null,facts:()=>({price:1,name:'x',start:{},now:{}}),api:async(u,o)=>{const b=JSON.parse(o.body);if(b.plugins)sent.push(b.plugins[0].engine);return {ok:true,json:async()=>({usage:{cost:b.plugins?.[0].x_search?.3:.01},choices:[{message:{content:'{"verdict":"LIKE"}'}}]})};}});
-  const go=async n=>{open=[{mint:id(n),time:now,price:1}];team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));};
-  await go(10);now+=1800e3;await go(11);now+=1900e3;await go(12);assert.deepEqual(sent,['native','parallel','native']);
+test('N11. no question ever searches X or the web, however many coins are bought; the day limit stays',async t=>{
+  const real=Date.now;let now=Date.parse('2026-12-25T02:00:00Z');Date.now=()=>now;t.after(()=>{Date.now=real;});const st={},ai={spent:0,total:0,log:[],limit:.03,day:S.day()},sent=[];let open=[];
+  const team=createTeam({st,ai,key:()=>'k',now:()=>now,held:()=>open,sold:()=>null,facts:()=>({price:1,name:'x',start:{},now:{}}),api:async(u,o)=>{sent.push(JSON.parse(o.body));return {ok:true,json:async()=>({usage:{cost:.002},choices:[{message:{content:'{"act":"HOLD"}'}}]})};}});
+  for(let n=10;n<40;n++){open=[{mint:id(n),time:now-4000,price:1}];team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));now+=6000;}
+  assert.ok(sent.length>=4&&sent.length<=8,'asked '+sent.length);assert.ok(sent.every(b=>!b.plugins&&!/x_search|web/.test(JSON.stringify(b))));assert.ok(ai.spent<=.03);
 });
-test('N12. the worker gives Ghost Dip the word of its models, and the page shows what X said',()=>{
-  assert.match(src('runner.mjs'),/news:mint=>brain\.news\(mint\)/);assert.match(src('deskpage.mjs'),/'On X: '/);
+test('N12. the worker gives Ghost Dip the word of its models, and the page speaks of no search on X',()=>{
+  assert.match(src('runner.mjs'),/news:mint=>brain\.news\(mint\)/);assert.doesNotMatch(src('deskpage.mjs'),/'On X: '|looks on X|look on X/);
 });
 // A sudden pump.
 test('P1. a sudden pump is seen: the price against the lowest of the last 2 minutes; a slow rise is none',async t=>{

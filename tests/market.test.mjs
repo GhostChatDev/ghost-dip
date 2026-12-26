@@ -80,7 +80,7 @@ test('K10. the worker: practice only, both accounts on the bigger coins, sales o
   const r=src('runner.mjs');assert.match(r,/createMarket\(/);assert.match(r,/createWide\(\{state,market/);assert.match(r,/createBrain\(\{state,market/);assert.match(r,/running&&!live&&!botOn\)void market\.round\(\)/);
   for(const f of ['usdcbot.mjs','wallet.mjs','usdcdesk.mjs','strategy.mjs'])assert.doesNotMatch(src(f),/market\.mjs|follow\.mjs/);
 });
-test('K11. the status line does not claim an AI check that the first account does not have',()=>{assert.match(src('deskpage.mjs'),/s\.team\?'Ghost Dip buys and sells · it votes on every coin'/);});
+test('K11. the status line does not claim an AI check that the first account does not have',()=>{assert.match(src('deskpage.mjs'),/s\.team\?'Ghost Dip buys and sells · the Trader decides on every coin'/);});
 const dexRow=(m,o={})=>({chainId:'solana',dexId:'pumpswap',pairAddress:'P1',baseToken:{address:m,name:'x'},quoteToken:{address:SOLM},marketCap:1e5,priceUsd:'0.0001',priceNative:'0.000001',liquidity:{usd:4e4},txns:{m5:{buys:9,sells:3}},priceChange:{m5:1},volume:{m5:900},...o});
 test('K12. price rows: the biggest real pool; no old curve beside a pool, no row without a known pool, no pair in another money',async()=>{
   const get=async l=>(await bigRows([A],async()=>({ok:true,json:async()=>l}))).map(q=>[q.liq,q.price]);
@@ -115,17 +115,17 @@ test('T1. the models get the numbers and the words of the bigger coins for those
   const team=createTeam({st,ai,key:()=>'k',held:()=>pos,sold:()=>null,now:()=>now,facts:m=>{asked.push(m);return m===A?{price:1,start:{capUsd:1e5,liquidityUsd:4e4},now:{liquidityUsd:4e4}}:{price:1,start:{capUsd:9000},now:{}};},
     api:async(u,q)=>{const b=JSON.parse(q.body);sent.push(b);return {ok:true,json:async()=>({usage:{cost:.0001,prompt_tokens:1,completion_tokens:1},choices:[{message:{content:'{"act":"HOLD","verdict":"LIKE"}'}}]})};}});
   assert.ok(old.done,'the account of this trade started again');for(let i=0;i<120;i++){now+=1000;team.turn();for(let k=0;k<8;k++)await new Promise(r=>setImmediate(r));}
-  const watch=sent.filter(b=>b.model.includes('deepseek')),big=watch.filter(b=>/after 5 minutes/.test(b.messages[0].content)),small=watch.filter(b=>!big.includes(b));
-  assert.ok(big.length>=6,'every 15 seconds: '+big.length);assert.ok(small.length>=6);
+  const watch=sent.filter(b=>b.model.includes('kimi')),big=watch.filter(b=>/"liquidityUsd"/.test(b.messages[1].content)),small=watch.filter(b=>!big.includes(b));
+  assert.ok(big.length>=20,'every 5 seconds: '+big.length);assert.ok(small.length>=20);
   for(const b of big){assert.match(b.messages[0].content,/\$5k to \$1M/);assert.doesNotMatch(b.messages[0].content,/minutes old|30 seconds|3 percent/);assert.match(b.messages[1].content,/"liquidityUsd":40000/);}
-  for(const b of small)assert.doesNotMatch(b.messages[0].content,/\$8k to/);assert.ok(asked.includes(A)&&asked.includes(B));
+  for(const b of small)assert.match(b.messages[1].content,/"targetPct":20/);assert.ok(asked.includes(A)&&asked.includes(B));
 });
 test('T2. the plan sees small and bigger coins apart',()=>{
   const r=(cap,pct,big)=>({mint:A,at:1,start:{capUsd:cap,...(big?{liquidityUsd:4e4}:{})},done:{at:2,pct,move:1,why:'x'}}),q=planQuestion({rows:[r(9000,5),r(2e5,7,true)]});
   assert.equal(q.winners.capUsd,9000);assert.equal(q.finished,1);assert.equal(q.bigger.winners.capUsd,200000);assert.equal(q.bigger.averagePct,7);
 });
 test('K16. the wiring: offers are checked, the first account goes first at Jupiter, wallets count, every price can sell',()=>{
-  const r=src('runner.mjs');for(const x of [/fairOffer\(q,await jupiterQuotes\(/,/room:\(\)=>Date\.now\(\)-jup\.offerAt\(\)>=5000/,/followed:follow\.count,wanted:\(\)=>\[\.\.\.follow\.coins\(\),\.\.\.calls\.wanted\(\)\]/,/onPrice:async mint=>\{[^\n]*exitFromTrade\(w\.book,market,mint/,/facts:mint=>market\.about\(mint\)/])assert.match(r,x);
+  const r=src('runner.mjs');for(const x of [/fairOffer\(q,await jupiterQuotes\(/,/room:\(\)=>Date\.now\(\)-jup\.offerAt\(\)>=5000/,/followed:follow\.count,wanted:\(\)=>\[\.\.\.follow\.coins\(\),\.\.\.calls\.wanted\(\)\]/,/onPrice:async mint=>\{[^\n]*exitFromTrade\(w\.book,market,mint/,/facts:mint=>\{const f=market\.about\(mint\),c=f&&calls\.about\(mint\);return c\?\{\.\.\.f,start:\{\.\.\.f\.start,\.\.\.c\},now:\{\.\.\.f\.now,\.\.\.c\}\}:f;\}/])assert.match(r,x);
   assert.match(src('zone.mjs'),/practice accounts still count/);assert.match(src('deskpage.mjs'),/practice accounts still count/);
 });
 test('K17. only Jupiter is silent: prices go on, but old numbers buy nothing; every new price of a held coin is looked at for a sale',async t=>{
@@ -142,7 +142,7 @@ test('K18. DEX Screener keeps an answer for up to 30 seconds: its true age is to
 test('K19. an offer that cannot be sold again, or is far from the pool price, is not a price; a stop acts on the offer, not on the old row',async t=>{
   let o={buy:{price:1e-4},sell:{price:4e-5}};const w=world(t,{held:[A]});const m=createMarket({held:()=>[A],ask:async()=>[info(A)],dex:async l=>l.map(x=>pair(x,{priceAt:Date.now()-29000})),offer:async()=>o});const n=Date.now;let k=0;
   const go=async s=>{for(let i=0;i<s;i++){const t0=Date.now();Date.now=()=>t0+1000;await m.round();}};await go(12);assert.ok(Date.now()-m.quote(A).priceAt>20000);o={buy:{price:1},sell:{price:.99}};await go(6);assert.equal(m.quote(A).price,1e-4);
-  o={buy:{price:9.2e-5},sell:{price:9.1e-5}};await go(6);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()};assert.equal(await exitFromTrade(b,m,A,()=>true,WIDE,true),'stop');Date.now=n;
+  o={buy:{price:9.2e-5},sell:{price:9.1e-5}};await go(6);const b=S.book(100);b.pos={mint:A,price:1e-4,qty:5e4,cost:5,time:Date.now()-30000};assert.equal(await exitFromTrade(b,m,A,()=>true,WIDE,true),'stop');Date.now=n;
 });
 test('K20. these offers have their own limit at Jupiter: they do not slow down the questions of the first account',async()=>{
   const j=jupiter({raw:'',api:async()=>({ok:true,status:200})});for(let i=0;i<9;i++)await j.fetch('https://api.jup.ag/swap/v1/quote?x='+i,{},'offer');assert.equal(j.recent(true),0);assert.equal(j.offerAt(),0);await j.fetch('https://api.jup.ag/tokens/v2/x',{},true);assert.equal(j.recent(true),1);

@@ -8,6 +8,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
+- The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
 - Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
 - The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
@@ -489,6 +490,36 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** First FAILED in both sizes. Crowd not judged, under 100 trades
 - **Weak points:** One day only. When a minute touched both the stop and the target, the stop was counted; with the target counted instead First still loses (-3.76% and -1.92%), Crowd too (-5.35%). The cost of a $5k to $8k coin is assumed. "Good callers" was not tested: GMGN tells a caller's record only to an account's own key. A first score, on prices GMGN had cut short, was thrown away; the rules and the pass mark were not changed after it
 
+### 51. Can a quick model tell a good jump from a bad one?
+
+- **Tested:** Three models chosen by the owner, asked BUY or SKIP about real past jumps, numbers only. `research/model-test`
+- **Data:** 384 jumps of 15% in 2 minutes, one a coin, from the called coins of test 50
+- **Settings tried:** 2 wordings. With the first all three said SKIP to everything; the second is scored
+- **Pass mark set before:** At least 50 BUYs that did better than the SKIPs by 2.6 times the noise; good enough alone if they also made money
+- **Result:** All jumps -7.43% after costs. BUYs of the Trader -6.12% (90), the Advisor -7.04% (205), the Reviewer -5.31% (14); gaps 1.8, 1.1 and 1.1 times the noise. Answers in 1.0, 0.3 and 1.0 seconds
+- **Verdict:** FAILED: none useful by the mark, none makes money
+- **Weak points:** One day, called coins only, without the counts of buyers and sellers that the live bot has
+
+### 52. A better buy rule than the 15% jump, and the owner's rules
+
+- **Tested:** 360 mixes of when, size, age and sale, picked on half of the coins and scored once on the other half; then three rules of the owner. `research/buy-rule`
+- **Data:** 1-minute prices of the 446 coins of test 50
+- **Settings tried:** 360, one scored; the owner's three as he gave them
+- **Pass mark set before:** At least 50 trades, above 0 after costs, also without the best 3, and the same without hindsight and on newly recorded coins
+- **Result:** Picked: a new 30-minute high at $5k to $8k, +50/-20%, 30 minutes: +3.62% on the second half, but +0.62% and -0.93% without the best 3 once it buys only after the first callout. Up 2.55%: 1,580 trades, -5.74%. $10k to $100k, new 15-minute high, +50/-20%, 1 hour: 529 trades, -8.44%. $10k to $50k, new 30-minute high: 373 trades, -8.51%, about -12.6% with 3 SOL a buy. The rule of today: 1,086 trades, -6.42%
+- **Verdict:** FAILED, all of them. The check of the picked rule on newly recorded coins was still to come on 26 December
+- **Weak points:** One day. Coins are in the data because somebody called them, often after a rise: that hindsight made the picked rule look good
+
+### 53. Rules from data and math
+
+- **Tested:** What each sale needs to win, and a rule built from 11 numbers of the scan by ridge regression. `research/scan-study`
+- **Data:** 29,513 minutes of 375 coins of test 50, only after their first callout
+- **Settings tried:** 5 sales and 3 strengths, chosen inside half A; one scored on half B
+- **Pass mark set before:** As in test 52
+- **Result:** +8/-8% needs 81% wins after costs, a fair coin gives 50%, these coins gave 30%. No sale and no fifth of any number was above 0. The fastest rises, the most volume and the jumpiest prices did worst (about -12%). The built rule: 71 trades on half B, -4.78%
+- **Verdict:** FAILED. No choice of target and stop can help: the moment of buying is at fault
+- **Weak points:** One day; buyers, sellers and holders are not in it. They are being recorded since 26 December, 21:15 UTC
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -531,6 +562,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - 26 December, the owner's choices in chat, built the same day (not live until merged): (1) both bets on a fall are switched off; an open bet is still followed to its end. (2) Ghost Dip buys coins of $8k to $1M, 1 SOL a buy. (3) A coin of $60k or less when bought is sold all at once at +8%, as before ("buy then exit once you got 8% or more ... on small mc token"). A bigger one sells half at +8% (TP1), the rest at +16% (TP2) or back at the buy price; before TP1 the stop is -8%; 5 minutes as before. The log gets one sale for the whole trade. (4) After 50 finished trades with these rules that made money in total, a coin over $60k gets 2 SOL and one over $250k 3 SOL, and back to 1 SOL when no longer ahead. (The owner first named other sizes, up to 5 SOL, then chose the recommendation.) The count of trades starts again; money and trades stay. Real money and its lock are untouched.
 - 26 December, later, the owner: "dont block the buy on that. Thats the signal to buy". In the practice account a price that rose no longer blocks a buy (since the vote, while buying, or in the price offer). The buy pays the newest price. A falling price and a cost over 3% still block. Real money is unchanged; the owner's wish for later is a quick double check, then buy. Not tested on past prices.
 - 26 December, evening, the owner's choices in chat (not live until merged): (1) a coin of up to $60k may lose 7% when bought and sold straight back, before 3%; bigger ones keep 3%. Small coins cost about 5.3% there and back (test 17), so the 3% limit kept most of them out. Not tested on past prices; it lets dearer trades in. Later: the smallest coin is $5k, before $8k, for Ghost Dip and the callout accounts; also not tested on past prices when it was chosen. (2) The callout practice, `callouts.mjs`, with a card of its own: four practice accounts of 10 SOL, 1 SOL a buy, one coin at a time. "First call", "Crowd" (3 different people within 5 minutes), "Good callers" (at least 10 calls in 30 days, 3 in 10 doubled) and one that buys coins of the same size that nobody called, to compare. The sizes, selling rules and safety checks of Ghost Dip; the lock on real money does not read them. It needs `GMGN_API_KEY` in Render. **Pass mark, set before the first trade:** after at least 7 days and 100 trades an account must be above 0 after costs, still above 0 without its 3 best trades, and better a trade than the uncalled coins. (3) "Once reach 450mb clear it and stay the 20mb files": the recording of market data is cleared at 450 MB down to its newest 20 MB and goes on at once. Before, it stopped until the next day at 500 MB. Trades, balances and lessons are in other files.
+- 26 December, night, the owner's choices in chat (not live until merged): (1) all models of the practice are replaced by three quick ones: a Trader that alone decides to buy and to sell, an Advisor (a decisions model) asked at the same moment that decides only when the Trader is silent, a Reviewer that writes lessons and the plan. No X, no web search, no "sixth coin is bought anyway". The locked real-money code still names the old models and was not touched. (2) New small-coin buys are switched off (`SMALL_BUYS` in Render), because tests 50 to 53 all lost; open coins are still sold. (3) The Trader also gets the number of callers of a coin once a GMGN key is set. Old tests about the removed models were rewritten for the new ones, none removed.
 
 ## Faults found and fixed
 
@@ -565,6 +597,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - In the new-coin practice, found before it was pushed: the first version read Hyperliquid's price list, which had only 8 new coins in 2026, so it would hardly ever have made a bet. It now reads the files the rule was tested on. Two more: a day without a file (2 days in two years, for some coins) would have closed a bet as if the coin was gone, and an empty list of coins would have skipped a day without a word.
 - Two reviewers then went through TP1 and TP2 and the new practice. Eleven findings, all fixed with a test that failed first: a price file that comes late (10 of 270,000 in 2026 came 54 hours late) was never read again, so a bet could miss its target or not be made: it now waits up to 4 days; one file that cannot be read would have stopped the practice for good; a late first file moved a bet by some hours; a fall of exactly 5% or 20% was often not counted; a crash in the middle of a pool's price offer counted TP2 twice; a half-sold pool could be left for a better one it could not pay; the card said "behind" next to a profit; it did not say that $1M a day must be traded; its text stayed in the page after Sign out; two spacing slips on small phones; and three tests did not test all they named. Afterwards the code was broken on purpose in 95 ways, and the tests noticed every one (before: 50 of 78).
 - In the callout practice, before it was pushed: it could ask GMGN two callout questions at once, which is over the free plan (5 points a second, 3 a question). Now one at a time with a pause, and five minutes' rest after a refusal.
+- Found in the live trades of 26 December: a coin was bought at a newer, higher price and then judged by the older, lower price seen before the buy. That looked like a fall of 8%, so it was sold within a second or two (two trades, -$22.45 together). It came in with "a rising price does not block a buy" (pull request 83). Now a held coin of the practice is judged only by prices newer than its buy.
 
 ## Not done, or not checked
 

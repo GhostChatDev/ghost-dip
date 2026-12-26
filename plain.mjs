@@ -11,6 +11,7 @@ const NO_BUY=[ // what the scan answered -> the short reason (counted per day) a
   [/^Coin was sold at a loss/,()=>'sold at a loss in the last hour',()=>'The only coin that fits was sold at a loss less than 60 minutes ago. No buy.'],
   [/^Prices down/,()=>'no live prices coming in',()=>'Live prices are not coming in, so no new buys. It tries again by itself.'],
   [/^Feed down/,()=>'no live trades coming in',()=>'Live trades are not coming in, so no new buys. It connects again by itself.'],
+  [/^Small-coin buying is off/,()=>'small-coin buying is switched off',()=>'Small-coin buying is switched off until a rule passes its test. The other practices go on.'],
   [/^Limit reached/,()=>'money or day limit reached',()=>'The money or day limit is reached: no new buys for now.']];
 const matched=t=>{for(const [re,why,say] of NO_BUY){const m=re.exec(t);if(m)return {why:why(m),say:say(m)};}return null;};
 

@@ -17,7 +17,7 @@ test('the rules shown are the rules the code runs: numbers come from RULES and t
   assert.ok(ruleOf('scan').includes('15+ buys'));
   assert.ok(ruleOf('risk').includes('-'+RULES.stopLossPct+'% stop'));
   assert.ok(ruleOf('risk').includes('AI risk check'));
-  assert.ok(ruleOf('ai').includes('AI analyst'));
+  assert.ok(ruleOf('ai').includes('the Trader, alone decides each buy'));
   assert.ok(!deskPage.includes(MODEL)&&!deskPage.includes(GROK_MODEL),'model ids stay out of the page');
   assert.ok(ruleOf('exec').includes(role('execution').word));
   assert.equal(researchPrompt(),role('research').job,'the analyst card is the real research prompt');

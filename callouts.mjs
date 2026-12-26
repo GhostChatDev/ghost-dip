@@ -111,7 +111,10 @@ export function createCallouts({state,source,market,offer,on=()=>true,save=()=>{
   function writeOffs(){
     for(const {book:b} of books())for(const p of heldOf(b))if(Date.now()-p.time>CALL.stuckMs&&!market.quote(p.mint)){writeOff(seat(b,p.mint),CALL_RULES);save();}
   }
-  return {books,wanted:()=>[...signals.keys()],held:()=>books().flatMap(x=>heldMints(x.book)),
+  return {books,
+    // How many people called this coin on GMGN, for the Trader (team.mjs): numbers only. null = not listening.
+    about(mint){const s=state.callouts;if(!source||!s?.books||s.why)return null;const c=s.coins[mint]?.calls??[],now=Date.now(),who=l=>new Set(l.map(x=>x[1])).size;return {differentCallers5min:who(c.filter(x=>now-x[0]<=CALL.crowdMs)),differentCallersToday:who(c)};},
+    wanted:()=>[...signals.keys()],held:()=>books().flatMap(x=>heldMints(x.book)),
     // Once a second. Nothing in the bot waits for it.
     async tick(){if(!source||!on())return;S();await listen();await buy();writeOffs();}
   };

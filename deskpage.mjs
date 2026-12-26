@@ -390,7 +390,7 @@ function draw(s){
   $('mode').textContent=real?'REAL MODE · REAL SOL':'PAPER MODE · SIMULATION';
   $('mode').className='pill'+(real?' bad':'');
   // The header and footer must say the same as the badge: in real mode they must not promise paper only.
-  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · '+(s.team?'Ghost Dip buys and sells · it votes on every coin':'AI analyst researches and decides · AI risk check before every order')+' · every decision logged';
+  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · '+(s.team?'Ghost Dip buys and sells · the Trader decides on every coin':'AI analyst researches and decides · AI risk check before every order')+' · every decision logged';
   $('foot').textContent=real?'REAL MODE: orders use real SOL from the server wallet (0.005 SOL a buy). Past results do not predict real ones. Not financial advice.':'The bot trades on paper only: simulated fills. The USDC buy card is real money, signed in your own wallet. Not financial advice.';
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
@@ -447,12 +447,12 @@ function draw(s){
   const wd=s.wide,br=s.brain;$('widecard').hidden=!wd;
   if(wd){
     const sg=n=>n==null?'-':(n>0?'+':'')+n.toFixed(1)+'%',tn=n=>n>0?'ok':n<0?'bad':'';
-    $('widesay').textContent=wd.say;
+    $('widesay').textContent=(s.small===false?'New buys are switched off: every small-coin rule tested so far lost money. Open trades are still sold by the rules. To switch it on: Render, ghost-dip-desk, Environment, SMALL_BUYS, on. ':'')+wd.say;
     $('widetable-rows').replaceChildren(...[['Ghost Dip',wd.now],...(wd.next?[['New',wd.next]]:[])].map(([n,r])=>{const tr=el('tr');tr.append(el('td','',n),el('td','num',String(r.closed)),el('td','num',String(r.wins)),el('td','num '+tn(r.avg),sg(r.avg)),el('td','num '+tn(r.net),usd(r.net)));return tr;}));
     $('widelast').replaceChildren(...(s.team?[]:wd.rows).map(r=>{const d=el('div','row');d.append(el('span','tag '+(r.net>0?'ok':'bad'),r.net>0?'WIN':'LOSS'),el('b',r.net>0?'ok':'bad',sg(r.pct)+' · '+usd(r.net)),el('div','sub',short(r.mint)+' · '+when(r.out)+' · sold: '+r.why));return d;}));
     $('brainpicks').replaceChildren(...(br&&s.team?br.picks:[]).map(p=>{const d=el('div','row');d.append(el('span','tag '+(p.bought?'ok':p.buy===false?'bad':'ai'),p.bought?'BOUGHT':p.buy===false?'SKIPPED':p.buy===true?'YES':'VOTE'),el('b',null,short(p.mint)+' · '+p.say),el('div','sub',when(p.at)+p.votes.map(v=>' · '+v.who+': '+(v.yes===true?'yes':v.yes===false?'no':'no answer')+(v.why&&v.yes!==null?' ('+v.why+')':'')).join('')));return d;}));
     const mk=s.market;$('bigsay').textContent=!mk?'':mk.idle||!mk.up?mk.idle?'The bot is stopped: nothing is bought or sold.':'No prices right now, so nothing is bought.':'Coins now: '+mk.watched+' in the '+wd.rules.size+' size, '+mk.ready+' of them pass every check.'+(mk.no.length?' The others: '+mk.no.map(x=>x[0]+' '+x[1]+'×').join(' · ')+'.':'')+(mk.wallets?' A buy by one of the '+mk.wallets+' wallets you follow counts too.':' Add wallets of top traders on the Smart wallets card, and their buys count too. Its switch can stay off.');
-    $('widenote').textContent='The rules: '+wd.rules.now+'. '+(wd.rules.sizes||'Each trade is $'+wd.rules.stake+' of practice money (1 SOL).')+' '+(wd.rules.cost||'A coin that costs over 3% to buy and sell again at that size is left out.')+' At most '+wd.rules.hold+' trades open at once, and no more buys after losing $'+wd.rules.dayLoss+' in a day.'+(s.team?' Half of the votes is enough to buy; after 5 coins in a row with a no it takes the next one anyway, to learn. When the AI cannot answer, the rules decide alone.':'')+' Fees are taken off, AI cost is not. Counted since '+new Date(wd.since).toLocaleDateString()+'.'+(wd.now.paused?' It is paused until tomorrow: it lost $'+wd.rules.dayLoss+' today.':'')+' These rules are a test and may lose. Real money keeps its own rules.';
+    $('widenote').textContent='The rules: '+wd.rules.now+'. '+(wd.rules.sizes||'Each trade is $'+wd.rules.stake+' of practice money (1 SOL).')+' '+(wd.rules.cost||'A coin that costs over 3% to buy and sell again at that size is left out.')+' At most '+wd.rules.hold+' trades open at once, and no more buys after losing $'+wd.rules.dayLoss+' in a day.'+(s.team?' The Trader alone decides each buy. When the AI cannot answer, the rules decide alone.':'')+' Fees are taken off, AI cost is not. Counted since '+new Date(wd.since).toLocaleDateString()+'.'+(wd.now.paused?' It is paused until tomorrow: it lost $'+wd.rules.dayLoss+' today.':'')+' These rules are a test and may lose. Real money keeps its own rules.';
   }
   drawLearn(s.learn);drawTeam(s.team,s.brain&&s.brain.models);drawPools(s.pools);drawFalls(s.falls,'fall');drawFalls(s.falls2,'fall2');drawNew(s.newcoins);drawCalls(s.callouts);
   const c=s.curve,lo=Math.min(...c),range=Math.max(...c)-lo||1;
@@ -602,28 +602,26 @@ function drawSetup(rows){
 const plusUsd=n=>(n>0?'+':'')+usd(n),count2=(n,w)=>n+' '+w+(n===1?'':'s'),times=n=>n===1?'once':(n??0)+' times';
 const heldFor=ms=>ms<90000?Math.round(ms/1000)+' s':Math.round(ms/60000)+' min';
 const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-// The models inside Ghost Dip (team.mjs, voters.mjs): four vote, one looks on X, two watch.
+// The models inside Ghost Dip (team.mjs, voters.mjs): the Trader decides, the Advisor stands by, the Reviewer learns.
 let teamSeen='';
 function drawTeam(t,models){
   $('teamcard').hidden=!t;if(!t)return;
   const now=JSON.stringify([t,models]);if(now===teamSeen&&$('teamwho').firstChild)return;teamSeen=now;
   const pct=n=>n==null?'-':(n>0?'+':'')+n.toFixed(1)+'%',cents=n=>n>0&&n<.01?'under $0.01':usd(n),tone=n=>n>0?'ok':n<0?'bad':null;
-  $('teamsay').textContent='They work together: four vote before a buy, News looks on X right after it, and two must agree before an early sale.'+(t.why?' Now: '+t.why+'.':'');
+  $('teamsay').textContent='The Trader alone decides to buy and to sell. The Advisor is asked at the same moment and decides only when the Trader does not answer. The Reviewer writes a lesson after each trade and the advice for the next ones.'+(t.why?' Now: '+t.why+'.':'');
   const who=(name,job,today,say)=>{const d=el('div','row');d.append(el('span','tag ai',name),el('b',null,job),el('div','sub',today),el('div','sub',say));return d;};
-  const JOBS={flow:'Votes: is the buying real?',crowd:'Votes: who is buying? Also the second word on a sale',risk:'Votes: can it be sold again?',timing:'Votes: is it still early?'};
-  $('teamwho').replaceChildren(...(models||[]).map(m=>who(m.name,JOBS[m.job]||'Votes','After its yes '+pct(m.yes.avg)+' a trade ('+m.yes.n+') · after its no '+pct(m.no.avg)+' ('+m.no.n+')',m.say+'.')),
-    who(t.analyst.name,'Looks each bought coin up on X. A warning there sells it','Today '+count2(t.analyst.today.n,'coin')+' · '+cents(t.analyst.today.usd),'Liked '+t.analyst.like.n+' ('+pct(t.analyst.like.avg)+' on average) · avoided '+t.analyst.avoid.n+' ('+pct(t.analyst.avoid.avg)+'). '+t.analyst.say+'.'),
-    who(t.watcher.name,'Watches each open trade and writes the lesson','Today '+count2(t.watcher.today.n,'quick check')+' · '+cents(t.watcher.today.usd),t.watcher.sell.n+' finished with a SELL call before the end'+(t.watcher.sell.n?' ('+pct(t.watcher.sell.avg)+' against the real sale)':'')+'. '+t.watcher.say+'.'));
+  const day=(x,w)=>count2(x.n,w)+' · '+cents(x.usd),T=t.trader,seen={trader:'Today '+day(T.buys,'buy decision')+', '+count2(T.looks.n,'look')+' at open trades · '+cents(T.looks.usd),advisor:'Today '+day(t.advisor.today,'answer')};
+  $('teamwho').replaceChildren(...(models||[]).map(m=>who(m.name,m.job==='trader'?'Decides: buy or skip, then hold or sell':'Second opinion, decides when the Trader is silent',seen[m.job],'After its yes '+pct(m.yes.avg)+' a trade ('+m.yes.n+') · after its no '+pct(m.no.avg)+' ('+m.no.n+'). '+m.say+'.'+(m.job==='trader'?' '+T.sell.n+' finished with a SELL'+(T.sell.n?' ('+pct(T.sell.avg)+' against the real sale)':'')+'. '+T.say+'.':''))),
+    who(t.reviewer.name,'Writes the lesson after each trade and the plan','Today '+day(t.reviewer.today,'note'),'It cannot buy or sell.'));
   const p=t.plan,pd=el('div','row');pd.append(el('span','tag ai','PLAN'),el('b',null,p.v?'Plan '+p.v+', written from its own trades':'No plan yet'),...p.list.map(x=>el('div','sub',x)),
-    el('div','sub',p.v?(p.after&&p.after.liked.trades+p.after.avoided.trades?'Since then: liked '+p.after.liked.trades+' ('+pct(p.after.liked.averagePct)+'), avoided '+p.after.avoided.trades+' ('+pct(p.after.avoided.averagePct)+'). ':'')+'Next check: '+p.since+' of '+p.every+' finished trades.':'The first one comes after '+p.every+' finished trades ('+p.since+' so far).'));
+    el('div','sub',p.v?(p.after&&p.after.trades?'Since then: '+count2(p.after.trades,'trade')+', '+p.after.won+' won ('+pct(p.after.averagePct)+' a trade). ':'')+'Next check: '+p.since+' of '+p.every+' finished trades.':'The first one comes after '+p.every+' finished trades ('+p.since+' so far).'));
   $('teamwho').append(pd);
   $('teamrows').replaceChildren(...(t.rows.length?t.rows.map(r=>{
-    const d=el('div','row'),g=r.analyst;d.append(el('span','tag '+(r.open||r.pct==null?'ai':r.pct>0?'ok':'bad'),r.open?'OPEN':r.pct==null?'ENDED':r.pct>0?'WIN':'LOSS'),el('b',r.open?null:tone(r.pct),(r.open?short(r.mint):pct(r.pct)+' · '+short(r.mint))+(r.who?' · an older account':'')));
-    d.append(el('div','sub',t.analyst.name+': '+(g?(g.like===true?'likes it':g.like===false?'would avoid it':'no clear answer')+(g.score==null?'':' ('+g.score+' of 100)')+(g.why?' · '+g.why:''):r.failed?'did not answer':r.open&&!r.who?'is looking':'was not asked')));
-    const x=g&&g.x;if(x)d.append(el('div','sub'+(x.found==='WARNING'?' bad':''),'On X: '+({POSTS:'confirmed, real accounts post this coin',WARNING:'warning',NONE:'nothing found',OFF:'not looked at (to save money)'}[x.found]||'no clear answer')+(x.why?' · '+x.why:'')));
-    d.append(el('div','sub',t.watcher.name+': '+(r.lesson||(r.watch?r.watch.act+(r.watch.why?' · '+r.watch.why:'')+(r.watch.both?' · the second one agreed':''):r.open?(r.who==='wide'?'writes the lesson at the end':'starts watching'):'no lesson'))+(r.sell?' · said SELL at '+pct(r.sell.move):'')));return d;
+    const d=el('div','row');d.append(el('span','tag '+(r.open||r.pct==null?'ai':r.pct>0?'ok':'bad'),r.open?'OPEN':r.pct==null?'ENDED':r.pct>0?'WIN':'LOSS'),el('b',r.open?null:tone(r.pct),(r.open?short(r.mint):pct(r.pct)+' · '+short(r.mint))+(r.who?' · an older account':'')));
+    if(r.watch||r.open)d.append(el('div','sub',T.name+': '+(r.watch?(r.watch.act==='?'?'no clear answer':r.watch.act)+(r.watch.why?' · '+r.watch.why:''):r.who==='wide'?'does not watch this one':'starts watching')+(r.sell?' · said SELL at '+pct(r.sell.move):'')));
+    if(!r.open)d.append(el('div','sub',t.reviewer.name+': '+(r.lesson||'no lesson yet')));return d;
   }):[el('p','sub','No paper trade yet. Each new one is looked at here by itself.')]));
-  $('teamnote').textContent='After enough trades you see here which part is worth listening to.'+(t.limit==null?'':' Together they may spend '+usd(t.limit)+' a day.');
+  $('teamnote').textContent='After enough trades you see here if their word is worth anything.'+(t.limit==null?'':' Together they may spend '+usd(t.limit)+' a day.');
 }
 let learnSeen='';
 function drawLearn(l){

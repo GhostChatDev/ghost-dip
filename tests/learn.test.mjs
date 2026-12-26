@@ -23,7 +23,7 @@ test('L1. a paper buy saves what the coin looked like; a sale does not, and mone
   b.seen={[q.mint]:{price:9e-6,at:now-5000}};
   assert.equal(await step(b,[q],async()=>true,async()=>q,()=>true),'Buy: rising momentum');
   assert.deepEqual(b.log[0].at,{cap:9100,buys:31,sells:6,change:18,volume:4200,smart:2});assert.ok(Math.abs(b.cash-95)<1e-9);
-  await step(b,[{...q,price:2e-5}],async()=>true,async()=>q,()=>true);assert.equal(b.log[1].side,'sell');assert.ok(!('at' in b.log[1]));
+  await step(b,[{...q,price:2e-5,priceAt:Date.now()+5}],async()=>true,async()=>q,()=>true);assert.equal(b.log[1].side,'sell');assert.ok(!('at' in b.log[1]));
 });
 test('L2. closed trades: money in, money out and profit are right; a broken or unpaired line is left out, never guessed',()=>{
   const [a]=closedTrades(pair(0,2));assert.equal(a.cost,10);assert.equal(a.net,2);assert.equal(a.pct,20);assert.equal(a.held,2*M);assert.equal(a.why,'profit');
