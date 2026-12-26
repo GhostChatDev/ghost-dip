@@ -125,7 +125,7 @@ test('T2. the plan sees small and bigger coins apart',()=>{
   assert.equal(q.winners.capUsd,9000);assert.equal(q.finished,1);assert.equal(q.bigger.winners.capUsd,200000);assert.equal(q.bigger.averagePct,7);
 });
 test('K16. the wiring: offers are checked, the first account goes first at Jupiter, wallets count, every price can sell',()=>{
-  const r=src('runner.mjs');for(const x of [/fairOffer\(q,await jupiterQuotes\(/,/room:\(\)=>Date\.now\(\)-jup\.offerAt\(\)>=5000/,/followed:follow\.count,wanted:follow\.coins/,/onPrice:async mint=>\{[^\n]*exitFromTrade\(w\.book,market,mint/,/facts:mint=>market\.about\(mint\)/])assert.match(r,x);
+  const r=src('runner.mjs');for(const x of [/fairOffer\(q,await jupiterQuotes\(/,/room:\(\)=>Date\.now\(\)-jup\.offerAt\(\)>=5000/,/followed:follow\.count,wanted:\(\)=>\[\.\.\.follow\.coins\(\),\.\.\.calls\.wanted\(\)\]/,/onPrice:async mint=>\{[^\n]*exitFromTrade\(w\.book,market,mint/,/facts:mint=>market\.about\(mint\)/])assert.match(r,x);
   assert.match(src('zone.mjs'),/practice accounts still count/);assert.match(src('deskpage.mjs'),/practice accounts still count/);
 });
 test('K17. only Jupiter is silent: prices go on, but old numbers buy nothing; every new price of a held coin is looked at for a sale',async t=>{

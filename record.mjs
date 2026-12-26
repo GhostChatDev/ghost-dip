@@ -2,13 +2,15 @@
 //   {"t": time we received it (ms), "type": "token"|"trade"|"kept"|"sol"|"tick"|"run", "data": {...}}
 // Old days are gzip-compressed; when the folder is over the cap the oldest days are deleted first (today is never deleted).
 // When today alone reaches the cap, nothing more is saved until tomorrow.
+// With keepBytes (the desk's own recording) it works differently: at the cap all of it is cleared but the newest part, and it goes on at once.
 // A write that fails is counted and never stops the bot. Pure file code: no network.
 import fs from 'node:fs';
 import {join} from 'node:path';
 import zlib from 'node:zlib';
 import {pipeline} from 'node:stream/promises';
 
-export const DEFAULT_CAP=5e8; // 500 MB: the hosted desk has a 1 GB disk, and a full disk stops the bot; a named setting (env GHOST_RECORD_CAP_BYTES in runner.mjs)
+export const KEEP=2e7; // the owner's rule: at 450 MB it is cleared, and only the newest 20 MB stay
+export const DEFAULT_CAP=4.5e8; // 450 MB: the hosted desk has a 1 GB disk, and a full disk stops the bot; a named setting (env GHOST_RECORD_CAP_BYTES in runner.mjs)
 const dayOf=t=>new Date(t).toISOString().slice(0,10);
 const DAY=/^(\d{4}-\d{2}-\d{2})\.jsonl(\.gz)?$/;
 
@@ -19,7 +21,7 @@ export function fmtBytes(n){
 }
 // The line the desk shows. null = the recorder is off.
 export const recLine=i=>!i?'Not recording (GHOST_RECORD=off).':
-  'Recording: '+fmtBytes(i.bytes)+' of '+fmtBytes(i.cap)+' cap · '+i.files+' day file(s)'+(i.full?' · full for today, goes on tomorrow':'')+(i.errors?' · '+i.errors+' write error(s)':'');
+  'Recording: '+fmtBytes(i.bytes)+' of '+fmtBytes(i.cap)+' cap · '+i.files+' day file(s)'+(i.keep?' · at the cap only the newest '+fmtBytes(i.keep)+' stay':'')+(i.full?' · full for today, goes on tomorrow':'')+(i.errors?' · '+i.errors+' write error(s)':'');
 
 function files(dir){
   const by=new Map();
@@ -31,7 +33,8 @@ function files(dir){
   return [...by.values()].sort((a,b)=>a.day<b.day?-1:1);
 }
 
-export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={}){
+export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP,keepBytes=0}={}){
+  const keep=Math.min(keepBytes,capBytes/2);
   let errors=0,made=false,size=null,full='',tidying=null,packed=''; // size = bytes on the disk; full = the day that reached the cap by itself
   const bad=()=>{errors++;};
   const measure=()=>files(dir).reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0);
@@ -40,6 +43,18 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
     const tmp=src+'.gz.tmp',from=fs.openSync(src,'r'),part=Buffer.alloc(4e6);
     try{fs.writeFileSync(tmp,'',{mode:0o600});let n,any=false;while((n=fs.readSync(from,part))||!any){fs.appendFileSync(tmp,zlib.gzipSync(part.subarray(0,n)));any=true;}}finally{fs.closeSync(from);}
     fs.renameSync(tmp,src+'.gz');fs.rmSync(src);
+  };
+  // The newest `keep` bytes stay: whole newer days first, then the end of the day that does not fit (from a whole line on). The rest goes.
+  const clear=()=>{
+    let left=keep;
+    for(const f of files(dir).reverse()){
+      const src=join(dir,f.name),n=fs.statSync(src).size;
+      if(n<=left){left-=n;continue;}
+      if(f.gz||left<1){fs.rmSync(src);left=0;continue;}
+      const part=Buffer.alloc(Math.floor(left)),from=fs.openSync(src,'r'),tmp=src+'.gz.tmp';let got=0,k;
+      try{while(got<part.length&&(k=fs.readSync(from,part,got,part.length-got,n-part.length+got)))got+=k;}finally{fs.closeSync(from);}
+      fs.writeFileSync(tmp,part.subarray(part.indexOf(10)+1,got),{mode:0o600});fs.renameSync(tmp,src);left=0;
+    }
   };
   return {
     // maintain() for a running server: a big day is packed bit by bit beside the other work. One at a time; the same promise until done.
@@ -69,7 +84,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
         if(size+bytes>capBytes&&!tidying){
           // A finished day still lies there unpacked: packing it makes room, beside the other work (tried once a day). Until that is done
           // the folder may be a little over its limit; tidy() then deletes the oldest days.
-          if(packed!==today&&fs.readdirSync(dir).some(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)&&f.slice(0,10)<today)){packed=today;void this.tidy();}
+          if(!keep&&packed!==today&&fs.readdirSync(dir).some(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)&&f.slice(0,10)<today)){packed=today;void this.tidy();}
           else{this.maintain(bytes,false);if(size+bytes>capBytes){full=today;return;}}
         }
         // A scan that began before midnight must not start a second file for a day that is packed already.
@@ -88,6 +103,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
           try{pack(join(dir,f));}catch{bad();fs.rmSync(join(dir,f+'.gz.tmp'),{force:true});} // a full disk: still go on to the deleting below
         }
         const list=files(dir);let total=measure();
+        if(keep&&!tidying){if(total+room>capBytes)clear();size=measure();return;}
         for(const f of list){
           if(total+room<=capBytes||f.day>=today)break;
           total-=fs.statSync(join(dir,f.name)).size;fs.rmSync(join(dir,f.name));
@@ -96,7 +112,7 @@ export function createRecorder({dir,now=()=>Date.now(),capBytes=DEFAULT_CAP}={})
       }catch{bad();}
     },
     info(){
-      try{const l=files(dir);return {bytes:l.reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0),cap:capBytes,files:l.length,errors,full:full===dayOf(now())};}
+      try{const l=files(dir);return {bytes:l.reduce((a,f)=>a+fs.statSync(join(dir,f.name)).size,0),cap:capBytes,keep,files:l.length,errors,full:full===dayOf(now())};}
       catch{return {bytes:0,cap:capBytes,files:0,errors};}
     }
   };

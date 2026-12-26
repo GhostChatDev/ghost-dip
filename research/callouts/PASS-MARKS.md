@@ -17,3 +17,6 @@ To compare: the same coins, bought at random other minutes that are not within 1
 A rule PASSES only if ALL hold: 1. at least 100 trades (fewer = not judged); 2. average above 0 after costs; 3. still above 0 without its 3 best
 trades; 4. better than the random minutes in at least 95% of 1,000 draws.
 A pass on one day is a reason to go on with practice money, not proof.
+
+Changed at 18:50 UTC, before anything was scored: the 1-minute prices come from GMGN too, because GeckoTerminal refused most questions (9 of 300 coins
+in 20 minutes). The rules and the pass mark are the same.

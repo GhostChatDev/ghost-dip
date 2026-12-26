@@ -31,7 +31,7 @@ test('C3. every other book keeps the 2% limit, real money too',async()=>{
 test('C4. an offer above the price seen is taken when chasing, one that costs over 3% is not',()=>{
   const q={price:1},o=(b,s)=>({buy:{price:b},sell:{price:s}});
   assert.equal(fairOffer(q,o(1.2,1.18)),null);assert.ok(fairOffer(q,o(1.2,1.18),.5));assert.equal(fairOffer(q,o(1.2,1.1),.5),null);assert.equal(fairOffer(q,o(.9,.89),.5),null);
-  assert.match(src('runner.mjs'),/fairOffer\(q,await jupiterQuotes\([^\n]*,WIDE\.chase\?\.5:\.04\)/);
+  assert.match(src('runner.mjs'),/fairOffer\(q,await jupiterQuotes\([^\n]*,WIDE\.chase\?\.5:\.04,fairFor\(WIDE,q\.cap\)\)/);
 });
 test('C5. a yes from the AI still counts when the price went up since the vote, not when it fell',()=>{
   let px=P;const market={quote:()=>row(px),quotes:()=>[],status:()=>({up:true}),safetyOf:()=>({verdict:null}),traders:()=>25};

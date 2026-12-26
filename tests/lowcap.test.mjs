@@ -61,8 +61,8 @@ test('L7. which coins the live link hands over: the right size, busy, creator no
   assert.equal(newcomers(Array.from({length:50},(_,i)=>c('m'+i))).length,30);
   const r=src('runner.mjs');assert.match(r,/found:\(\)=>live\|\|botOn\|\|!feed\?\[\]:newcomers\(feed\.coins\(\)\)\.filter\(m=>!dumped\(feed,m\)\)/);assert.match(r,/sold:m=>dumped\(feed,m\)/);
 });
-test('L8. a coin that costs over 3% to buy and sell back is asked again after a minute, not every few seconds',async t=>{
-  const w=found(t,{spread:.03});await w.sec(45);const first=w.asked;assert.ok(first>=1,'it was priced');await w.sec(120);assert.ok(w.asked-first<=3,'asked '+(w.asked-first)+' times in 2 minutes');
+test('L8. a small coin that costs over 7% to buy and sell back is asked again after a minute, not every few seconds',async t=>{
+  const w=found(t,{spread:.04});await w.sec(45);const first=w.asked;assert.ok(first>=1,'it was priced');await w.sec(120);assert.ok(w.asked-first<=3,'asked '+(w.asked-first)+' times in 2 minutes');
   const ok=found(t);await ok.sec(45);const n=ok.asked;await ok.sec(120);assert.ok(ok.asked-n>=10,'a fair one stays watched closely: '+(ok.asked-n));
 });
 

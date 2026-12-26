@@ -17,9 +17,11 @@ export const dumped=(feed,m)=>{if(!feed)return false;const s=feed.safetyOf(m);re
 export const newcomers=coins=>coins.filter(c=>c.cap>=NEAR[0]&&c.cap<=NEAR[1]&&c.buys>=8&&c.buys>=c.sells&&c.creatorSold!==true).sort((a,b)=>b.buys-a.buys).slice(0,30).map(c=>c.mint);
 
 // A price offer counts only when it is within 4% of the price seen (over = how far above it may be, for a book that buys a rising coin) and there and back costs at most 3% (it was 5% until the first two trades lost 14% each).
-export function fairOffer(q,o,over=.04){
+// How much of the money must come back when a coin is bought and sold straight away: the rules may allow more loss on a small one.
+export const fairFor=(rules,cap)=>cap<=rules.splitOver?rules.smallFair??FAIR:FAIR;
+export function fairOffer(q,o,over=.04,fair=FAIR){
   const b=o?.buy?.price,s=o?.sell?.price;
-  return b>0&&s>0&&b/q.price-1>=-.04&&b/q.price-1<=over&&s/b>=FAIR?o:null;
+  return b>0&&s>0&&b/q.price-1>=-.04&&b/q.price-1<=over&&s/b>=fair?o:null;
 }
 const SOL='So11111111111111111111111111111111111111112';
 // DEX Screener's rows of up to 30 coins, one for each: the pool with the most money in it. The curve a coin left behind keeps an old price, and
@@ -114,7 +116,7 @@ export function createMarket({jump=0,found=()=>[],sold=()=>false,ask,dex,offer=a
       try{if(n===1){s=await bid(q);b=s/c.skim*(2-c.skim);}else{const o=await offer(q);b=o?.buy?.price;s=o?.sell?.price;}}catch{/* no offer */}finally{if(c.asked===t)c.asked=null;}
       const now=Date.now();
       if(now-t>WAIT_MS||!(b>0&&s>0&&s/b>=.85)||!(b/q.price<3&&b/q.price>1/3)){c.looks=0;return;}
-      const mid=(b+s)/2;if(n===2){c.skim=s/mid;c.costly=s/b<FAIR?(c.costly??0)+1:0;c.dear=c.costly>=2?now:-Infinity;} // how far a sale is under the middle, so that one question is enough the next time
+      const mid=(b+s)/2;if(n===2){c.skim=s/mid;c.costly=s/b<fairFor(size,q.cap)?(c.costly??0)+1:0;c.dear=c.costly>=2?now:-Infinity;} // how far a sale is under the middle, so that one question is enough the next time
       c.looks=c.live&&now-c.live.at<12000?(c.looks??0)+1:1;c.live={price:mid,sell:s,at:now};past(c,'live',now,mid);
       (c.line??=[]).push(mid);if(c.line.length>60)c.line.shift();if(all.includes(m))await onPrice(m);
     }));
@@ -158,6 +160,8 @@ export function createMarket({jump=0,found=()=>[],sold=()=>false,ask,dex,offer=a
     rise,quote,quotes:()=>[...coins.keys()].map(quote).filter(Boolean),trades:()=>[],
     // The coins of any size whose supply cannot grow and that cannot be frozen, as the lists showed them lately: the pool practice (pools.mjs).
     safe(){for(const [m,t] of listed)if(Date.now()-t>KEEP_MS)listed.delete(m);return [...listed.keys()];},
+    // Why a coin is not safe to buy, whoever wants it, or null: the checks of stop() without those on how busy it is (callouts.mjs).
+    basic(m){const c=coins.get(m),i=c?.info;if(!i||!row(m))return 'not known';return Date.now()-i.at>OLD_MS?'its numbers are too old':sold(m)?'its creator has sold':c.low>0?'almost nothing in its pool':!i.mint?'more of it can be printed':!i.freeze?'it can be frozen':!(i.top!==null&&i.top<=50)?'few wallets own most of it':null;},
     traders:m=>{const i=coins.get(m)?.info;return i&&Date.now()-i.at<=OLD_MS?i.traders:null;},
     safetyOf:m=>({verdict:why(m),...(quote(m)&&coins.get(m).low>=2?{exit:'liquidity is gone'}:{})}),
     status:()=>({up:Date.now()-okAt<25000,big:true,mints:[...coins.keys()].filter(row).length,lastMsgAt:okAt,why}),
