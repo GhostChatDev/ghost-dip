@@ -23,3 +23,7 @@ in 20 minutes). The rules and the pass mark are the same.
 
 Added at 18:52 UTC, before anything was scored: the owner lowered the smallest coin to $5k. Up to 150 coins called at $5k to $8k are fetched too and scored
 apart ("First, $5k to $8k", "Crowd, $5k to $8k") with the same rules, costs and pass mark. The real cost of such small coins is not known: 5.3% is assumed.
+
+Data fault, found at 19:00 UTC after a first score: GMGN gives at most the last 100 minutes in one answer, so only 632 of 1,725 callouts had a price beside
+them and 114 of 217 "First" trades were missing. That score does not count (First: -7.94% a trade on 103 trades, Crowd: 18 trades). The prices are fetched
+again, page by page. The rules and the pass mark are not changed.

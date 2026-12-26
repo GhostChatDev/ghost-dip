@@ -27,16 +27,22 @@ if not os.path.exists(f):
     json.dump(rows,open(f,'w'));print('callouts',len(rows),'hours',round((max(r['t'] for r in rows)-min(r['t'] for r in rows))/36e5,1),flush=True)
 rows=json.load(open(f));coins=sorted({r['m'] for r in rows if 8e3<=r['cap']<=1e6 and not r['m'].startswith('9Dmmq')});random.Random(7).shuffle(coins);coins=coins[:300];json.dump(coins,open(OUT+'/coins.json','w'))
 small=sorted({r['m'] for r in rows if 5e3<=r['cap']<8e3 and not r['m'].startswith('9Dmmq')}-set(coins));random.Random(8).shuffle(small);coins+=small[:150]
+PACE=float(os.environ.get('PACE','.6'));asked=0
 lo,hi=min(r['t'] for r in rows),max(r['t'] for r in rows)+900000
 for i,m in enumerate(coins):
     g=f'{OUT}/p/{m}.json'
     if os.path.exists(g):continue
     bars={}
-    for a in range(lo,hi,12*3600000): # half a day at a time
-        q=urllib.parse.urlencode({'chain':'sol','address':m,'resolution':'1m','from':a,'to':min(hi,a+12*3600000)})
+    to=hi # an answer holds at most the last 100 minutes that had a trade: go back page by page
+    while to>lo:
+        q=urllib.parse.urlencode({'chain':'sol','address':m,'resolution':'1m','from':lo,'to':to})
         d=ask(lambda:urllib.request.Request(f'https://openapi.gmgn.ai/v1/market/token_kline?{q}&timestamp={int(time.time())}&client_id={uuid.uuid4()}',headers={'X-APIKEY':KEY,'User-Agent':'research-client'}))
-        for x in ((d or {}).get('data') or {}).get('list') or []:bars[x['time']//1000]=[x['time']//1000]+[float(x[k]) for k in ('open','high','low','close','volume')]
-        time.sleep(1.2)
+        if d is None:sys.exit('no answer for '+m+': run it again') # never save half a coin
+        l=(d.get('data') or {}).get('list') or [];n=len(bars)
+        for x in l:bars[x['time']//1000]=[x['time']//1000]+[float(x[k]) for k in ('open','high','low','close','volume')]
+        asked+=1;time.sleep(PACE)
+        if len(l)<100 or len(bars)==n:break
+        to=l[0]['time']-1
     json.dump([bars[t] for t in sorted(bars)],open(g,'w'))
-    if i%25==0:print(i,'of',len(coins),'rows',len(bars),flush=True)
+    if i%25==0:print(i,'of',len(coins),'rows',len(bars),'asked',asked,flush=True)
 print('done',flush=True)
