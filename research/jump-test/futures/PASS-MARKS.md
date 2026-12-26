@@ -63,3 +63,7 @@ B6a  new coin, 1 day after it was first listed, Bitcoin up over 7 days: bet on a
 B6b  new coin, 30 days after it was first listed, lower than 3 hours after listing: bet on a fall, TP1 5%, TP2 20%, stop 50%, 3 days (the best pick with TP1/TP2)
 Marks: 1. average above 0 after costs and funding, also without the best 1%; 2. above 0 in more than half of the quarters with 10 bets or more;
 3. better than another coin at the same hours, same selling, in 98% of 1,000 tries; 4. above 0 at 0.3% cost.
+
+# Added 26 Dec 2026, 11:57 UTC, after the score
+At 11:37 UTC, after the score, four clock times in this file were corrected: they had been guessed too late (for example 11:45 instead of 11:34).
+Nothing else was changed. From here on this file is only added to.

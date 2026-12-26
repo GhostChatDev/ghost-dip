@@ -7,9 +7,10 @@ import {SOL_USD} from './bigrules.mjs';
 export const CALM='58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2'; // Raydium's SOL to dollar pool
 // stake = one SOL a pool. A coin pool must be a day old, hold $20k, trade $50k a day and pay 0.5% a day for what is in it. A coin in free fall
 // or far up is not joined. A pool is left when the coin is 20% down or 50% up, when others take 40% of the money out, or when it pays under a
-// third of that 0.5% for 6 hours. After a day it may move to a pool that pays twice as much. A coin that was left is not joined again for a
+// third of that 0.5% for 6 hours. TP1 and TP2 (the owner's rule of 2026-12-26): half is taken out at 25% up, and then the rest leaves at the
+// price it began with or, TP2, at 50% up. On past prices this lost a little less than one target, not more than that (JOURNAL.md, test 37). After a day it may move to a pool that pays twice as much. A coin that was left is not joined again for a
 // day. Stricter rules (1% a day, no coin 20% down or 30% up) left nothing to join on the real market.
-export const POOL={stake:SOL_USD,start:4*SOL_USD,slots:3,minAge:86400000,minLiq:20000,minVol:50000,minYield:.005,fall:.2,rise:.5,pulled:.6,dryMs:6*3600000,holdMs:86400000,better:2,coolMs:86400000,goneMs:86400000,restMs:3600000,scanMs:600000,dtMs:300000,odd:3,look:300};
+export const POOL={stake:SOL_USD,start:4*SOL_USD,slots:3,minAge:86400000,minLiq:20000,minVol:50000,minYield:.005,fall:.2,tp1:.25,rise:.5,pulled:.6,dryMs:6*3600000,holdMs:86400000,better:2,coolMs:86400000,goneMs:86400000,restMs:3600000,scanMs:600000,dtMs:300000,odd:3,look:300};
 const SOL='So11111111111111111111111111111111111111112',API='https://api.dexscreener.com/';
 const num=x=>typeof x==='number'&&Number.isFinite(x)?x:0;
 const far=(a,b)=>a/b>POOL.odd||b/a>POOL.odd;
@@ -64,15 +65,23 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     B.cash-=stake;
     B.open.push({mint:q.mint,pair:q.pair,calm,joined:t,at:t,native0:q.native,quote0:q.quoteUsd,liq0:q.liq,liq:q.liq,native:q.native,ratio:1,inPool:stake-cost,cost,fees:0,yield:dailyYield(q,feeRate(q)??0),dry:null});
   }
+  // What it costs to turn a share of this worth back into money: the coin half is sold at 1% and half the gap between buying and selling.
+  const outCost=async(value,q)=>value>0?value/2*(.01+(1-(await there(q)||.97))/2)+.02:0;
+  // TP1: half of the share is taken out. What it brought is kept with the pool until the rest leaves too.
+  async function takeHalf(p,q,t){
+    const B=state.pools,part=p.inPool/2,value=part*valueRatio(p,q),out=await outCost(value,q);
+    B.cash+=value-out;p.cost+=out;p.inPool-=part;p.half={at:t,inPool:part,price:value-part};B.sum.tp1=(B.sum.tp1??0)+1;
+  }
   // q = the pool's row now, or null when the pool is gone: then nothing comes back.
   async function leave(p,q,t,reason){
-    const B=state.pools,value=q?p.inPool*valueRatio(p,q):0,rt=q?await there(q)||.97:1,out=value>0?value/2*(.01+(1-rt)/2)+.02:0;
-    const cost=p.cost+out,price=value-p.inPool,net=p.fees+price-cost;
+    const B=state.pools,value=q?p.inPool*valueRatio(p,q):0,out=await outCost(value,q);
+    const cost=p.cost+out,price=value-p.inPool+(p.half?.price??0),net=p.fees+price-cost;
     B.cash+=value+p.fees-out;B.sum.fees+=p.fees;B.sum.price+=price;B.sum.cost+=cost;B.sum.n++;
-    B.done.unshift({mint:p.mint,in:p.joined,out:t,inPool:p.inPool,fees:p.fees,price,cost,net,why:reason});B.done.length=Math.min(B.done.length,50);
+    B.done.unshift({mint:p.mint,in:p.joined,out:t,inPool:p.inPool+(p.half?.inPool??0),fees:p.fees,price,cost,net,why:reason});B.done.length=Math.min(B.done.length,50);
     B.cool[p.mint]=t+POOL.coolMs;B.open.splice(B.open.indexOf(p),1);
   }
   async function update(p,q,t){
+    const B=state.pools;
     if(!q){
       // Gone only after a whole day of looks without it. After a break (stopped, or no answer) the count starts again.
       if(!p.missing||t-p.missing.seen>POOL.dtMs)p.missing={from:t};
@@ -96,8 +105,11 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
     const moved=q.native/p.native0-1,by=Math.round(Math.abs(moved)*100)+'%';
     p.dry=p.yield<POOL.minYield/3?p.dry??t:null;
     p.thin=thin?(p.thin??0)+1:0;
-    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?'the coin rose '+by:p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':p.blank&&t-p.blank.from>POOL.goneMs?'it no longer says what is in it':null;
-    if(reason)await leave(p,q,t,reason);
+    const reason=moved<=-POOL.fall?'the coin fell '+by:moved>=POOL.rise?(p.half?'TP2':'TP1 and TP2')+': the coin rose '+by:p.half&&moved<=0?'it was back at the price it began with, after TP1':p.thin>=2?'others pulled out their money':p.dry!==null&&t-p.dry>=POOL.dryMs?'the trading dried up':p.blank&&t-p.blank.from>POOL.goneMs?'it no longer says what is in it':null;
+    if(reason){
+      if(moved>=POOL.rise){B.sum.tp2=(B.sum.tp2??0)+1;if(!p.half)B.sum.tp1=(B.sum.tp1??0)+1;}
+      await leave(p,q,t,reason);
+    }else if(!p.half&&moved>=POOL.tp1)await takeHalf(p,q,t);
   }
   async function look(){
     const d=await ask(API+'latest/dex/pairs/solana/'+[...new Set([CALM,...(state.pools?.open??[]).map(p=>p.pair)])].join(','));
@@ -132,8 +144,8 @@ export function createPools({state,coins,ask,offer=async()=>null,now=Date.now,on
 // For the page. All money in dollars.
 export function poolsView(state,running){
   const B=state.pools;if(!B)return null;
-  const open=B.open.map(p=>{const value=p.inPool*p.ratio,price=value-p.inPool;return {mint:p.mint,calm:p.calm,since:p.joined,value,fees:p.fees,price,cost:p.cost,net:p.fees+price-p.cost,perDay:p.blank?null:p.yield};});
+  const open=B.open.map(p=>{const value=p.inPool*p.ratio,price=value-p.inPool+(p.half?.price??0);return {mint:p.mint,calm:p.calm,half:!!p.half,since:p.joined,value,fees:p.fees,price,cost:p.cost,net:p.fees+price-p.cost,perDay:p.blank?null:p.yield};});
   const sum=(k,done)=>open.reduce((n,p)=>n+p[k],done);
   const fees=sum('fees',B.sum.fees),price=sum('price',B.sum.price),costs=sum('cost',B.sum.cost),net=fees+price-costs;
-  return {start:B.start,value:B.start+net,net,fees,price,costs,since:B.since,closed:B.sum.n,running:!!running,open,done:B.done.slice(0,10)};
+  return {start:B.start,value:B.start+net,net,fees,price,costs,since:B.since,closed:B.sum.n,tp1:B.sum.tp1??0,tp2:B.sum.tp2??0,running:!!running,open,done:B.done.slice(0,10)};
 }

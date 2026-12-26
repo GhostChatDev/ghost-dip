@@ -1,7 +1,7 @@
 # Which coin to jump to, and when to sell (tests of 26 December 2026)
 
 Nothing in this folder trades, and the bot does not load it. The pass marks were written before each result was looked at:
-`small-coins/PASS-MARKS.md` and `futures/PASS-MARKS.md`. The results are in `JOURNAL.md`, tests 33 to 46.
+`small-coins/PASS-MARKS.md` and `futures/PASS-MARKS.md`. The results are in `JOURNAL.md`, tests 33 to 47.
 
 ## small-coins: new pump.fun coins, the dead ones too
 
@@ -31,6 +31,9 @@ that has a `data` folder:
 | `b3.py fall`, `b3.py dip` | the search for a better fall bet, and for buying big falls |
 | `b6.py`, `tp.py` | betting against new coins, with one target and with TP1 and TP2 |
 | `score_all.py` | the six frozen rules, once, on 2025 and 2026 |
-| `hl_new.py` | listing dates and first weeks of the coins on Hyperliquid, where the practice reads its prices |
+| `hl_new.py` | listing dates of the coins on Hyperliquid: only 8 new ones in 2026, too few for this bet |
+| `check/` | the second, separate check of the new-coin bet (test 46), as the helper wrote it; paths inside point to a temporary folder |
+| `dec.py` | the same bet on 1 to 25 December 2026, days that came after the test |
+| `export.py`, `same.mjs` | the practice's own code (`newcoins.mjs`) over 2025 and 2026, bet by bet against the test (test 47) |
 
 Python with numpy, pandas and numba. Make the folders `k` and `f` first.

@@ -161,3 +161,33 @@ test('P25. the calm pool is never left, so it takes a lasting drop as the new am
   const w=world();await w.run(1);const p=w.state.pools.open.find(x=>x.calm),set=()=>{w.rows[CALM]=calmRow({liq:5e6,vol5:50000});};
   set();await w.run(2);const before=p.fees;await w.run(5);near(p.fees-before,.0022*50000*p.inPool/(5e6+p.inPool),'our share of what is in it now');
 });
+// TP1 and TP2, the owner's rule of 2026-12-26: half of a coin pool is taken out at 25% up, the rest at 50% up or when it is back at the price it began with.
+test('P26. TP1: at 25% up half is taken out, once, and booked; the pool stays open with the other half',async()=>{
+  assert.deepEqual([POOL.tp1,POOL.rise,POOL.fall],[.25,.5,.2]);
+  const w=world({rows:{[A]:{}}});await w.run(1);const p=w.state.pools.open.find(x=>x.mint===A),cash=w.state.pools.cash,put=p.inPool,cost=p.cost;
+  w.set(A,{native:1.24e-6});await w.run(1);assert.equal(p.half??null,null,'24% is not yet TP1');
+  w.set(A,{native:1.3e-6});await w.run(3);assert.deepEqual(w.held(),[A]);assert.equal(w.state.pools.done.length,0);
+  const got=put/2*Math.sqrt(1.3),out=got/2*(.01+(1-.99)/2)+.02;
+  near(p.inPool,put/2);near(p.half.price,got-put/2);near(p.cost,cost+out);near(w.state.pools.cash,cash+got-out,'half of it is back');
+  const o=poolsView(w.state,true).open.find(x=>x.mint===A);assert.equal(o.half,true);near(o.price,2*(got-put/2));near(o.net,o.price-o.cost);
+});
+test('P27. TP2: the rest at 50% up; the finished row holds both halves and the numbers still add up',async()=>{
+  const w=world({rows:{[A]:{},[B]:{}}});await w.run(1);const put=w.state.pools.open.find(x=>x.mint===A).inPool;
+  w.set(A,{native:1.3e-6,vol5:900});await w.run(1);w.set(A,{native:1.55e-6,vol5:900});await w.run(1);assert.deepEqual(w.held(),[B]);
+  const d=w.state.pools.done[0];assert.match(d.why,/TP2/);near(d.inPool,put);near(d.price,put/2*(Math.sqrt(1.3)-1)+put/2*(Math.sqrt(1.55)-1));near(d.net,d.fees+d.price-d.cost);
+  const v=poolsView(w.state,true);near(v.net,v.fees+v.price-v.costs);const inside=w.state.pools.open.reduce((n,x)=>n+x.inPool*x.ratio+x.fees,0);near(v.value,w.state.pools.cash+inside,'cash and what is in the pools');assert.equal(v.tp1,1);assert.equal(v.tp2,1);
+});
+test('P28. after TP1 the rest leaves when the coin is back at the price it began with, and a rise past both targets at once is one leaving',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);w.set(A,{native:1.3e-6});await w.run(1);w.set(A,{native:1.01e-6});await w.run(1);assert.deepEqual(w.held(),[A]);
+  w.set(A,{native:.99e-6});await w.run(1);assert.deepEqual(w.held(),[]);assert.match(w.state.pools.done[0].why,/back at the price it began with, after TP1/);assert.ok(w.state.pools.done[0].price>0);
+  const u=world({rows:{[A]:{}}});await u.run(1);u.set(A,{native:1.6e-6});await u.run(1);const d=u.state.pools.done[0];assert.match(d.why,/TP2/);assert.match(d.why,/rose 60%/);assert.equal(u.state.pools.open.some(x=>x.mint===A),false);assert.equal(poolsView(u.state,true).tp1,1);
+});
+test('P29. a pool saved before this rule goes on, and the calm pool has no targets',async()=>{
+  const w=world({rows:{[A]:{}}});await w.run(1);delete w.state.pools.sum.tp1;delete w.state.pools.sum.tp2;const again=world({state:JSON.parse(JSON.stringify(w.state)),rows:{[A]:{native:1.3e-6}}});again.now=w.now;again.rows[CALM]=calmRow({native:61*1.6});await again.run(1);
+  assert.equal(poolsView(again.state,true).tp1,1);assert.equal(poolsView(again.state,true).tp2,0);const calm=again.state.pools.open.find(x=>x.calm);assert.equal(calm.half??null,null);
+});
+test('P30. visitors and the page show TP1 and TP2',()=>{
+  const s={mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}}},v=watchView({...s,pools:{start:1,tp1:2,tp2:1,open:[{mint:A,half:true,x:'ZZ'}],done:[]}});
+  assert.equal(v.pools.tp1,2);assert.equal(v.pools.tp2,1);assert.equal(v.pools.open[0].half,true);assert.doesNotMatch(JSON.stringify(v),/ZZ/);
+  const p=readFileSync(new URL('../deskpage.mjs',import.meta.url),'utf8'),card=p.slice(p.indexOf('function drawPools('),p.indexOf('function drawFalls('));assert.match(card,/TP1/);assert.match(card,/TP2/);assert.match(card,/x\.half/);
+});

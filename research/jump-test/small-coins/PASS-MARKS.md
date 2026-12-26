@@ -30,3 +30,7 @@ of the second were above 0 without their 3 best trades.
 S1 (best with two signs): the coin did not rise more than 1.2% in the last 4 hours and rose 151% or more in 24 hours; sell at +15%, -50% or after 48 hours
 S2 (best with three signs): $10,200 or less traded in the last hour, not more than 70.3% under its 24-hour top, its top 20.2 hours ago or less; +25%, -50%, 24 hours
 S3 (most trades of the good ones): fell 11.8% or more in the last hour, before 12:30 UTC; +25%, -50%, 24 hours
+
+# Added 26 Dec 2026, 11:57 UTC, after the score
+At 11:37 UTC, after the score, one clock time in this file was corrected (11:36 became 11:35: it had been guessed too late). Nothing else was
+changed. From here on this file is only added to.

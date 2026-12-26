@@ -5,11 +5,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 **Read this first**
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (test 44). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs: about 75 cents on a $61 bet, about 12 bets a month. The worst bets lost half of what was put in.
+- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. A second, separate check got the same numbers and called it a weak lead: it can still be luck. It now runs as practice.
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). Its practice version still runs on the live page.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
-- The scripts of tests 33 to 46 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
+- The scripts of tests 33 to 47 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
 - Failures are listed like everything else, so the same idea is not tried twice by mistake.
 - When a new test is run, add it at the end of "Trading tests" with its pass mark written down before the run.
 
@@ -424,7 +424,37 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Pass mark set before:** As test 42 (the other coin is any coin with $1M a day at the same hour, sold the same way)
 - **Result:** B6a (1 day after listing, Bitcoin up over 7 days, 20% down, stop 15%, 7 days): 217 bets, 53% won, +2.13%, but better than another coin in only 87.7% of tries. **B6b (30 days after listing, price lower than 3 hours after listing: half out at 5% down (TP1), then the stop goes to the entry price, the rest out at 20% down (TP2), stop 50% up, 3 days): 275 bets on 275 coins, 73% won, +1.24% a bet (+1.11% without the best 1%), 6 of 8 quarters above 0, better than another coin in 98.4% of tries, +1.04% at 0.3% cost.** Wins +5.0% on average, losses -8.8%, worst -50%. 17 of 23 months above 0. 90% range of the average: +0.3% to +2.1%. About 12 bets a month
 - **Verdict:** B6a FAILED one mark. B6b PASSED all four: the best lead so far, and it wins most of the time
-- **Weak points:** 1 of 6 rules scored that day, so some luck is likely; small margin above another coin; the worst bets lost half the stake
+- **Weak points:** 1 of 6 rules scored that day, so some luck is likely; small margin above another coin; the worst bets lost half the stake. Three small slips, found later, none of which changes the average: the $1M check counted 25 hours instead of 24 (6 bets too many); "3 hours after listing" is the close of the hour that began 3 hours after the first one; four clock times in the pass-mark file had been guessed too late and were corrected after the score (nothing else in it was changed)
+
+### 45. What published studies say about jumping from coin to coin
+
+- **Tested:** 50 claims about traders and pool owners who move from coin to coin, collected by two helpers; a third one opened the sources
+- **Data:** Papers, company reports and open code of 2021 to 2026
+- **Settings tried:** none (reading)
+- **Pass mark set before:** none (reading)
+- **Result:** 32 claims confirmed at the source, 4 where the source says something else, 14 that could not be opened. In six weeks of 2026 ordinary pump.fun traders got back 0.754 for every 1 they put in, and 14.1% of 6.7 million wallets were ahead. The best tenth of them got back 0.980 in the weeks after. Coin creators got back 1.56 and buyers in the first blocks 1.49. Copying winning wallets lost 3.8% a trade. In pools: jumping into 194 pools when trading spiked lost $0.33 per $40; one wallet that jumped through 176 pool positions in 3 days ended 0.63 SOL ahead; of 198 pool wallets 68% were in profit, yet together they lost 8,665 SOL; one author worked out that $100 a day needs about $7,150
+- **Verdict:** Nothing that was opened shows a rule that makes money most of the time for a small outsider
+- **Weak points:** Most of it covers days or weeks of a falling market; many claims come from the same few authors; 14 could not be read
+
+### 46. A second, separate check of test 44
+
+- **Tested:** The same rule, built again from its text by a helper that had not seen the code; settings next to it; luck; where such bets could be placed
+- **Data:** The same prices, the list of coins of Hyperliquid, and 1 to 25 December 2026 (new days)
+- **Settings tried:** 828 ways of selling and 51 ages, only to see whether the chosen one stands alone
+- **Pass mark set before:** none (a check)
+- **Result:** 272 bets, 73% won, +1.24%: the same. At day 30 nearly every way of selling makes money (98% of 828), but only from day 28 to 31; on the days before and after it is about zero. TP1 and TP2 make it win more often and earn less: without them 60% won and +1.62%. With whole weeks drawn again the average lies between -0.01% and +2.41%. Compared with real coins only it was better in 96% of tries, under the 98% mark. Two hours late halves it. Since April 2026 only 20 of 69 bets were on coins (+0.25%); the others were on new futures of company shares. Only 35 of the 272 bets had a market on Hyperliquid, which listed about one new coin in one to two months in 2026. The new days: one bet, -0.65%
+- **Verdict:** The numbers are right; it is a WEAK LEAD
+- **Weak points:** At the pace of the last months (about 9 bets a month) it takes some 350 bets, over three years, to prove an average of 1%
+
+### 47. The built practice over the same two years
+
+- **Tested:** The code of the new practice (`newcoins.mjs`), day by day, against the bets of test 44
+- **Data:** The hours of 553 coins that turned 30 days old in 2025 and 2026, then the real public files of 1 to 25 December 2026
+- **Settings tried:** none
+- **Pass mark set before:** The same bets, the same hours and the same results as the test
+- **Result:** 272 bets, 73.2% won, +1.24%, worst -50%, $206 on $61 a bet. All 269 bets that are in both begin in the same hour and end the same; the other 6 and 3 come from the 25-hour slip of test 44. On the real files it read 947 coins and 25 days without an error and made one bet, JNJ, -0.65%
+- **Verdict:** PASSED: the practice does what was tested
+- **Weak points:** Its prices come a day late, so it shows what happened the day before
 
 ## What was built and changed
 
@@ -463,6 +493,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - This journal.
 - 26 December: the practice account scans coins from $8k (it was $11k). It also takes busy new coins from the live link of new pump coins, never one whose creator has sold. A coin that twice in a row costs over 3% to get in and out is priced again only after a minute. The trade size stays 1 SOL, so most small coins are still not bought.
 
+- 26 December, the owner's rule "add tp1 and tp2": (1) a new practice, `newcoins.mjs`, with a card of its own: the bet of test 44 with 1 SOL a bet, half out at 5% down (TP1), then the stop at the entry price, the rest at 20% down (TP2). It reads Binance's public day files, so it runs a day behind and a stop loses nothing. (2) The coin pools: half out when the coin is 25% up (TP1), the rest at 50% up (TP2) or when it is back at the price it began with. Practice money only. The main practice account still sells everything at +8% or -8%: its selling code is shared with the real-money part, which the owner does not want touched.
+
 ## Faults found and fixed
 
 - A request with an odd web address crashed the server, and USDC order records were visible to visitors (PR #48).
@@ -490,9 +522,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 - In the $8k change, found before it was pushed: a coin whose creator had sold could be bought; one unlucky price check could hide a coin for a minute just as it jumped; the page still said the practice account did not use the new-coin list.
 
+- In the new-coin practice, found before it was pushed: the first version read Hyperliquid's price list, which had only 8 new coins in 2026, so it would hardly ever have made a bet. It now reads the files the rule was tested on. Two more: a day without a file (2 days in two years, for some coins) would have closed a bet as if the coin was gone, and an empty list of coins would have skipped a day without a word.
+
 ## Not done, or not checked
 
-- The dollar goal ($100 in 4 hours, earlier 1 hour) was not reached. One rule passed its marks on past prices (test 44); it has no result from new data yet.
+- The dollar goal ($100 in 4 hours, earlier 1 hour) was not reached. One rule passed its marks on past prices (test 44); on new days it has made one bet so far (-0.65%), which says nothing.
 - The 200-closed-trades mark needed before real money was not reached; the real-money lock stays closed.
 - Real money was never tested with a real order or wallet.
 - The AI votes and the X check were never tried with a real AI key during this work.
@@ -501,7 +535,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - The change to scan from $8k has not yet run on the live server.
 - The pool practice was not checked over several days.
 - The three-day forward test is pending until 28 December 18:38 UTC.
-- Published papers were read only through search summaries.
+- Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
+- TP1 and TP2 are not in the main practice account (see "What was built").
 - The FOMO site's trader data could not be read without a login.
 - Not changed: the green line under the demo balance is always green.
 - Visitors can read why a coin was sold if trades are shown (noted around PR #78).
