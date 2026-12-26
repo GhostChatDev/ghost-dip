@@ -198,7 +198,7 @@ body.lanes .svc{align-content:start}body.lanes .pos{grid-template-columns:minmax
  <section class="card" id="pstats"><div class="cap">Stats from the session</div><div id="stats"></div></section>
  <section class="card" id="plog"><div class="flow"><span class="cap">Session log</span><span class="sub" id="aicost">-</span></div><div class="scroll" id="log"></div></section>
  <section class="card wide" id="feedscan"><div class="flow"><span class="cap">Scanned coins · hidden by default</span><button id="toggle" type="button" aria-expanded="false" aria-controls="scans">Show scanned coins</button></div>
-<div id="scans" hidden><p class="sub">New small coins · only to look at: the practice accounts find their coins in other lists now. The list starts at $7k; real money buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
+<div id="scans" hidden><p class="sub">New small coins · only to look at, nothing is bought from this table itself. The practice account also takes busy coins from here, after its own checks. The list starts at $7k; real money buys only from $8k. Followed wallets are seen only on the coins the bot already watches. DEX Screener rows say price age unknown, so they are never bought on.</p>
 <div class="cap" style="margin-top:12px">Traders in the last 5 minutes · view only, nothing here places a trade</div><div class="scroll" id="traders"></div>
 <div class="flow"><button id="copyall" type="button">Copy all addresses</button><span class="sub" id="zonesum"></span></div><div class="scroll" id="zone"></div>
 <div class="cap" style="margin-top:12px">Scanner · five-minute flow</div><div class="scroll" id="scan"></div></div></section>

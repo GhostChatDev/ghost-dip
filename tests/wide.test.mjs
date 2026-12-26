@@ -24,11 +24,11 @@ const make=(px,people,over={})=>{const f=market(px,people),state={paper:S.book(1
 test('W1. the new rules are the owner\'s; everything else is as the first paper account; real money and the first account are untouched',()=>{
   const {capMin,capMax,takeProfitPct,stopLossPct,dayLossUsd,dayGainUsd,timeMs,exitCap,stake,stakePct,hold,...rest}=WIDE,{capMin:a,capMax:b,takeProfitPct:c,stopLossPct:d,timeMs:e,exitCap:g,stake:h,stakePct:i,hold:j,...paper}=S.PAPER;
   assert.deepEqual([stake,stakePct,hold,dayGainUsd,h,i,j],[61,1,2,1220,5,.1,3]);
-  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[11000,500000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[61,300000,600000,35000]);assert.ok(exitCap>1e8);
+  assert.deepEqual([capMin,capMax,takeProfitPct,stopLossPct,TRADERS],[8000,500000,8,8,20]);assert.deepEqual(rest,paper);assert.deepEqual([a,b,c,d],[8000,15000,20,8]);assert.deepEqual([dayLossUsd,timeMs,e,g],[61,300000,600000,35000]);assert.ok(exitCap>1e8);
   assert.ok(Object.isFrozen(WIDE));assert.ok(!('dayLossUsd' in S.RULES)&&!('dayLossUsd' in S.PAPER));
 });
 test('W2. it buys coins the first account does not, with its own money, and the first account stays as it was',async()=>{
-  const m=make({[A]:9e-5,[B]:9e-6});await m.go();for(let i=0;i<4;i++)await m.go();
+  const m=make({[A]:9e-5,[B]:9e-6},{[B]:19});await m.go();for(let i=0;i<4;i++)await m.go(); // B is in both sizes now: 19 traders keep this account out of it
   assert.deepEqual(heldMints(m.b),[A]);assert.deepEqual(heldMints(m.state.paper),[B]);
   const alone=make({[A]:9e-5,[B]:9e-6});await alone.go(1.01,{wide:null});for(let i=0;i<4;i++)await alone.go(1.01,{wide:null});assert.equal(alone.state.paper.cash,m.state.paper.cash);
   assert.ok(Math.abs(m.b.cash-100+heldOf(m.b).reduce((n,p)=>n+p.cost,0))<1e-9);

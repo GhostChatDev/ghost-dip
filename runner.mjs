@@ -33,7 +33,7 @@ import {createWide,moveUp,wideView,WIDE,TRADERS} from './wide.mjs';
 import {realGate,pageGate,sinceMove} from './lock.mjs';
 import {JUMP,PRACTICE_USD} from './bigrules.mjs';
 import {createBrain,brainView} from './brain.mjs';
-import {createMarket,bigRows,fairOffer} from './market.mjs';
+import {createMarket,bigRows,fairOffer,newcomers,dumped} from './market.mjs';
 import {createPools,poolsView,POOL} from './pools.mjs';
 import {createFalls,fallsView,liveSources,perpSources,FALL2} from './falls.mjs';
 import {createFollow} from './follow.mjs';
@@ -70,7 +70,7 @@ if(!state.rules)state.rules=shadowBook(state.paper);
 const tests=testBooks(state,aiTotal(state.ai));
 // The bigger coins of the practice accounts (market.mjs), and what the followed wallets buy (follow.mjs). Practice only.
 const follow=createFollow({list:()=>state.smart?.list??[],rpc:solanaRpc});
-const market=createMarket({jump:JUMP,ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
+const market=createMarket({jump:JUMP,found:()=>live||botOn||!feed?[]:newcomers(feed.coins()).filter(m=>!dumped(feed,m)),sold:m=>dumped(feed,m),ask:async u=>{const r=await jup.fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)},true);if(!r.ok)throw Error('no answer');return r.json();},dex:bigRows,offer:q=>jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,'offer'))(q,WIDE.stake),bid:q=>jupBid({mint:q.mint,price:q.price,usd:WIDE.stake,solUsd:feed?.status().solUsd,api:(u,o)=>jup.fetch(u,o,'offer')}),
   room:()=>Date.now()-jup.offerAt()>=5000&&jup.recent(true)<(jup.state()==='ok'?6:4),held:()=>[state.paper,state.rules,...tests.map(t=>t.book)].flatMap(b=>heldMints(b)),main:()=>heldMints(state.paper),seek:()=>heldMints(state.paper).length<WIDE.hold,waiting:mint=>brain.waits(mint),followed:follow.count,wanted:follow.coins,
   onPrice:async mint=>{if(!running||live||botOn)return;for(const w of [{book:state.paper,rules:WIDE,own:true},{book:state.rules,rules:WIDE},...tests])try{const why=await exitFromTrade(w.book,market,mint,()=>running,w.rules,true);if(why){save();if(w.own){yes.delete(mint);say('Sell on trade: '+why);}}}catch{/* the next price tries again */}}});
 const marketTimer=setInterval(()=>{if(running&&!live&&!botOn)void market.round().catch(()=>{}),void follow.round();},1000);

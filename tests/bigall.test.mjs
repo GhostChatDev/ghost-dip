@@ -17,11 +17,11 @@ const fake=px=>({quotes:()=>Object.keys(px).map(m=>row(m,{price:px[m],cap:px[m]*
 const trade=(b,mint,cap,win,time)=>b.log.push({mode:'paper',side:'buy',mint,time,price:1,qty:5,fee:.1,at:{cap}},{mode:'paper',side:'sell',mint,time:time+1,price:win?1.5:.8,qty:5,fee:.1,reason:'x'});
 
 test('A1. your account buys bigger coins by the new rules, and the test books copy it with their own exits',async()=>{
-  const state={paper:S.book(100),ai:{log:[]}},px={[A]:9e-5,[B]:9e-6};moveUp(state,5);const tests=testBooks(state,0),m=fake(px),own=createWide({state,market:m,book:state.paper,quotes:async q=>({buy:{price:q.price*1.01},sell:{price:q.price*.99}})});
+  const state={paper:S.book(100),ai:{log:[]}},px={[A]:9e-5,[B]:7e-6};moveUp(state,5);const tests=testBooks(state,0),m=fake(px),own=createWide({state,market:m,book:state.paper,quotes:async q=>({buy:{price:q.price*1.01},sell:{price:q.price*.99}})});
   const shadow=state.rules={...S.book(100)};
   for(let i=0;i<3;i++){for(const k in px)px[k]*=1.005;await scanBoth({b:state.paper,rules:WIDE,feed:m,feedUp:true,paperSafety:true,quotesFor:own.quotes,resting:own.no,tests,shadow});}
   assert.deepEqual(heldMints(state.paper),[A]);assert.deepEqual(heldMints(shadow),[A]);assert.ok(tests.every(t=>heldMints(t.book).includes(A)));
-  assert.ok(TEST_BOOKS.every(t=>t.rules.capMin===11000&&t.rules.timeMs===7200000&&t.rules.exitCap===WIDE.exitCap));assert.equal(booksTable(state,0).rows[0].name,'+8/-8');
+  assert.ok(TEST_BOOKS.every(t=>t.rules.capMin===8000&&t.rules.timeMs===7200000&&t.rules.exitCap===WIDE.exitCap));assert.equal(booksTable(state,0).rows[0].name,'+8/-8');
   px[A]=state.paper.pos.price*.915;await sellPass({b:state.paper,shadow,tests,feed:m,feedUp:true,rules:WIDE,paperSafety:true});assert.deepEqual([heldMints(state.paper),heldMints(shadow)],[[],[]]);assert.ok(tests.every(t=>heldMints(t.book).includes(A)),'they stop later');
 });
 test('A2. the move is made once: your money and trades stay, the accounts it replaces are put away with their trades',()=>{
@@ -58,9 +58,9 @@ test('A7. jupBid asks one question: what a sale of a few dollars of the coin pay
 });
 test('A8. the desk says the sizes the bot really uses, and why a bigger coin is not bought',()=>{
   const b={...S.book(100),rules:WIDE},f={up:true,big:true,mints:31,lastMsgAt:Date.now(),why:()=>'not enough more buyers than sellers'};
-  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$11k–500k range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$11k–500k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
+  const p=picks(b,[row(A)],f);assert.match(p.text,/1 in the \$8k–500k range/);assert.match(p.why,/more buyers than sellers/);assert.match(picks(b,[],f).why,/\$8k–500k/);assert.match(picks({...S.book(100),mode:'live'},[],f).why,/\$8k–15k/);
   b.day=S.day();b.daily=-3;assert.doesNotMatch(picks(b,[row(A)],f).why,/daily limit/);b.daily=-61;assert.match(picks(b,[row(A)],f).why,/daily limit/);
-  assert.match(feedLine(f),/^Feed live: 31 coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,11000);assert.equal(r.scan[0].filter,true);
+  assert.match(feedLine(f),/^Feed live: 31 coins/);assert.match(feedLine({...f,up:false}),/no new buys/);const r=report(b,[row(A)],f);assert.equal(r.rules.capMin,8000);assert.equal(r.scan[0].filter,true);
 });
 test('A9. the worker: the paper account, its copies and every sale use the bigger coins; the real-money parts keep theirs',()=>{
   const r=src('runner.mjs');assert.match(r,/createWide\(\{state,market,book:state\.paper/);assert.match(r,/moveUp\(state/);assert.match(r,/scanBoth\(\{b,rules:WIDE,feed:market/);assert.match(r,/sellPass\(\{b:state\.paper,shadow:state\.rules,[^\n]*feed:market/);

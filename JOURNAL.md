@@ -1,11 +1,11 @@
 # Journal
 
-Every trading test, what was built and what was fixed, from the work of 23 to 25 December 2026 (UTC).
+Every trading test, what was built and what was fixed, from the work of 23 to 26 December 2026 (UTC).
 
 **Read this first**
 
 - No rule here has been shown to make money. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin's price will fall back after a sharp rise over 4 hours, only while Bitcoin is up on the day (tests 27 to 31). On past prices it made about $1 a day with bets of about $61 (1 SOL, a unit of the Solana currency). It may well be luck: it was the best of 9,216 versions tried, part of its recent gain came from the whole market falling, and an earlier version of the idea failed on coins it had never seen (test 26). Such a bet can lose more than an ordinary buy. A practice-money version has been built but is not running yet, because the change (pull request 80) has not been merged.
+- Best lead so far: betting that a coin's price will fall back after a sharp rise over 4 hours, only while Bitcoin is up on the day (tests 27 to 31). On past prices it made about $1 a day with bets of about $61 (1 SOL, a unit of the Solana currency). It may well be luck: it was the best of 9,216 versions tried, part of its recent gain came from the whole market falling, and an earlier version of the idea failed on coins it had never seen (test 26). Such a bet can lose more than an ordinary buy. A practice-money version has been running on the live page since 26 December (pull request 80). It had no finished bets when this was last updated.
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
 - The research scripts and price data were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
 - Failures are listed like everything else, so the same idea is not tried twice by mistake.
@@ -301,6 +301,15 @@ Every trading test, what was built and what was fixed, from the work of 23 to 25
 - **Verdict:** The code picks what was tested
 - **Weak points:** Checks the signals, not live prices or fills
 
+### 32. Small coins: where to find them and what they cost to trade (26 December)
+
+- **Tested:** Which lists show coins of each size, and what buying and selling one straight back costs
+- **Data:** 22 minutes of Jupiter's five popular-coin lists and 15 minutes of the live link of new pump coins, with real price offers
+- **Settings tried:** none (measurement); three trade sizes: $61 (1 SOL), $20 and $5
+- **Result:** Coins with a market cap of $8k-11k on the popular lists: none. On the live link: 5 that passed the number checks. Share of coins that cost 3% or less to get in and out, at $61 / $20 / $5: popular lists $11k-20k 0, 1 and 3 of 5; $20k-60k 1, 1 and 7 of 9; $60k-500k 15, 22 and 23 of 26. Live link $8k-11k 1, 2 and 2 of 5; $11k-20k 0, 1 and 5 of 5; $20k-60k 0, 1 and 1 of 1
+- **Verdict:** Small coins are found on the live link, not on the popular lists. At 1 SOL a trade, almost none under $60k pass the 3% cost rule (2 of 25 here)
+- **Weak points:** Short windows on one night; small groups; offers, not real fills
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -332,10 +341,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 25
 - PR #77 (merged): owner's account on bigger coins, fee double-count fix, faster price checks; 955 main tests; 16 problems from two reviews fixed; 24 of 26 deliberate breaks caught; a 20-minute real run bought 3 and sold 1 at the stop (-12.3%).
 - PR #78 (merged): market cap $11k-500k without a liquidity limit, X check, one agent 'Ghost Dip' with role votes (Buying, Crowd, Risk, Timing, News, Watcher); buy on a +15% jump in 2 minutes, sell +8/-8/5 minutes; 974 tests.
 - PR #79 (merged): 10 SOL practice, 1 SOL a trade, 2 open at once, -1 SOL daily stop; 1001 tests; live page showed $607.79 of $610.
-- PR #80 (not merged when this was written): a pool-fee practice (about $244, 4 SOL: 1 SOL in a calm SOL/USDC pool and 1 SOL in each of 3 coin pools; a coin pool is left when the coin is 20% down or 50% up, among other reasons; the test on past prices failed, test 23) and a practice bet on a fall (z over 6, take 6%, stop 10%, 12 h, 23 coins, 17 of which can be bet on; it failed the wider test, test 26), with a runner fix for price waits and a flaky test fix.
+- PR #80 (merged 26 December): a pool-fee practice (about $244, 4 SOL: 1 SOL in a calm SOL/USDC pool and 1 SOL in each of 3 coin pools; a coin pool is left when the coin is 20% down or 50% up, among other reasons; the test on past prices failed, test 23) and a practice bet on a fall (z over 6, take 6%, stop 10%, 12 h, 23 coins, 17 of which can be bet on; it failed the wider test, test 26), with a runner fix for price waits and a flaky test fix.
 - research/forward-test/ in the repository (README.md, rules.json, pools.json with 298 coins, fetch.py, score.py): the saved three-day test.
 - Then, also in PR #80: a second practice bet on a fall with the new rule, beside the first one, with its own practice money (1 SOL a bet, 2 at once). A full look over the real market took four minutes and gave no errors.
 - This journal.
+- 26 December: the practice account scans coins from $8k (it was $11k). It also takes busy new coins from the live link of new pump coins, never one whose creator has sold. A coin that twice in a row costs over 3% to get in and out is priced again only after a minute. The trade size stays 1 SOL, so most small coins are still not bought.
 
 ## Faults found and fixed
 
@@ -358,9 +368,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 25
 - Real review findings on the bigger-coin and one-agent changes: 16 problems (PR #77), then 8 and 10 (PR #78), including a way the X check could block all buying.
 - A fault that could have opened the real-money lock was found in unmerged code and fixed.
 - Pool and fall practice faults found by review rounds (6 + 6 + 8 + 1): a pool written off after a data gap; 100% fee share when liquidity was missing; a bet settled wrongly after a long stop; made-up gain from a drained pool; calm-pool fee undercount (fixed in PR #80).
-- A flaky test (V11, caused by clock slots) that also failed on the main branch (fixed in PR #80, not merged).
+- A flaky test (V11, caused by clock slots) that also failed on the main branch (fixed in PR #80).
 - Research data faults handled: a look-ahead bug in the first search pass (discarded); price jumps of up to about 2500x in the small-coin recordings (test 17); one coin with a broken price, jumping 3x back and forth 261 times, had inflated two results to +29.8% and +37.4% (test 20).
 - In the second fall practice, found before it was pushed: a missing bracket would have broken the whole page; two failed Bitcoin price reads in a row would have dropped every bet for that hour; coins with a quiet day were skipped although the tested rule includes them; the card could say it watched 0 coins just after a restart.
+
+- In the $8k change, found before it was pushed: a coin whose creator had sold could be bought; one unlucky price check could hide a coin for a minute just as it jumped; the page still said the practice account did not use the new-coin list.
 
 ## Not done, or not checked
 
@@ -370,11 +382,11 @@ Every trading test, what was built and what was fixed, from the work of 23 to 25
 - The AI votes and the X check were never tried with a real AI key during this work.
 - The signed-in Desk was never looked at during this work.
 - Price delay on the live server is unknown; lateness was measured only on the test machine.
-- PR #80 is still open and not merged.
-- The pool practice was not checked over several days; whether the live server can reach the futures price site was not checked.
+- The change to scan from $8k has not yet run on the live server.
+- The pool practice was not checked over several days.
 - The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries.
 - The FOMO site's trader data could not be read without a login.
 - Not changed: the green line under the demo balance is always green.
 - Visitors can read why a coin was sold if trades are shown (noted around PR #78).
-- Neither fall practice is on the live server yet (pull request 80 was not merged when this was written), and the new rule has no result from new data.
+- The fall practices run on the live server since 26 December and it can reach the futures price list. Whether its hourly price reads work cannot be seen from outside, and the new rule has no result from new data.
