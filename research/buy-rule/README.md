@@ -7,3 +7,9 @@ minute that has a trade, if within 2 minutes; one trade a coin at a time; after 
 2.55%+. Size: $5k-8k, $8k-60k, $60k-1M, all. Age: any, 30 minutes+, 2 hours+. Sale: +8/-8% 5 min, +16/-8% 5 min, +30/-15% 15 min, +50/-20% 30 min, +100/-30% 60 min.
 **How:** on half A the mix with the best average and at least 60 trades is picked. It is scored once on half B, and so is the owner's rule with the sale of today (+8/-8%, 5 min, all sizes).
 **PASS on half B:** 50 trades or more, average above 0 after costs, above 0 without the best 3 trades. A pass on one day must then hold on the coins recorded since 20:53 UTC.
+
+**First result:** picked on half A: a new high of 30 minutes at $5k to $8k, sold at +50/-20% or after 30 minutes. Half B: 78 trades, +3.62% each, +1.98% without the best 3: a pass.
+The owner's 2.55% rule: 941 trades, -5.98% each. The rule of today: 662 trades, -6.51% each.
+**Doubt, written at 21:09 UTC before the next checks:** a coin is in this data because somebody called it, often after it rose. The coins that died at $5k to $8k are missing. So:
+(1) the same rule, buying only after the first callout of the coin; (2) the same rule on the coins recorded since 20:53 UTC while they were young, dead ones too, buying only after the
+minute each was recorded. Both must have 50 trades, an average above 0 and above 0 without the best 3. If either fails, the rule fails. Nothing else is tried on the recorded coins here.
