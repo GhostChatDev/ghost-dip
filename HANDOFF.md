@@ -86,7 +86,7 @@ On 2025 and 2026, years it was not picked on: 275 bets, 73% won, +1.24% a bet af
 
 ## Next steps, in this order
 
-1. Pull request 81 is merged. Look at the live page: it must load, and the practices must go on. The new card first reads the list of 947 coins and all days since 1 December: about an hour and a half.
+1. Done: on 26 December at 14:48 UTC the live page loaded and all five practices were running (new-coin card: 947 coins, read through 25 December). Still to look at, signed in: the SCANNER card, because no small-coin trade had happened since 05:09 UTC.
 2. Ask the owner whether to stop the two older bets on a fall: both failed their big tests (26 and 40).
 3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat. The second session is set to run it at 18:49 UTC and write it in.
 4. Ask the owner about TP1 and TP2 in the main practice account. It is **not** there: that account sells through `exitReason` in `strategy.mjs`, which real money uses too, and its finished trades count for the lock on real money. On small coins two targets lost as well (test 37), so it would not make it profitable.
@@ -106,9 +106,11 @@ Both ideas that were not tested yet have now failed: collecting the funding with
 - A high share of wins says nothing by itself. Look at the average after costs, and at it without the best trades.
 - From this workspace only the REST part of the GitHub API works (`gh api repos/...`).
 - What a visitor sees: `curl -X POST -H 'content-type: application/json' -d '{}' https://ghost-dip-desk.onrender.com/status`
+- The owner's Default cloud environment now allows `ghost-dip-desk.onrender.com`, `ghostchatdev.github.io` and `api.geckoterminal.com`.
+- The browser checks import Playwright; here it was linked at `/opt/ghost-check/node_modules/playwright` from `/opt/node-tools/node_modules/playwright`.
 
 ## Not checked
 
 - The live page as the signed-in owner. Real money was never used. No AI key was used in these tests.
-- The new-coin practice on the live server (it was run here on the real files: 947 coins, 25 days, no error).
+- Bets of the new-coin practice on the live server: its card has read the list, but has finished one bet only.
 - 14 of the 50 published claims could not be opened.

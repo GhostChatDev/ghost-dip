@@ -516,7 +516,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - 26 December: the practice account scans coins from $8k (it was $11k). It also takes busy new coins from the live link of new pump coins, never one whose creator has sold. A coin that twice in a row costs over 3% to get in and out is priced again only after a minute. The trade size stays 1 SOL, so most small coins are still not bought.
 
 - 26 December, the owner's rule "add tp1 and tp2": (1) a new practice, `newcoins.mjs`, with a card of its own: the bet of test 44 with 1 SOL a bet, half out at 5% down (TP1), then the stop at the entry price, the rest at 20% down (TP2). It reads Binance's public day files, so it runs a day behind and a stop loses nothing. (2) The coin pools: half out when the coin is 25% up (TP1), the rest at 50% up (TP2) or when it is back at the price it began with. Practice money only. The main practice account still sells everything at +8% or -8%: its selling code is shared with the real-money part, which the owner does not want touched.
-- 26 December, a second session, after pull request 81 was merged: tests 48 and 49 and their scripts. Nothing in the bot or the page changed.
+- 26 December, a second session, after pull request 81 was merged: tests 48 and 49 and their scripts. Nothing in the bot or the page changed. At 14:48 UTC the live page loaded at phone width with no script error and all five practices running; the new-coin card had read 947 coins through 25 December; the value line had a point every five minutes for 24 hours. No small-coin trade since 05:09 UTC.
 
 ## Faults found and fixed
 
@@ -558,7 +558,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - The AI votes and the X check were never tried with a real AI key during this work.
 - The signed-in Desk was never looked at during this work.
 - Price delay on the live server is unknown; lateness was measured only on the test machine.
-- The change to scan from $8k has not yet run on the live server.
+- The change to scan from $8k is on the live server since 26 December 12:51 UTC. Whether its scan finds coins shows only on the signed-in page, which was not looked at.
 - The pool practice was not checked over several days.
 - The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
