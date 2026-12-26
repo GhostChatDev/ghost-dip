@@ -13,3 +13,6 @@ The owner's 2.55% rule: 941 trades, -5.98% each. The rule of today: 662 trades, 
 **Doubt, written at 21:09 UTC before the next checks:** a coin is in this data because somebody called it, often after it rose. The coins that died at $5k to $8k are missing. So:
 (1) the same rule, buying only after the first callout of the coin; (2) the same rule on the coins recorded since 20:53 UTC while they were young, dead ones too, buying only after the
 minute each was recorded. Both must have 50 trades, an average above 0 and above 0 without the best 3. If either fails, the rule fails. Nothing else is tried on the recorded coins here.
+
+**Check 1, only after the first callout:** 88 trades, +0.62% each, but -0.93% without the best 3. **The rule fails.** The good first result came partly from hindsight in the data.
+The owner's 2.55% rule on all coins: 1,580 trades, -5.74% each. The rule of today: 1,086 trades, -6.42% each. Check 2 is still run on the recorded coins, only to learn from it.
