@@ -4,10 +4,12 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 **Read this first**
 
-- No rule here has been shown to make money. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin's price will fall back after a sharp rise over 4 hours, only while Bitcoin is up on the day (tests 27 to 31). On past prices it made about $1 a day with bets of about $61 (1 SOL, a unit of the Solana currency). It may well be luck: it was the best of 9,216 versions tried, part of its recent gain came from the whole market falling, and an earlier version of the idea failed on coins it had never seen (test 26). Such a bet can lose more than an ordinary buy. A practice-money version has been running on the live page since 26 December (pull request 80). It had no finished bets when this was last updated.
+- No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
+- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (test 44). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs: about 75 cents on a $61 bet, about 12 bets a month. The worst bets lost half of what was put in.
+- The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). Its practice version still runs on the live page.
+- Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - No result here comes from a real trade. The numbers come from past prices, live price quotes, made-up test markets, practice money and published summaries. No real order was placed during this work.
-- The research scripts and price data were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
+- The scripts of tests 33 to 46 are in `research/jump-test`. Those of the earlier tests, and all price data, were kept outside this repository, in a temporary work folder, so they can be lost. The numbers were copied from the test outputs and were not run again for this journal.
 - Failures are listed like everything else, so the same idea is not tried twice by mistake.
 - When a new test is run, add it at the end of "Trading tests" with its pass mark written down before the run.
 
@@ -310,6 +312,120 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** Small coins are found on the live link, not on the popular lists. At 1 SOL a trade, almost none under $60k pass the 3% cost rule (2 of 25 here)
 - **Weak points:** Short windows on one night; small groups; offers, not real fills
 
+### 33. What the two pool wins of 26 December were
+
+- **Tested:** Where the +$12.60 and +$12.76 of the live pool practice came from
+- **Data:** The live page at 10:31 UTC, prices from Jupiter and DEX Screener
+- **Settings tried:** none (measurement)
+- **Result:** The pools stood at $251.84 of $244 after 10 hours. Fees brought $0.44, coin prices +$13.90, costs -$6.50. Two coins rose 56% and 54% (+$12.60, +$12.76), one fell 20% (-$8.54). The +$12.60 coin fell about 77% in the 6 hours after the sale
+- **Verdict:** The wins came from two coins going up, not from pool fees; selling at +50% saved them
+- **Weak points:** Three finished pools
+
+### 34. A fair list of small coins, the dead ones too
+
+- **Tested:** What becomes of new pump.fun coins once they were worth $77k (the least a coin needs for the pool rule)
+- **Data:** 11,710 coins born 11 November to 26 December that finished the launch curve, found by name search sorted by birth only; 1,753 of them once reached $77k
+- **Settings tried:** none (measurement)
+- **Result:** 1,661 of the 1,753 (95%) are now under $10k, 21 are still over $77k. Only 124 (7%) had their top more than 24 hours after birth
+- **Verdict:** Nearly every coin on a "hot" list dies within days. Lists of coins that are still traded hide this
+- **Weak points:** Coins whose names the search words did not hit are missing
+
+### 35. Buying a small coin at any normal moment, and the live pool rule, on that fair list
+
+- **Tested:** How often a coin rises 50% before it falls 20%, and what that makes with 1 SOL
+- **Data:** 5-minute prices of the first 711 coins of the list in random order; moments before 17 December when the coin was worth $60k-600k, at least 1 hour old and traded; 326 coin-days on 175 coins
+- **Settings tried:** 12 ways of selling
+- **Result:** +50% before -20%: 19% of the time, -$10.34 a trade ($61 in). +25%/-20%: 33%, -$8.33. +15%/-30%: 46%, -$8.12. +100%/-30%: 14%, -$14.17. No way of selling made money. Moments like the pool rule's (a day old and more): the target came first 18% of the time, a pool share lost $4.79, the coin itself $7.82 (careful fills). On last week's saved prices of 281 pools the pool rule had 2 wins and 6 losses
+- **Verdict:** Two wins out of three, as on the live page, was luck. The rule needs about 40% wins to break even
+- **Weak points:** 5-minute prices; costs worked out from pool size, not real offers
+
+### 36. Which signs tell beforehand that a coin will rise?
+
+- **Tested:** 33 signs that can be seen at the moment of buying (age, size, trading in the last 15 minutes to 24 hours, price change over 5 minutes to 24 hours, distance from the top, how wild the price is, how the other coins do), alone, in pairs and in threes
+- **Data:** The fair list: picked on moments before 17 December, scored once on 17 to 26 December (77 coins)
+- **Settings tried:** about 37 million (268,000 sets of signs, 138 ways of selling); 3 frozen
+- **Pass mark set before:** At least 40 trades on 30 coins and 7 days; average above 0, also without the 3 best; better than random moments in 98% of 1,000 tries; still above 0 with careful fills
+- **Result:** On the picking days only 18 of 94,395 sets of one or two signs were above 0 without their 3 best trades. Scored: S1 23 trades, 87% won, average -$0.03, worst -$46; S2 19 trades, 68% won, -$0.75; S3 38 trades, 66% won, -$2.32. With careful fills -$4.40, -$7.80 and -$8.08
+- **Verdict:** FAIL, all three. Winning 87% of the time still made nothing: one loss ate about eight wins
+- **Weak points:** 707 of the 1,753 coins were in when it was scored; few trades
+
+### 37. TP1 and TP2 on small coins
+
+- **Tested:** The owner's rule: half sold at TP1, the stop of the rest to the entry price, the rest sold at TP2, against one target
+- **Data:** 290 trades on 175 coins of the fair list before 17 December, careful fills
+- **Settings tried:** 9
+- **Result:** One target +50%: 21% won, -$12.55 a trade. TP1 +25%, TP2 +50%: 29%, -$11.81. TP1 +15%, TP2 +50%: 33%, -$11.19. TP1 +15%, TP2 +30%, stop -30%: 42%, -$10.98. TP2 at +100% or +200%: 17% to 26%, -$12.60 to -$15.46
+- **Verdict:** Two targets win more often and lose a little less, but they do not turn a losing buy into a winning one. TP2 far away makes it worse
+- **Weak points:** No scoring days were used for this one
+
+### 38. What real people made
+
+- **Tested:** Wallets picked blindly from trades of coins worth $20k-2M, robots left out, every trade of 14 days read from the chain
+- **Data:** 835 wallets looked at, 265 trade like a person, 9 read before time ran out, 8 of them bought 3 or more small coins (184 coins)
+- **Settings tried:** none (measurement)
+- **Result:** 2 of 8 ended ahead. $13,510 put in, $0.90 came back per $1. 18% of the coins made money. Of coins held over a day none did
+- **Verdict:** In line with published counts (test 45)
+- **Weak points:** 8 people
+
+### 39. The popular coins of 25 December, a day later
+
+- **Tested:** What became of the coins the bot sees on the popular lists, and which count told it beforehand
+- **Data:** 680 hourly moments of 305 coins worth $60k-600k, recorded on 25 December with buyers and holders, looked up again about 22 hours later
+- **Settings tried:** none (measurement); 11 counts
+- **Result:** 28% were up, 5% were up 50% or more; the middle coin was down 6%. The third with the most traders in the last hour did worst: -17% on average against +1% for the others. Number of holders and top holders told nothing
+- **Verdict:** A crowd is a reason to stay away, not to buy
+- **Weak points:** One day, a holiday
+
+### 40. The second fall bet (test 27) on six years it had never seen
+
+- **Tested:** The rule exactly as it runs on the live page: a 4-hour jump of over 4 times the usual while Bitcoin is up on the day, out at 6% down, 15% up or 12 hours
+- **Data:** Hourly prices and real funding of all 933 coins Binance ever listed as a future, also those taken off, to 31 May 2026
+- **Settings tried:** 1 frozen rule
+- **Pass mark set before:** Average above 0, also without the best 1%; above 0 in more than half of the years; better than another coin at the same hours in 98% of 1,000 tries; still above 0 at 0.3% cost
+- **Result:** 5,229 bets, 63% won, -0.37% a bet. Every year from 2020 to 2026 was below 0. Another coin at the same hours: -0.12%. On last week's coins and months the same code gives +0.75% a bet, so the code agrees with test 27; the years before do not
+- **Verdict:** FAILED all four. The good result of tests 27 to 30 was a lucky stretch
+- **Weak points:** Another exchange than the one the practice reads
+
+### 41. Jump to the strongest coin and move on
+
+- **Tested:** The owner's idea: hold the 1, 2 or 5 coins that lead by price change or by trading over the last 1 to 168 hours, look again every 1 to 168 hours
+- **Data:** The same futures prices; picked before 2025, scored once on 2025 and 2026
+- **Settings tried:** 378, each from up to 12 starting hours; 1 frozen
+- **Pass mark set before:** Average per hold above 0 after costs, also without the best 1%, and better than random coins at the same times in 98% of 1,000 tries
+- **Result:** Moving every hour to the coin that rose most in the last hour lost in both parts (-0.12% a move). Picked: every 24 hours the 2 coins that rose most over 7 days. Before 2025 +0.85% a day; 2025-2026 +1.50% a day, 42% won, better than random in all 1,000 tries, but -0.60% without the best 1%
+- **Verdict:** FAILED one of three marks. Slow jumping has something in it, but it lives on a few giant winners, wins less than half the time and was below 0 in the last two quarters
+- **Weak points:** At full size the swings would eat the account; fixed small stakes only
+
+### 42. A better fall bet
+
+- **Tested:** Jump length, jump size, Bitcoin condition, target, stop and time
+- **Data:** The same; picked before 2025, scored once on 2025 and 2026
+- **Settings tried:** 28,250; 2 frozen
+- **Pass mark set before:** As test 40, by quarter instead of by year
+- **Result:** B3a (12 times the usual in 1 hour, Bitcoin up, 20% down, no stop, 24 hours): 480 bets, 69% won, -0.63%, worst bet -397%. B3b (the same with a 15% stop): 566 bets, 57% won, +0.50% (+0.29% without the best 1%), 5 of 8 quarters above 0, better than another coin in 99.7% of tries, +0.30% at 0.3% cost
+- **Verdict:** B3a FAILED. B3b PASSED, but weakly: the 90% range of its average is -0.5% to +1.4%
+- **Weak points:** No stop means a bet can lose several times what was put in
+
+### 43. Buy a big fall
+
+- **Tested:** The mirror of test 42: buy after a fall
+- **Data:** The same
+- **Settings tried:** 25,000; 2 frozen
+- **Pass mark set before:** As test 42
+- **Result:** B5a (8 times the usual in 4 hours, +6%, no stop, 4 hours): 388 bets, 62% won, -0.42%. B5b (2 times the usual in 1 hour, Bitcoin down, +10%, -30%, 7 days): 328 bets, 59% won, +0.10%, -0.07% without the best 1%
+- **Verdict:** FAILED, both
+- **Weak points:** None that would change the verdict
+
+### 44. Bet against new coins, with TP1 and TP2
+
+- **Tested:** Betting on the fall of a coin 1 to 30 days after it was first listed, for 1 to 60 days
+- **Data:** The same; 396 coins listed before 2025 to pick, 537 listed in 2025 and 2026 to score
+- **Settings tried:** 4,500 with one target, 10,800 with TP1 and TP2; 2 frozen
+- **Pass mark set before:** As test 42 (the other coin is any coin with $1M a day at the same hour, sold the same way)
+- **Result:** B6a (1 day after listing, Bitcoin up over 7 days, 20% down, stop 15%, 7 days): 217 bets, 53% won, +2.13%, but better than another coin in only 87.7% of tries. **B6b (30 days after listing, price lower than 3 hours after listing: half out at 5% down (TP1), then the stop goes to the entry price, the rest out at 20% down (TP2), stop 50% up, 3 days): 275 bets on 275 coins, 73% won, +1.24% a bet (+1.11% without the best 1%), 6 of 8 quarters above 0, better than another coin in 98.4% of tries, +1.04% at 0.3% cost.** Wins +5.0% on average, losses -8.8%, worst -50%. 17 of 23 months above 0. 90% range of the average: +0.3% to +2.1%. About 12 bets a month
+- **Verdict:** B6a FAILED one mark. B6b PASSED all four: the best lead so far, and it wins most of the time
+- **Weak points:** 1 of 6 rules scored that day, so some luck is likely; small margin above another coin; the worst bets lost half the stake
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -376,7 +492,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 ## Not done, or not checked
 
-- No tested rule was shown to be profitable; the dollar goal ($100 in 4 hours, earlier 1 hour) was not reached.
+- The dollar goal ($100 in 4 hours, earlier 1 hour) was not reached. One rule passed its marks on past prices (test 44); it has no result from new data yet.
 - The 200-closed-trades mark needed before real money was not reached; the real-money lock stays closed.
 - Real money was never tested with a real order or wallet.
 - The AI votes and the X check were never tried with a real AI key during this work.
