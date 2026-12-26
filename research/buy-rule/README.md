@@ -25,3 +25,9 @@ without the best 3. Then it must also hold on the coins recorded since 20:53 UTC
 
 **Result: FAILED.** Without hindsight 529 trades, -8.44% each, 24% up, -8.75% without the best 3: 79 reached +50%, 292 were stopped at -20%, 158 ended after the hour. Bought at any minute, the
 same coins lost -7.50%, so the new high did not help. Both $10k to $30k (-8.55%) and $30k to $100k (-8.26%) lost.
+
+## The owner's second candidate, written 21:20 UTC before it was run
+
+Buy 3 SOL ($183) of a coin of $10k to $50k when a minute closes above the highest price of the 30 minutes before it. No sale was named: +50%, -20% or 1 hour counts (the sale of the first
+candidate); +8/-8% in 5 minutes is shown beside it. Same data, costs, checks and pass mark, without hindsight. 3 SOL moves a small coin's price more than 1 SOL: that extra is estimated from
+the pump.fun curve, 2 x 2 SOL / the SOL in the curve, about 5.5% at $10k and 2.5% at $50k at most, and shown apart.
