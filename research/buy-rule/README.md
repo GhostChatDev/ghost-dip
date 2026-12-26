@@ -31,3 +31,6 @@ same coins lost -7.50%, so the new high did not help. Both $10k to $30k (-8.55%)
 Buy 3 SOL ($183) of a coin of $10k to $50k when a minute closes above the highest price of the 30 minutes before it. No sale was named: +50%, -20% or 1 hour counts (the sale of the first
 candidate); +8/-8% in 5 minutes is shown beside it. Same data, costs, checks and pass mark, without hindsight. 3 SOL moves a small coin's price more than 1 SOL: that extra is estimated from
 the pump.fun curve, 2 x 2 SOL / the SOL in the curve, about 5.5% at $10k and 2.5% at $50k at most, and shown apart.
+
+**Result: FAILED.** +50/-20% in an hour: 373 trades, -8.51% each, 25% up, -8.94% without the best 3 (62 targets, 221 stops, 90 by time). +8/-8% in 5 minutes: 467 trades, -6.64% each. With the
+estimated extra cost of 3 SOL (about 4.1%): -12.6% and -10.7% a trade, about $23 and $20 lost on each $183 buy. Bought at any minute the same coins lost -9.07% and -6.77%: no clear gain from the high.
