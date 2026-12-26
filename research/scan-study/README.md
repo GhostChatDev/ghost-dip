@@ -14,3 +14,11 @@ earlier searches of today, so a pass here alone is not enough.
 
 **4. The full scan.** `scanlog.py` saves from now on, every minute, what GMGN shows of each young pump.fun coin: buys, sells, holders, top 10 share, bundled and insider wallets, callouts. With
 the prices that follow, the same method is used on those numbers later. That test gets its own pass mark before it is run.
+
+## Results
+
+**Math:** +8/-8% in 5 minutes: a fair coin would win 50%, 81% is needed after costs, 30% was reached. +16/-8: 33, 54, 21. +30/-15: 33, 44, 20. +50/-20: 29, 36, 14. +100/-30: 23, 27, 7. The
+coins do worse than a fair coin at every sale, so no choice of target and stop can make them pay: the entry is at fault.
+**Numbers (half A, +30/-15%):** no fifth of any number was above 0. Least bad: big coins (-2.7%), little volume for the size (-3.4%), calm prices (-3.9%), old coins (-5.6%). Worst: the
+fastest rises (-11.6%), the most volume (-12.2%), the jumpiest (-12.3%). So a sudden jump, the rule of today, is among the worst moments to buy.
+**The rule:** half A, left-out coins: 151 trades, -3.45%. **Half B, once: 71 trades, -4.78% each, -5.21% without the best 3. FAILED.** (Any minute: -5.85%.)
