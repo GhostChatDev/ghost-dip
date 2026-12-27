@@ -29,3 +29,15 @@ hour +0.22%, better than that in 99.5% of tries. Going with a volume jump upward
 3. **Not one lucky corner:** 10 and 15 and 30 times the trading, 2 and 5% down, other sales nearby. At least three quarters of these neighbours must be above 0. One coin or one month may not carry it.
 4. **As an account:** 2.5, 5, 10 or 20% of it a bet, at most 100% in use. The largest whose deepest fall before 2025 is within 20% is picked, then shown on 2025-2026.
 5. **New days:** 1 to 26 December 2026, never read for this rule. About 80 bets are too few to prove anything; the result is shown whatever it is.
+
+## Results of the checks
+
+1. Second version: the same 838 and 1,974 bets, the same averages. 2. **Not sturdy: one hour later -0.24% a bet**, two hours later -0.08%; stops 0.5% worse +0.21%, 1% worse -0.09%; one hour later
+with stops 0.5% worse -0.57%. 3. All 11 neighbours above 0 (+0.24% to +0.90%); without the 5 best coins and without the best month still far above 0; 17 of 23 months above 0.
+4. 20% a bet was picked (deepest fall 18% before 2025) and fell 30% on 2025-2026: **over its limit.** 10% a bet: +119% in 23 months, deepest fall 16%.
+
+## How fast must it be? Written 12:14 UTC, before any minute price was read
+
+The gain sits in the first hour. With 1-minute prices of the hour of entry (2025-2026), the same bets are entered 1, 2, 5, 10, 15 and 30 minutes after the hour closed, at the opening price of that
+minute; within the first hour the minutes decide what came first, after it the hours as before. **It can be used live only if** entering 2 minutes late with stops 0.5% worse stays above 0, also
+without the best 1%. Then December (1 to 26, new days) is shown at 0 and 2 minutes, with the average funding of 2025-2026, as those files are not out yet.
