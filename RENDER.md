@@ -37,7 +37,7 @@ Ghost Dip is one agent with one practice account (paper only). It buys coins wit
 
 The callout practice stands apart from it: practice accounts that buy coins people call out on GMGN, and one that buys uncalled coins to compare. It starts when `GMGN_API_KEY` is set in the Render dashboard. Make that key on GMGN with trading switched off. Practice money only.
 
-**New small-coin buys are switched off** since 26 December 2026 (`SMALL_BUYS` is `off` in `render.yaml`), because every rule tested on real prices lost money. Coins it still holds are sold by the rules. To switch the buying on again: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `on`, save.
+**New small-coin buys are on** (`SMALL_BUYS` is `on` in `render.yaml`) since 27 December 2026, by the owner's choice, to watch them with practice money. Every rule tested on real prices lost money, so expect losses. To switch the buying off: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `off`, save. Coins it still holds are then sold by the rules.
 
 Three parts work together in it, each a quick AI with one job. They see numbers only:
 - The Trader alone decides if a coin is bought. Its no is a no. It looks at every open trade each 5 seconds, and its SELL sells.
