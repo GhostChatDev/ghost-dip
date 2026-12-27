@@ -15,3 +15,17 @@ next hour. One bet a coin at a time. Cost 0.2% there and back, plus funding. No 
 **PASS, all:** 1. 200 bets or more. 2. average above 0 after costs. 3. above 0 without the best 1%. 4. above 0 at 0.3% cost. 5. above 0 in more than half of the quarters. 6. better than another
 coin at the same hour, same side, same sale, in 98% of 1,000 tries.
 **Not clean:** 2025-2026 was scored for other rules before. With 288 tries the best one on the old years is partly luck; only the later years count.
+
+## Result: PASSED all six marks
+
+Picked on the old years: **an hour with 20 times the usual trading in which the price fell 3% or more -> bet that it goes on falling, +10/-5%, 72 hours** (838 bets, +0.78%, 2.5 times the noise).
+January 2025 to November 2026, once: **1,974 bets, 41% won, +0.51% each after costs**, +0.42% without the best 1%, +0.41% at 0.3% cost, 7 of 8 quarters above 0, another coin at the same
+hour +0.22%, better than that in 99.5% of tries. Going with a volume jump upwards was not among the best; betting against it was.
+
+## Trying to break it. Written 12:14 UTC, before these checks were run
+
+1. **A second version**, plain loops over the raw files of each coin, not the tables. It must give the same bets within 2% and the same average within 0.05%.
+2. **Harder conditions on 2025-2026:** one or two hours later; stops filled 0.5% and 1% worse; cost 0.5%. It counts as sturdy if it stays above 0 one hour later and with stops 0.5% worse, together.
+3. **Not one lucky corner:** 10 and 15 and 30 times the trading, 2 and 5% down, other sales nearby. At least three quarters of these neighbours must be above 0. One coin or one month may not carry it.
+4. **As an account:** 2.5, 5, 10 or 20% of it a bet, at most 100% in use. The largest whose deepest fall before 2025 is within 20% is picked, then shown on 2025-2026.
+5. **New days:** 1 to 26 December 2026, never read for this rule. About 80 bets are too few to prove anything; the result is shown whatever it is.
