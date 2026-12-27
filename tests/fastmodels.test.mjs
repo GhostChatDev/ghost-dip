@@ -71,6 +71,6 @@ test('W1. switched off: no question to a model about a new coin, held coins are 
 });
 test('W2. the worker: SMALL_BUYS=off stops new buys of every small-coin book, asks for no price of a new coin, and says so; sales go on',()=>{
   const r=src('runner.mjs');assert.match(r,/const smallOff=env\.SMALL_BUYS==='off'/);assert.match(r,/canBuy:canBuy&&!smallOff,/);assert.match(r,/seek:\(\)=>!smallOff&&heldMints/);assert.match(r,/createBrain\(\{state,market,buys:\(\)=>!smallOff,/);assert.match(r,/small:!smallOff/);
-  assert.match(src('render.yaml'),/- key: SMALL_BUYS\s+value: "on"/);assert.match(src('deskpage.mjs'),/s\.small===false/);for(const f of ['usdcbot.mjs','lock.mjs','wallet.mjs'])assert.doesNotMatch(src(f),/SMALL_BUYS|smallOff/);
+  assert.match(src('render.yaml'),/- key: SMALL_BUYS\s+value: "off"/);assert.match(src('deskpage.mjs'),/s\.small===false/);for(const f of ['usdcbot.mjs','lock.mjs','wallet.mjs'])assert.doesNotMatch(src(f),/SMALL_BUYS|smallOff/);
   const say='Small-coin buying is off';assert.match(plainStatus({running:true,message:say}),/switched off until a rule passes its test/);
 });

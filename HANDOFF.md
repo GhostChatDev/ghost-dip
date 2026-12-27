@@ -58,6 +58,8 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 21. **26 December:** new small-coin buys are off (`SMALL_BUYS`) until a rule passes its test. Before testing a rule on called coins, buy only after the first callout: else the data knows the future.
 22. **27 December:** the owner switched new small-coin buys **on** again, in practice only, knowing the tested rules lost. Judge them by the pass mark in `JOURNAL.md` ("Small buys switched on again").
 23. **27 December:** ideas from open-source bots are tested on our own coins first (test 55). Their code is GPL: take ideas, copy nothing. The pause after 3 stops is in; trailing stops and adding money to losers are not.
+24. **27 December:** the owner aims at $10,000 a month. Say plainly what it needs (top of `JOURNAL.md`). A rule on hourly prices must also be tested entered 1, 2 and 5 minutes late (test 58) before it is called usable.
+25. **27 December:** leverage was tested (test 59): everything at 10x went to zero. The owner chose 2x on the new-coin fall bet, a tenth of the account a bet (`NEWC2`), a live practice of the volume crash (`crash.mjs`), and small-coin buys off. Judge both by their pass marks in `JOURNAL.md`.
 
 ## What the owner wants
 

@@ -14,10 +14,13 @@ const pools=p=>({...pick(p,['start','value','net','fees','price','costs','since'
 const falls=f=>({...pick(f,['since','stake','running','coins','can','n','wins','net','avg','avgWo3','other','need','verdict','skipped','void']),...(f.off?{off:true}:{}),open:list(f.open).map(x=>pick(x,['coin','at','src','waiting','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','src','net','pct']))});
 
 // The new-coin practice (newcoins.mjs): its numbers, its bets and the coins whose day comes next.
-const newcoins=f=>({...pick(f,['since','stake','running','day','coins','n','wins','net','tp1','tp2','avg','avgWo3','other','need','verdict']),next:list(f.next).map(x=>pick(x,['coin','at'])),open:list(f.open).map(x=>pick(x,['coin','at','half','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','half','net','pct']))});
+const newcoins=f=>({...pick(f,['since','stake','lev','running','day','coins','n','wins','net','tp1','tp2','avg','avgWo3','other','need','verdict']),next:list(f.next).map(x=>pick(x,['coin','at'])),open:list(f.open).map(x=>pick(x,['coin','at','half','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','half','net','pct']))});
 
 // The callout practice (callouts.mjs): its accounts and its last trades.
 const callouts=f=>({...pick(f,['why','running','since','listening','calls','coins','need','days','stake']),rows:list(f.rows).map(x=>pick(x,['id','name','closed','wins','avg','avgWo3','net','open','verdict'])),done:list(f.done).map(x=>pick(x,['who','mint','out','net','pct','why']))});
+
+// The volume-crash practice (crash.mjs).
+const crash=f=>({...pick(f,['since','account','stake','running','n','wins','net','avg','avgWo3','need','missed','skipped','late','verdict']),open:list(f.open).map(x=>pick(x,['coin','at','late','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','late','net','pct']))});
 
 export function watchView(s,{wallet=null}={}){
   if(!s)return null;
@@ -33,7 +36,7 @@ export function watchView(s,{wallet=null}={}){
   if(s.mode!=='paper')return null;
   const coins=list(s.positions).map(p=>({...pick(p,['mint','time','cost','price','move','open']),...(p.half?{half:true}:{})})); // half: taken at TP1
   return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
-    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),...(s.newcoins?{newcoins:newcoins(s.newcoins)}:{}),...(s.callouts?{callouts:callouts(s.callouts)}:{}),
+    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),...(s.newcoins?{newcoins:newcoins(s.newcoins)}:{}),...(s.crash?{crash:crash(s.crash)}:{}),...(s.callouts?{callouts:callouts(s.callouts)}:{}),
     say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};
 }
 // The value line of the paper account, without its trades and without the real-money bot.
