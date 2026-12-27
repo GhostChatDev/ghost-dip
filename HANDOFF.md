@@ -57,6 +57,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 20. **26 December:** only three quick models in the practice (`voters.mjs`): Trader (decides alone, buy and sell), Advisor (a decisions model, stands in), Reviewer (lessons, plan). No Grok, no X. Test a model before building it in.
 21. **26 December:** new small-coin buys are off (`SMALL_BUYS`) until a rule passes its test. Before testing a rule on called coins, buy only after the first callout: else the data knows the future.
 22. **27 December:** the owner switched new small-coin buys **on** again, in practice only, knowing the tested rules lost. Judge them by the pass mark in `JOURNAL.md` ("Small buys switched on again").
+23. **27 December:** ideas from open-source bots are tested on our own coins first (test 55). Their code is GPL: take ideas, copy nothing. The pause after 3 stops is in; trailing stops and adding money to losers are not.
 
 ## What the owner wants
 

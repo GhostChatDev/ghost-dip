@@ -531,6 +531,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** NOT JUDGED (too few trades), and nothing speaks for it
 - **Weak points:** Four hours of one night; coins GMGN showed with 60 trades and $4k or more
 
+### 55. Ideas from open-source trading bots
+
+- **Tested:** Read freqtrade and NostalgiaForInfinity, wrote their ideas anew: shrinking targets, trailing stops, adding money to losing trades, a pause after stops, a look-ahead check. `research/github-ideas`
+- **Data:** 446 called coins to pick, 728 coins recorded while young to score
+- **Settings tried:** 2 entries with 5 sales picked from, plus grinding and the pause
+- **Pass mark set before:** A sale: above 0 after costs, also without the best 3. The pause: loses less money in all
+- **Result:** Best: trailing stop 5% under the peak after +8%: -1.95% a trade against -6.47% for today's sale, and about no better once stops fill 8% worse. Grinding wins 77% of trades and loses 27% a trade. Pause after 3 stops: -$122 against -$1,078. No look-ahead fault
+- **Verdict:** No sale passes. The pause met its mark and was built into the practice account
+- **Weak points:** 1-minute candles; two days; neither project publishes a checked live record
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -574,6 +584,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - 26 December, later, the owner: "dont block the buy on that. Thats the signal to buy". In the practice account a price that rose no longer blocks a buy (since the vote, while buying, or in the price offer). The buy pays the newest price. A falling price and a cost over 3% still block. Real money is unchanged; the owner's wish for later is a quick double check, then buy. Not tested on past prices.
 - 26 December, evening, the owner's choices in chat (not live until merged): (1) a coin of up to $60k may lose 7% when bought and sold straight back, before 3%; bigger ones keep 3%. Small coins cost about 5.3% there and back (test 17), so the 3% limit kept most of them out. Not tested on past prices; it lets dearer trades in. Later: the smallest coin is $5k, before $8k, for Ghost Dip and the callout accounts; also not tested on past prices when it was chosen. (2) The callout practice, `callouts.mjs`, with a card of its own: four practice accounts of 10 SOL, 1 SOL a buy, one coin at a time. "First call", "Crowd" (3 different people within 5 minutes), "Good callers" (at least 10 calls in 30 days, 3 in 10 doubled) and one that buys coins of the same size that nobody called, to compare. The sizes, selling rules and safety checks of Ghost Dip; the lock on real money does not read them. It needs `GMGN_API_KEY` in Render. **Pass mark, set before the first trade:** after at least 7 days and 100 trades an account must be above 0 after costs, still above 0 without its 3 best trades, and better a trade than the uncalled coins. (3) "Once reach 450mb clear it and stay the 20mb files": the recording of market data is cleared at 450 MB down to its newest 20 MB and goes on at once. Before, it stopped until the next day at 500 MB. Trades, balances and lessons are in other files.
 - 26 December, night, the owner's choices in chat (not live until merged): (1) all models of the practice are replaced by three quick ones: a Trader that alone decides to buy and to sell, an Advisor (a decisions model) asked at the same moment that decides only when the Trader is silent, a Reviewer that writes lessons and the plan. No X, no web search, no "sixth coin is bought anyway". The locked real-money code still names the old models and was not touched. (2) New small-coin buys are switched off (`SMALL_BUYS` in Render), because tests 50 to 53 all lost; open coins are still sold. (3) The Trader also gets the number of callers of a coin once a GMGN key is set. Old tests about the removed models were rewritten for the new ones, none removed.
+- 27 December, the owner: "Research first on github what is profitable trading open source and read the code and apply": the practice account now waits an hour after 3 stops within an hour (`pauseAfterStops`, `stopPause` in strategy.mjs). It counts stops of small coins only, and its copies follow it. Real money is unchanged. Not live until merged. The count of 50 trades for "small buys switched on again" goes on with the pause in: fewer trades, so it takes longer; its pass mark is unchanged.
 
 - **Small buys switched on again (27 December).** The owner's choice, practice money only; nothing in the rules changed. **Pass mark, written before the first new trade:** after 50 finished trades counted from this change, the total after costs is above 0, also without the best 3. If it fails, switch them off again. Expected to fail: tests 50, 52 and 53 lost 5% to 9% a trade.
 
