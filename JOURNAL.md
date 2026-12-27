@@ -573,6 +573,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** PASSED on paper, FAILED for use: the gain is in the first minute. Chasing a volume jump upwards was never among the best
 - **Weak points:** What an order really gets in those seconds is not in any price file. 2025-2026 was scored for other rules before
 
+### 59. Leverage
+
+- **Tested:** The owner's idea, "you have 1k and bet it on 10x": leverage 1 to 20 with 10, 25 or 100% of the account as margin, on the fall bet and the volume crash. `research/leverage`
+- **Data:** The bets of tests 44 and 58; picked before 2025, scored on 2025-2026; years drawn again from whole months
+- **Settings tried:** 18 mixes for each rule
+- **Pass mark set before:** The pick has leverage above 1, ends above the best without leverage, deepest fall within 30%, down by half in fewer than 5% of drawn years
+- **Result:** All of the account at 10x: $0 on every rule. Fall bet: picked 3x with 25% margin, $9,016 from $1,000 but a fall of 55%, down by half in 57% of years; at 10x a quarter of the bets were liquidated. Volume crash: the pick was no leverage; one minute late it loses and leverage loses faster. Fall bet at 2x to 3x with 10% margin: $1,832 to $2,815, deepest fall about 20%
+- **Verdict:** FAILED. Leverage is a bigger bet plus a liquidation; an edge of about 1% a bet cannot carry 10x
+- **Weak points:** Liquidation by hourly prices at 1/leverage minus 1%, without the exchange's fee
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
