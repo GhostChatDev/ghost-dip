@@ -253,6 +253,13 @@ export function lossBlocks(b,now=Date.now()){
   }
   return out;
 }
+// After so many stops within an hour, no new buy until an hour after the last of them (the idea is freqtrade's StoplossGuard). Read from the
+// book's own log, so it holds after a restart. It saves money while the market is bad; it cannot make a losing rule win.
+export function stopPause(b,r,now=Date.now()){
+  const n=r.pauseAfterStops;if(!n)return false;
+  const t=b.log.filter(f=>f?.mode==='paper'&&f.side==='sell'&&f.reason==='stop'&&f.time<=now).map(f=>f.time);
+  return t.some((last,i)=>i>=n-1&&last-t[i-n+1]<LOSS_BLOCK_MS&&now-last<LOSS_BLOCK_MS);
+}
 // A test book (testbooks.mjs) makes the buy the paper book just made: the same coin at the same price, with its own cash. It keeps its
 // own limits: one coin at a time, not the last coin sold, not within 60 minutes of its own loss, cash from $10, its own daily loss.
 export function copyBuy(b,pos,lossUsd,r=RULES){
@@ -318,6 +325,7 @@ export async function step(b,rows,approve,refresh,running,liveOrder=null,canBuy=
     return 'Feed down: no new buys. Exits keep running.';
   }
   if(opts.usd?b.halted||b.kill:liveOrder?b.daily<=-0.006||b.halted:!(b.cash>=(r.minBuy??10)&&b.cash<10000&&b.daily>-(r.dayLossUsd??2)&&b.daily<(r.dayGainUsd??200)))return 'Limit reached';
+  if(!liveOrder&&stopPause(b,r))return 'Paused: '+r.pauseAfterStops+' stops within an hour';
   const candidates=rows.filter(q=>eligible(q,r)&&q.mint!==b.last&&q.price>b.seen[q.mint]?.price&&
     Date.now()-b.seen[q.mint].at<60000).sort((a,c)=>(c.buys-c.sells)-(a.buys-a.sells));
   b.seen=Object.fromEntries(rows.filter(valid).map(q=>[q.mint,{price:q.price,at:q.at}]));
