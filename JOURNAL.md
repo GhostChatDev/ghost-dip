@@ -521,6 +521,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAILED. No choice of target and stop can help: the moment of buying is at fault
 - **Weak points:** One day; buyers, sellers and holders are not in it. They are being recorded since 26 December, 21:15 UTC
 
+### 54. A rule from the full scan: buyers, sellers, holders, big wallets, callouts
+
+- **Tested:** The method of test 53 on 22 numbers that GMGN shows of each young coin, minute by minute. `research/scan-study`, part 4
+- **Data:** Two recordings of the night of 26 December, about two hours each: 151 coins to build the rule, 88 other coins to score it
+- **Settings tried:** 5 sales and 3 strengths, chosen inside the first recording; one scored on the second
+- **Pass mark set before:** 50 trades or more on the second recording, above 0 after costs, also without the best 3; fewer than 50: not judged
+- **Result:** No fifth of any number was above 0. The best rule lost on the first recording too (-3.19%). On the second: 8 trades, all lost, -9.97% each
+- **Verdict:** NOT JUDGED (too few trades), and nothing speaks for it
+- **Weak points:** Four hours of one night; coins GMGN showed with 60 trades and $4k or more
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
