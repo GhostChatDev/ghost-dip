@@ -188,7 +188,7 @@ test('N14. the public store is read right: the names, the first day of a coin, t
 });
 test('N15. the worker runs it apart, the page says what it is and that it is not a sure win, visitors see numbers only',()=>{
   const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),r=src('runner.mjs'),p=src('deskpage.mjs');
-  assert.match(r,/createNewCoins\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);assert.match(r,/setInterval\(\(\)=>\{void newCoins\.tick\(\)/);assert.match(r,/clearInterval\(newTimer\)/);assert.match(r,/newcoins:live\|\|botOn\?null:newCoinsView\(state,running\)/);
+  assert.match(r,/createNewCoins\(\{state,[^\n]*on:\(\)=>running&&!live&&!botOn/);assert.match(r,/setInterval\(\(\)=>\{void newCoins\.tick\(\)/);assert.match(r,/clearInterval\(newTimer\)/);assert.match(r,/newcoins:live\|\|botOn\?null:newCoinsView\(state,running,NEWC2\)/);
   assert.doesNotMatch(src('newcoins.mjs'),/sendTransaction|signTransaction|SECRET|(wallet|botkey|botmode|botrun|usdc|usdcbot|mode)\.mjs/i,'no real-money module');
   for(const m of deskPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Script(m[1]);
   const card=p.slice(p.indexOf('function drawNew('),p.indexOf('function draw(s)'));assert.match(p,/id="newcard"/);assert.equal(p.split('drawNew(s.newcoins)').length,3,'the owner and a visitor');for(const re of [/TP1/,/TP2/,/not a sure win/i,/a day late/,/not proven/,/in the last six months only about \$2 a month/])assert.match(card,re);

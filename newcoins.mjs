@@ -5,7 +5,7 @@
 // result is the same, and a stop loses nothing. (Hyperliquid, which the other fall bets read, lists only a few new coins a year.)
 // Paper only: nothing is signed or sent, and it holds no account anywhere.
 import {inflateRawSync} from 'node:zlib';
-import {SOL_USD} from './bigrules.mjs';
+import {SOL_USD,PRACTICE_USD} from './bigrules.mjs';
 
 const HOUR=3600000,DAY=24*HOUR,dayOf=t=>Math.floor(t/DAY)*DAY;
 // 30 days after its first hour a coin is looked at once: when its last price is lower than 3 hours after that first hour, and $1M was traded in the
@@ -14,6 +14,9 @@ const HOUR=3600000,DAY=24*HOUR,dayOf=t=>Math.floor(t/DAY)*DAY;
 // Costs: 0.1%, $0.06 for three orders, and 0.04% funding, the average of the test. from = the first day after the data of the test.
 export const NEWC={stake:SOL_USD,slots:5,ageH:720,baseH:3,tp1:.05,tp2:.2,stop:.5,holdH:72,goneH:48,waitD:4,fee:.001,funding:.0004,fixed:.06,minVol:1e6,need:30,
   from:Date.UTC(2026,11,1),perTick:40,gapMs:100,againMs:10*60000,settleMs:15*60000};
+// The owner's choice of 27 December 2026: 2 times leverage, with a tenth of the account as its own money (margin) in each bet. A bet can lose its margin
+// and no more: the exchange closes it when the price is 49% up (1/leverage less 1%). Test 59: at 10 times a quarter of the bets ended that way.
+export const NEWC2=Object.freeze({...NEWC,lev:2,margin:.1,start:PRACTICE_USD});
 const STORE='https://s3-ap-northeast-1.amazonaws.com/data.binance.vision',DIR='data/futures/um/daily/klines/',CLOCK='BTCUSDT'; // when its file is there, the day is there
 const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
 // The text of the one file in a ZIP archive.
@@ -54,10 +57,10 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
       // An hour without a price: a hole in the files (on two days of 2025 and 2026 some coins had none), or the coin was taken off the market.
       if(!r){b.gone??=b.next;if(out-b.gone<rule.goneH*HOUR)continue;return {price:b.price,out:b.gone,why:'it was taken off the market'};}
       delete b.gone;
-      const [,open,high,low,close]=r,stop=b.half?0:rule.stop,two=hit(down(low),rule.tp2);
+      const [,open,high,low,close]=r,shut=b.margin>0&&1/rule.lev-.01<rule.stop,stop=b.half?0:shut?1/rule.lev-.01:rule.stop,two=hit(down(low),rule.tp2);
       if(b.next-b.at>=rule.holdH*HOUR)return {price:open,out:b.next,why:TIME(b)}; // its end fell in a hole
       b.price=close;
-      if(hit(-down(high),stop)){const price=Math.max(open,p*(1+stop));return {price,out,why:b.half?BACK:'the price rose '+Math.round(-down(price)*100)+'%'};}
+      if(hit(-down(high),stop)){const price=Math.max(open,p*(1+stop));return {price,out,why:b.half?BACK:(shut?'the exchange closed it: ':'')+'the price rose '+Math.round(-down(price)*100)+'%',...(shut&&!b.half?{shut:true}:{})};}
       if(two){const why=(b.half?'TP2':'TP1 and TP2')+': the price fell '+rule.tp2*100+'%';b.half=true;return {price:p*(1-rule.tp2),out,why,two};}
       if(!b.half&&hit(down(low),rule.tp1)){b.half=true;if(close>=p)return {price:p,out,why:BACK};}
       if(out-b.at>=rule.holdH*HOUR)return {price:close,out,why:TIME(b)};
@@ -92,7 +95,7 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
     const go=(b,into)=>{
       const had=b.half,end=run(b,files.get(b.coin+D),D+DAY),mine=into===B.open;if(mine&&!had&&b.half)B.tp1++;
       if(!end)return;
-      const net=worth(b,end.price,rule),pct=net/b.stake*100;into.splice(into.indexOf(b),1);
+      const net=end.shut?-b.margin:worth(b,end.price,rule),pct=net/b.stake*100;into.splice(into.indexOf(b),1);
       if(!mine){B.other.n++;B.other.sum+=pct;return;} // the twin: no money in it
       ended.push(end.out);B.n++;B.net+=net;if(net>0)B.wins++;if(end.two)B.tp2++;B.pcts.push(pct);if(B.pcts.length>500)B.pcts.shift();
       B.done.unshift({coin:b.coin,at:b.at,out:end.out,why:end.why,half:b.half,entry:b.entry,exit:end.price,net,pct});B.done.length=Math.min(B.done.length,50);
@@ -101,7 +104,7 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
     for(const b of [...B.side])go(b,B.side);
     for(const q of due.sort((a,b)=>a.e-b.e||(a.bet.coin<b.bet.coin?-1:1))){
       if(B.open.length+ended.filter(t=>t>q.e).length>=rule.slots)continue; // no place free in that hour
-      for(const [into,x] of [[B.open,q.bet],[B.side,q.twin]])if(x){const b={...x,at:q.e,next:q.e,price:x.entry,stake:rule.stake,half:false};into.push(b);go(b,into);}
+      for(const [into,x] of [[B.open,q.bet],[B.side,q.twin]])if(x){const own=rule.lev?(rule.start+B.net)*rule.margin:0,b={...x,at:q.e,next:q.e,price:x.entry,stake:rule.lev?own*rule.lev:rule.stake,...(rule.lev?{margin:own}:{}),half:false};into.push(b);go(b,into);}
     }
     B.day=D+DAY;
   }
@@ -126,12 +129,12 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
   };
 }
 // What a bet has made at this price, in dollars, after all costs. After TP1 half of it was taken at that target.
-const worth=(b,price,rule)=>(b.half?b.stake/2*(rule.tp1+1-price/b.entry):b.stake*(1-price/b.entry))-b.stake*(rule.fee+rule.funding)-rule.fixed;
+const worth=(b,price,rule)=>Math.max(b.margin>0?-b.margin:-Infinity,(b.half?b.stake/2*(rule.tp1+1-price/b.entry):b.stake*(1-price/b.entry))-b.stake*(rule.fee+rule.funding)-rule.fixed);
 // For the page. Money in dollars, pct in percent of the bet. day = the last day it has read.
 export function newCoinsView(state,running,rule=NEWC){
   const B=state.newcoins;if(!B)return null;
   const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null,avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),other=B.other.n?B.other.sum/B.other.n:null,name=c=>c.replace(/USDT$/,'');
-  return {since:B.since,stake:rule.stake,running:!!running,day:B.day>B.since?B.day-DAY:null,coins:Object.keys(B.first).length,n:B.n,wins:B.wins,net:B.net,tp1:B.tp1,tp2:B.tp2,avg,avgWo3,other,need:rule.need,
+  return {since:B.since,stake:rule.lev?(rule.start+B.net)*rule.margin*rule.lev:rule.stake,lev:rule.lev??1,running:!!running,day:B.day>B.since?B.day-DAY:null,coins:Object.keys(B.first).length,n:B.n,wins:B.wins,net:B.net,tp1:B.tp1,tp2:B.tp2,avg,avgWo3,other,need:rule.need,
     verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
     next:Object.entries(B.first).map(([c,n])=>({coin:name(c),at:n*DAY+rule.ageH*HOUR})).filter(x=>x.at>=B.day).sort((a,b)=>a.at-b.at).slice(0,3),
     open:B.open.map(b=>{const net=worth(b,b.price,rule);return {coin:name(b.coin),at:b.at,half:b.half,net,pct:net/b.stake*100};}),

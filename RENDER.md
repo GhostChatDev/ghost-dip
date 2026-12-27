@@ -37,7 +37,9 @@ Ghost Dip is one agent with one practice account (paper only). It buys coins wit
 
 The callout practice stands apart from it: practice accounts that buy coins people call out on GMGN, and one that buys uncalled coins to compare. It starts when `GMGN_API_KEY` is set in the Render dashboard. Make that key on GMGN with trading switched off. Practice money only.
 
-**New small-coin buys are on** (`SMALL_BUYS` is `on` in `render.yaml`) since 27 December 2026, by the owner's choice, to watch them with practice money. Every rule tested on real prices lost money, so expect losses. To switch the buying off: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `off`, save. Coins it still holds are then sold by the rules.
+**New small-coin buys are switched off** (`SMALL_BUYS` is `off` in `render.yaml`) since 27 December 2026, for the second time, because every rule tested on real prices lost money. Coins it still holds are sold by the rules. To switch the buying on: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `on`, save.
+
+Two practices bet on falls on futures markets, each with its own practice money. **New coins** bets 30 days after a listing, since 27 December with 2 times leverage and a tenth of its account in each bet; the exchange would close such a bet at 49% up, and that tenth is lost. **Volume crash** bets within seconds after an hour in which a coin fell 3% or more with 20 times its usual trading. Neither is proven, and neither can be done with real money by this bot.
 
 Three parts work together in it, each a quick AI with one job. They see numbers only:
 - The Trader alone decides if a coin is bought. Its no is a no. It looks at every open trade each 5 seconds, and its SELL sells.
