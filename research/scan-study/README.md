@@ -32,3 +32,7 @@ minutes), price change of 1 and 5 minutes, top 10 share, bundled, insider, snipe
 **Method:** the same regression, sales, costs, top 5% and one trade a coin at a time as in part 3. Everything is chosen on set 1 by leaving out one fifth of the coins at a time. Set 2 is scored once.
 **PASS:** 50 trades or more on set 2, average above 0 after costs, and above 0 without the best 3. Fewer than 50 trades: not judged. A pass is two hours of one night: it then has to hold live in
 an account of its own before anything else.
+
+**Result of part 4 (`fullscan.py`), run once on 27 December, 02:20 UTC.** Set 1: 151 coins, 2,876 moments. No sale and no fifth of any of the 22 numbers was above 0 after costs. Least bad: the
+oldest coins (-0.7%), little volume for the size (-0.8%), a price that stood still in the last minute (-0.9%), a little net buying (-1.1%). The best rule already lost on set 1 (22 trades on
+left-out coins, -3.19%). **Set 2: 8 trades, all lost, -9.97% each. Under 50 trades, so by the mark not judged; nothing speaks for it.** Any moment of set 2: 70 trades, -4.32%.
