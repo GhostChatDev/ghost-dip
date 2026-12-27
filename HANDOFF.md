@@ -56,6 +56,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 19. **26 December:** practice accounts that buy callouts (`callouts.mjs`), apart from Ghost Dip. Judge them only by the pass mark in `JOURNAL.md`. On past prices "First call" failed (test 50), so the owner was advised not to pay for a key. The key `GMGN_API_KEY` goes into Render only, read-only, trading off.
 20. **26 December:** only three quick models in the practice (`voters.mjs`): Trader (decides alone, buy and sell), Advisor (a decisions model, stands in), Reviewer (lessons, plan). No Grok, no X. Test a model before building it in.
 21. **26 December:** new small-coin buys are off (`SMALL_BUYS`) until a rule passes its test. Before testing a rule on called coins, buy only after the first callout: else the data knows the future.
+22. **27 December:** the owner switched new small-coin buys **on** again, in practice only, knowing the tested rules lost. Judge them by the pass mark in `JOURNAL.md` ("Small buys switched on again").
 
 ## What the owner wants
 
