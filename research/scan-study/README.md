@@ -22,3 +22,13 @@ coins do worse than a fair coin at every sale, so no choice of target and stop c
 **Numbers (half A, +30/-15%):** no fifth of any number was above 0. Least bad: big coins (-2.7%), little volume for the size (-3.4%), calm prices (-3.9%), old coins (-5.6%). Worst: the
 fastest rises (-11.6%), the most volume (-12.2%), the jumpiest (-12.3%). So a sudden jump, the rule of today, is among the worst moments to buy.
 **The rule:** half A, left-out coins: 151 trades, -3.45%. **Half B, once: 71 trades, -4.78% each, -5.21% without the best 3. FAILED.** (Any minute: -5.85%.)
+
+## Part 4, the full scan: pass mark, written 27 Dec 2026, 01:12 UTC, before any price of these coins was read
+
+**Sets:** 1 = recorded 21:15 to 23:10 UTC on 26 December, 2 = 23:17 to 01:12 UTC. A coin that is in both counts only in set 1.
+**Moments:** every minute a coin of $5k to $1M was seen, from its second sighting on. Bought at the open of the first minute that begins 5 seconds or more after it, if within 2 minutes.
+**Numbers:** size, age, pool against size, holders, new holders, buys, sells, their ratio, net buying and volume in the last minutes against the size (the change of GMGN's totals over up to 5
+minutes), price change of 1 and 5 minutes, top 10 share, bundled, insider, sniper, fresh-wallet and bot shares, smart wallets, callouts, what the creator holds and how many coins they made.
+**Method:** the same regression, sales, costs, top 5% and one trade a coin at a time as in part 3. Everything is chosen on set 1 by leaving out one fifth of the coins at a time. Set 2 is scored once.
+**PASS:** 50 trades or more on set 2, average above 0 after costs, and above 0 without the best 3. Fewer than 50 trades: not judged. A pass is two hours of one night: it then has to hold live in
+an account of its own before anything else.
