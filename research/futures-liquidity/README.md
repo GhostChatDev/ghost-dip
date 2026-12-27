@@ -41,3 +41,19 @@ with stops 0.5% worse -0.57%. 3. All 11 neighbours above 0 (+0.24% to +0.90%); w
 The gain sits in the first hour. With 1-minute prices of the hour of entry (2025-2026), the same bets are entered 1, 2, 5, 10, 15 and 30 minutes after the hour closed, at the opening price of that
 minute; within the first hour the minutes decide what came first, after it the hours as before. **It can be used live only if** entering 2 minutes late with stops 0.5% worse stays above 0, also
 without the best 1%. Then December (1 to 26, new days) is shown at 0 and 2 minutes, with the average funding of 2025-2026, as those files are not out yet.
+
+**Result: FAILED the speed mark.** 1,967 of the bets of 2025-2026, entered so many minutes after the hour closed:
+
+| Late | Each | With stops 0.5% worse | The same, without the best 1% |
+|---|---|---|---|
+| 0 minutes | +0.73% | +0.44% | +0.34% |
+| 1 | +0.42% | +0.12% | +0.02% |
+| **2** | +0.23% | **-0.08%** | **-0.18%** |
+| 5 | 0.00% | -0.32% | -0.42% |
+| 30 | -0.10% | -0.42% | -0.53% |
+
+The coin falls another 0.2% in the first minute and 0.4% in five. Minutes also show that hours were too strict: at 0 minutes +0.73%, not +0.51%. Funding costs these bets 0.22% on average.
+**December 1 to 26, new days:** 95 bets, +0.33% at once, -0.35% one or two minutes late, noise 0.74%: too few to say anything, and it fits the same picture.
+
+**What it means:** the pattern is real on the old and the new years, but it belongs to whoever is there in the first minute. Past prices cannot say what a bot would really get in those seconds, when
+everybody sells at once. Only a live practice that reads prices as they come could tell. Reading day files, as the new-coin practice does, would show a profit nobody could have made.

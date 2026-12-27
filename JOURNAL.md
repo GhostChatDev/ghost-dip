@@ -7,6 +7,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
 - Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81). Taken apart on 27 December (test 57): nothing improves it, it earned $230 on $610 in 23 months at 1 SOL a bet, and since April 2026 it makes only 0.51% a bet.
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
+- Second lead, only on paper: on futures, a coin that falls 3% in an hour with 20 times the usual trading goes on falling (test 58), but the gain is gone within two minutes.
+- For a goal of $10,000 a month: the new-coin fall bet at 20% of the account a bet made about 2.9% a month in 2025-2026 and 0.9% since April. That needs an account of about $340,000 to $1.1 million, and these coins are too thinly traded for bets of that size.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
 - Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
@@ -560,6 +562,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Result:** Same numbers as test 44 (73% won, +1.22%). The picked reason did worse than what it left out. The picked size, 40%, fell 37%. At 10% a bet (now) +$230 on $610 in 23 months, at 20% +$528 with a deepest fall of 20%. Since April 2026 only +0.51% a bet
 - **Verdict:** FAILED, both picks. The rule itself holds, without additions
 - **Weak points:** 2025-2026 was scored before for this rule; the edge shrinks; few of these coins can be bet against outside Binance
+
+### 58. Jump to liquidity on futures
+
+- **Tested:** The owner's idea: a sudden jump in trading (5, 10, 20 times the usual), and sweeps of old highs and lows, with it or against it. `research/futures-liquidity`
+- **Data:** 482 Binance futures, hourly, with real funding; picked on July 2020 to December 2024, scored once on 2025 and 2026; then 1-minute prices of the entry hours, and 1 to 26 December
+- **Settings tried:** 288, one scored; on average they lost 0.29% a bet
+- **Pass mark set before:** 200 bets, above 0 after costs, also without the best 1% and at 0.3% cost, more than half of the quarters, better than another coin in 98%. Before use: above 0 when 2 minutes late with stops 0.5% worse
+- **Result:** Picked: an hour with 20 times the usual trading that fell 3% or more, bet that it falls on, +10/-5%, 72 hours. 2025-2026: 1,974 bets, 41% won, +0.51%, 7 of 8 quarters, better than another coin in 99.5%. A second version gave the same bets. But: 1 minute late +0.42%, 2 minutes +0.23%, 5 minutes 0.00%, 1 hour -0.24%. Two minutes late with stops 0.5% worse: -0.08%. December: 95 bets, +0.33% at once, -0.35% a minute late
+- **Verdict:** PASSED on paper, FAILED for use: the gain is in the first minute. Chasing a volume jump upwards was never among the best
+- **Weak points:** What an order really gets in those seconds is not in any price file. 2025-2026 was scored for other rules before
 
 ## What was built and changed
 
