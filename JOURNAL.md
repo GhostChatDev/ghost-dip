@@ -5,7 +5,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 **Read this first**
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
+- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81). Taken apart on 27 December (test 57): nothing improves it, it earned $230 on $610 in 23 months at 1 SOL a bet, and since April 2026 it makes only 0.51% a bet.
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
@@ -540,6 +540,26 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Result:** Best: trailing stop 5% under the peak after +8%: -1.95% a trade against -6.47% for today's sale, and about no better once stops fill 8% worse. Grinding wins 77% of trades and loses 27% a trade. Pause after 3 stops: -$122 against -$1,078. No look-ahead fault
 - **Verdict:** No sale passes. The pause met its mark and was built into the practice account
 - **Weak points:** 1-minute candles; two days; neither project publishes a checked live record
+
+### 56. Trend following on big coins, as one account
+
+- **Tested:** Hold what rises over 5 to 360 days, sized by risk; rises only or both ways, 20 coins or BTC and ETH. `research/trend`
+- **Data:** Daily prices and real funding of 482 Binance futures; picked on July 2020 to December 2024, scored once on January 2025 to November 2026
+- **Settings tried:** 4, one scored
+- **Pass mark set before:** Above 0, Sharpe 0.5, at most 25% under its best point, better than other timing in 95%, above 0 without its best coin and at twice the cost
+- **Result:** Picked: BTC and ETH, rises only (+155.8%, Sharpe 1.15 before 2025). Then -8.4%, Sharpe -0.17, deepest fall 22.9%; holding BTC lost 36.3%
+- **Verdict:** FAILED five of six marks. It lost much less than holding, but it lost
+- **Weak points:** 23 months, and a falling market
+
+### 57. The new-coin fall bet taken apart: which bets win, and how much to bet
+
+- **Tested:** Five reasons to skip a bet, and six sizes. `research/fall-size`
+- **Data:** All bets of the rule: 234 before 2025, 276 in 2025-2026; a third version of the code
+- **Settings tried:** 5 reasons and 6 sizes, one of each picked before 2025
+- **Pass mark set before:** The reason must beat the bets it leaves out by 2 times the noise; the size must keep the deepest fall within 20%
+- **Result:** Same numbers as test 44 (73% won, +1.22%). The picked reason did worse than what it left out. The picked size, 40%, fell 37%. At 10% a bet (now) +$230 on $610 in 23 months, at 20% +$528 with a deepest fall of 20%. Since April 2026 only +0.51% a bet
+- **Verdict:** FAILED, both picks. The rule itself holds, without additions
+- **Weak points:** 2025-2026 was scored before for this rule; the edge shrinks; few of these coins can be bet against outside Binance
 
 ## What was built and changed
 
