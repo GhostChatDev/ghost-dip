@@ -167,6 +167,8 @@ function status(){
 let runSince=null; // since when it runs
 if(typeof state.why?.n!=='object'||!state.why.n)state.why={};
 const whyNot=state.why; // what stopped the buys today, kept over a restart
+// Today's reasons are kept over a restart: once the buys are on again, the line must not go on saying they are off.
+if(!smallOff&&whyNot.n)delete whyNot.n['small-coin buying is switched off'];
 const recordRun=on=>{runSince=on?Date.now():null;return recorder?.record('run',{running:on});}; // replay must know when the bot was stopped
 function stop(){const was=running;running=false;confirming=false;lastDecision=null;lastSaid=null;if(was)recordRun(false);}
 // Live trade feed (paper only, free sources). GHOST_FEED=off keeps the old DEX Screener-only loop.

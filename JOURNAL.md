@@ -601,6 +601,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - In the callout practice, before it was pushed: it could ask GMGN two callout questions at once, which is over the free plan (5 points a second, 3 a question). Now one at a time with a pause, and five minutes' rest after a refusal.
 - Found in the live trades of 26 December: a coin was bought at a newer, higher price and then judged by the older, lower price seen before the buy. That looked like a fall of 8%, so it was sold within a second or two (two trades, -$22.45 together). It came in with "a rising price does not block a buy" (pull request 83). Now a held coin of the practice is judged only by prices newer than its buy.
 
+- After small buys were switched on again (27 December), "Why no buy today" still listed "small-coin buying is switched off" until midnight UTC, because the day's reasons are kept over a restart. That old reason is now dropped at the start when the buys are on.
+
 ## Not done, or not checked
 
 - The callout practice has not run with a real key. GMGN's feed was read with its public test key only. GMGN gives a free key only to an account with $100 or more in it (seen by the owner on 26 December). The feed holds only callouts made on GMGN: 107 of 107 said so. Those made on pump.fun need pump.fun's own service: $10 a month and an identity check.
