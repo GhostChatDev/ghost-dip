@@ -18,3 +18,8 @@ another time (1,000 random shifts) in 95%. 5. above 0 without its best coin. 6. 
 
 **What I already know, so what is not clean:** other rules were scored on 2025-2026 before (tests 41, 44, 48), and I have seen that BTC, ETH and SOL stand lower at the end of it than at the
 start. That favours betting on falls too, so the choice is made by the years before only. 23 months are short: a Sharpe of 0.5 can still be luck.
+
+## Result: FAILED
+
+Picked on 2020-2024: BTC and ETH, rises only (Sharpe 1.15, +155.8%, deepest fall 29.7%). **January 2025 to November 2026, once: -8.4%, Sharpe -0.17**, deepest fall 22.9%, -11.8% at twice
+the cost, better than the same positions at another time in 72.4%. It fails marks 1, 2, 4, 5 and 6. Just holding BTC: -36.3%. The other three were not scored on these years.
