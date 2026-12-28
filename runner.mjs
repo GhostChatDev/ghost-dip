@@ -36,7 +36,8 @@ import {createBrain,brainView} from './brain.mjs';
 import {createMarket,bigRows,fairOffer,fairFor,newcomers,dumped} from './market.mjs';
 import {createPools,poolsView,POOL} from './pools.mjs';
 import {createFalls,fallsView,liveSources,perpSources,FALL2} from './falls.mjs';
-import {createNewCoins,newCoinsView,dayFiles} from './newcoins.mjs';
+import {createNewCoins,newCoinsView,dayFiles,NEWC2} from './newcoins.mjs';
+import {createCrash,crashView,crashSources} from './crash.mjs';
 import {createCallouts,calloutsView,gmgnSource} from './callouts.mjs';
 import {createFollow} from './follow.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
@@ -94,11 +95,14 @@ const fallTimer=setInterval(()=>{void falls.tick();},60000);
 const falls2=createFalls({state,rule:FALL2,key:'falls2',...perpSources((u,o)=>request(u,o)),off:true,on:()=>running&&!live&&!botOn,save:()=>save()});
 const fall2Timer=setInterval(()=>{void falls2.tick();},60000);
 // The new-coin practice (newcoins.mjs): 30 days after a coin was first listed, a bet that it falls, with TP1 and TP2. Its own practice money. Paper only.
-const newCoins=createNewCoins({state,...dayFiles(),on:()=>running&&!live&&!botOn,save:()=>save()});
+const newCoins=createNewCoins({state,rule:NEWC2,...dayFiles(),on:()=>running&&!live&&!botOn,save:()=>save()});
 const newTimer=setInterval(()=>{void newCoins.tick();},60000);
 // The callout practice (callouts.mjs): coins that people call out on GMGN, bought by practice accounts of its own. Without the key it only says so.
 const calls=createCallouts({state,source:gmgnSource(env.GMGN_API_KEY),market,on:()=>running&&!live&&!botOn,save:()=>save(),offer:async q=>{if(Date.now()-jup.offerAt()<5000||jup.recent(true)>=(jup.state()==='ok'?6:3))return undefined;const o=await jupiterQuotes(feed,(u,o)=>jup.fetch(u,o,true))(q,WIDE.stake);return fairOffer(q,o,.5,fairFor(WIDE,q.cap))??false;}});
 const callTimer=setInterval(()=>{void calls.tick();},1000);
+// The volume-crash practice (crash.mjs): on a futures market, a bet that a coin goes on falling after an hour of heavy selling. It looks every 5 seconds. Paper only.
+const crash=createCrash({state,...crashSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});
+const crashTimer=setInterval(()=>{void crash.tick();},5000);
 // The accounts that began with less get the difference once, as money paid in.
 if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
@@ -322,7 +326,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(newTimer);clearInterval(callTimer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(newTimer);clearInterval(callTimer);clearInterval(crashTimer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -361,7 +365,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),newcoins:live||botOn?null:newCoinsView(state,running),callouts:live||botOn?null:calloutsView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(sinceMove(state)).map(t=>t.out),open:botGate(realGate(state,aiTotal(state.ai)),env).ok,fits:!paperGate().other,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,

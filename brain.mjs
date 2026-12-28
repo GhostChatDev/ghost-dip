@@ -1,7 +1,7 @@
 // Ghost Dip: one agent, one practice account (the owner's wish, 2026-12-25). The rules find a coin that jumps (bigrules.mjs, market.mjs), and one
 // quick model, the Trader, decides if it is bought and when it is sold early (voters.mjs). Code keeps the limits: the size of a trade, +8%, -8%, 5 minutes, 3 coins, $10 a day. Paper only: real money does not ask it anything.
 // The questions themselves are in team.mjs. When the models cannot be asked, the rules trade alone, so it never stands still for them.
-import {eligible,exitOnTrade,freshPrice,lossBlocks} from './strategy.mjs';
+import {eligible,exitOnTrade,freshPrice,lossBlocks,stopPause} from './strategy.mjs';
 import {safety} from './safety.mjs';
 import {heldMints,heldOf,seat} from './held.mjs';
 import {WIDE,TRADERS} from './bigrules.mjs';
@@ -15,7 +15,7 @@ export function createBrain({state,market,save=()=>{},on=()=>true,buys=()=>true,
   const st=state.agent??={since:now(),picks:[]},book=()=>state.paper,selling=new Map(),line=new Map();
   const last=mint=>st.picks.findLast(p=>p.mint===mint),price=mint=>market?.quote(mint)?.price,age=t=>now()-t;
   delete st.warned;delete st.noes; // of the models before these
-  const free=b=>heldOf(b).length<WIDE.hold&&!(b.daily<=-WIDE.dayLossUsd)&&b.cash>=(WIDE.minBuy??10); // no question about a coin it could not buy
+  const free=b=>heldOf(b).length<WIDE.hold&&!(b.daily<=-WIDE.dayLossUsd)&&b.cash>=(WIDE.minBuy??10)&&!stopPause(b,WIDE); // no question about a coin it could not buy
   // Could it buy this coin now?
   const fits=q=>!!q&&eligible(q,WIDE)&&safety(market.safetyOf(q.mint)).ok&&market.traders(q.mint)>=TRADERS;
   const open=q=>{const b=book();return free(b)&&q.mint!==b.last&&!heldMints(b).includes(q.mint)&&!lossBlocks(b)?.has(q.mint);};

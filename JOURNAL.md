@@ -5,8 +5,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 **Read this first**
 
 - No rule here is a sure win, and none ever will be. The goal, to make $100 in 4 hours (at first it was 1 hour), has not been reached.
-- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81).
+- Best lead so far: betting that a coin falls 30 days after it was first listed, with two profit targets, TP1 and TP2 (tests 44, 46 and 47). On two years of prices it was not picked on it won 73% of 275 bets and made 1.24% a bet after costs, about 75 cents on a $61 bet. The worst bets lost half of what was put in. That is about $9 a month on $61 a bet over the two years, but from June to November 2026 it was only $9.56 in all (59 bets). A second, separate check got the same numbers and called it a weak lead: it can still be luck. It is built as practice (pull request 81). Taken apart on 27 December (test 57): nothing improves it, it earned $230 on $610 in 23 months at 1 SOL a bet, and since April 2026 it makes only 0.51% a bet.
 - The best lead before that, a bet on a fall after a 4-hour jump while Bitcoin is up (tests 27 to 31), failed on six years of prices: it won 63% of 5,229 bets and still lost money (test 40). The owner switched both fall bets off on 26 December.
+- Second lead, only on paper: on futures, a coin that falls 3% in an hour with 20 times the usual trading goes on falling (test 58), but the gain is gone within two minutes.
+- For a goal of $10,000 a month: the new-coin fall bet at 20% of the account a bet made about 2.9% a month in 2025-2026 and 0.9% since April. That needs an account of about $340,000 to $1.1 million, and these coins are too thinly traded for bets of that size.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
 - The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
 - Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
@@ -507,7 +509,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Settings tried:** 360, one scored; the owner's three as he gave them
 - **Pass mark set before:** At least 50 trades, above 0 after costs, also without the best 3, and the same without hindsight and on newly recorded coins
 - **Result:** Picked: a new 30-minute high at $5k to $8k, +50/-20%, 30 minutes: +3.62% on the second half, but +0.62% and -0.93% without the best 3 once it buys only after the first callout. Up 2.55%: 1,580 trades, -5.74%. $10k to $100k, new 15-minute high, +50/-20%, 1 hour: 529 trades, -8.44%. $10k to $50k, new 30-minute high: 373 trades, -8.51%, about -12.6% with 3 SOL a buy. The rule of today: 1,086 trades, -6.42%
-- **Verdict:** FAILED, all of them. The check of the picked rule on newly recorded coins was still to come on 26 December
+- **Second check:** 523 coins recorded while young, 491 of them under $3k two hours later. The picked rule: 19 trades, -13.81%. Up 2.55%: 173, -6.90%. The rule of today: 161, -7.20%. The owner's $10k to $100k rule: 56, +0.75%, but -1.82% without the best 3; $10k to $50k: 49, +0.04%, -2.87% without the best 3
+- **Verdict:** FAILED, all of them
 - **Weak points:** One day. Coins are in the data because somebody called them, often after a rise: that hindsight made the picked rule look good
 
 ### 53. Rules from data and math
@@ -519,6 +522,66 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Result:** +8/-8% needs 81% wins after costs, a fair coin gives 50%, these coins gave 30%. No sale and no fifth of any number was above 0. The fastest rises, the most volume and the jumpiest prices did worst (about -12%). The built rule: 71 trades on half B, -4.78%
 - **Verdict:** FAILED. No choice of target and stop can help: the moment of buying is at fault
 - **Weak points:** One day; buyers, sellers and holders are not in it. They are being recorded since 26 December, 21:15 UTC
+
+### 54. A rule from the full scan: buyers, sellers, holders, big wallets, callouts
+
+- **Tested:** The method of test 53 on 22 numbers that GMGN shows of each young coin, minute by minute. `research/scan-study`, part 4
+- **Data:** Two recordings of the night of 26 December, about two hours each: 151 coins to build the rule, 88 other coins to score it
+- **Settings tried:** 5 sales and 3 strengths, chosen inside the first recording; one scored on the second
+- **Pass mark set before:** 50 trades or more on the second recording, above 0 after costs, also without the best 3; fewer than 50: not judged
+- **Result:** No fifth of any number was above 0. The best rule lost on the first recording too (-3.19%). On the second: 8 trades, all lost, -9.97% each
+- **Verdict:** NOT JUDGED (too few trades), and nothing speaks for it
+- **Weak points:** Four hours of one night; coins GMGN showed with 60 trades and $4k or more
+
+### 55. Ideas from open-source trading bots
+
+- **Tested:** Read freqtrade and NostalgiaForInfinity, wrote their ideas anew: shrinking targets, trailing stops, adding money to losing trades, a pause after stops, a look-ahead check. `research/github-ideas`
+- **Data:** 446 called coins to pick, 728 coins recorded while young to score
+- **Settings tried:** 2 entries with 5 sales picked from, plus grinding and the pause
+- **Pass mark set before:** A sale: above 0 after costs, also without the best 3. The pause: loses less money in all
+- **Result:** Best: trailing stop 5% under the peak after +8%: -1.95% a trade against -6.47% for today's sale, and about no better once stops fill 8% worse. Grinding wins 77% of trades and loses 27% a trade. Pause after 3 stops: -$122 against -$1,078. No look-ahead fault
+- **Verdict:** No sale passes. The pause met its mark and was built into the practice account
+- **Weak points:** 1-minute candles; two days; neither project publishes a checked live record
+
+### 56. Trend following on big coins, as one account
+
+- **Tested:** Hold what rises over 5 to 360 days, sized by risk; rises only or both ways, 20 coins or BTC and ETH. `research/trend`
+- **Data:** Daily prices and real funding of 482 Binance futures; picked on July 2020 to December 2024, scored once on January 2025 to November 2026
+- **Settings tried:** 4, one scored
+- **Pass mark set before:** Above 0, Sharpe 0.5, at most 25% under its best point, better than other timing in 95%, above 0 without its best coin and at twice the cost
+- **Result:** Picked: BTC and ETH, rises only (+155.8%, Sharpe 1.15 before 2025). Then -8.4%, Sharpe -0.17, deepest fall 22.9%; holding BTC lost 36.3%
+- **Verdict:** FAILED five of six marks. It lost much less than holding, but it lost
+- **Weak points:** 23 months, and a falling market
+
+### 57. The new-coin fall bet taken apart: which bets win, and how much to bet
+
+- **Tested:** Five reasons to skip a bet, and six sizes. `research/fall-size`
+- **Data:** All bets of the rule: 234 before 2025, 276 in 2025-2026; a third version of the code
+- **Settings tried:** 5 reasons and 6 sizes, one of each picked before 2025
+- **Pass mark set before:** The reason must beat the bets it leaves out by 2 times the noise; the size must keep the deepest fall within 20%
+- **Result:** Same numbers as test 44 (73% won, +1.22%). The picked reason did worse than what it left out. The picked size, 40%, fell 37%. At 10% a bet (now) +$230 on $610 in 23 months, at 20% +$528 with a deepest fall of 20%. Since April 2026 only +0.51% a bet
+- **Verdict:** FAILED, both picks. The rule itself holds, without additions
+- **Weak points:** 2025-2026 was scored before for this rule; the edge shrinks; few of these coins can be bet against outside Binance
+
+### 58. Jump to liquidity on futures
+
+- **Tested:** The owner's idea: a sudden jump in trading (5, 10, 20 times the usual), and sweeps of old highs and lows, with it or against it. `research/futures-liquidity`
+- **Data:** 482 Binance futures, hourly, with real funding; picked on July 2020 to December 2024, scored once on 2025 and 2026; then 1-minute prices of the entry hours, and 1 to 26 December
+- **Settings tried:** 288, one scored; on average they lost 0.29% a bet
+- **Pass mark set before:** 200 bets, above 0 after costs, also without the best 1% and at 0.3% cost, more than half of the quarters, better than another coin in 98%. Before use: above 0 when 2 minutes late with stops 0.5% worse
+- **Result:** Picked: an hour with 20 times the usual trading that fell 3% or more, bet that it falls on, +10/-5%, 72 hours. 2025-2026: 1,974 bets, 41% won, +0.51%, 7 of 8 quarters, better than another coin in 99.5%. A second version gave the same bets. But: 1 minute late +0.42%, 2 minutes +0.23%, 5 minutes 0.00%, 1 hour -0.24%. Two minutes late with stops 0.5% worse: -0.08%. December: 95 bets, +0.33% at once, -0.35% a minute late
+- **Verdict:** PASSED on paper, FAILED for use: the gain is in the first minute. Chasing a volume jump upwards was never among the best
+- **Weak points:** What an order really gets in those seconds is not in any price file. 2025-2026 was scored for other rules before
+
+### 59. Leverage
+
+- **Tested:** The owner's idea, "you have 1k and bet it on 10x": leverage 1 to 20 with 10, 25 or 100% of the account as margin, on the fall bet and the volume crash. `research/leverage`
+- **Data:** The bets of tests 44 and 58; picked before 2025, scored on 2025-2026; years drawn again from whole months
+- **Settings tried:** 18 mixes for each rule
+- **Pass mark set before:** The pick has leverage above 1, ends above the best without leverage, deepest fall within 30%, down by half in fewer than 5% of drawn years
+- **Result:** All of the account at 10x: $0 on every rule. Fall bet: picked 3x with 25% margin, $9,016 from $1,000 but a fall of 55%, down by half in 57% of years; at 10x a quarter of the bets were liquidated. Volume crash: the pick was no leverage; one minute late it loses and leverage loses faster. Fall bet at 2x to 3x with 10% margin: $1,832 to $2,815, deepest fall about 20%
+- **Verdict:** FAILED. Leverage is a bigger bet plus a liquidation; an edge of about 1% a bet cannot carry 10x
+- **Weak points:** Liquidation by hourly prices at 1/leverage minus 1%, without the exchange's fee
 
 ## What was built and changed
 
@@ -563,8 +626,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - 26 December, later, the owner: "dont block the buy on that. Thats the signal to buy". In the practice account a price that rose no longer blocks a buy (since the vote, while buying, or in the price offer). The buy pays the newest price. A falling price and a cost over 3% still block. Real money is unchanged; the owner's wish for later is a quick double check, then buy. Not tested on past prices.
 - 26 December, evening, the owner's choices in chat (not live until merged): (1) a coin of up to $60k may lose 7% when bought and sold straight back, before 3%; bigger ones keep 3%. Small coins cost about 5.3% there and back (test 17), so the 3% limit kept most of them out. Not tested on past prices; it lets dearer trades in. Later: the smallest coin is $5k, before $8k, for Ghost Dip and the callout accounts; also not tested on past prices when it was chosen. (2) The callout practice, `callouts.mjs`, with a card of its own: four practice accounts of 10 SOL, 1 SOL a buy, one coin at a time. "First call", "Crowd" (3 different people within 5 minutes), "Good callers" (at least 10 calls in 30 days, 3 in 10 doubled) and one that buys coins of the same size that nobody called, to compare. The sizes, selling rules and safety checks of Ghost Dip; the lock on real money does not read them. It needs `GMGN_API_KEY` in Render. **Pass mark, set before the first trade:** after at least 7 days and 100 trades an account must be above 0 after costs, still above 0 without its 3 best trades, and better a trade than the uncalled coins. (3) "Once reach 450mb clear it and stay the 20mb files": the recording of market data is cleared at 450 MB down to its newest 20 MB and goes on at once. Before, it stopped until the next day at 500 MB. Trades, balances and lessons are in other files.
 - 26 December, night, the owner's choices in chat (not live until merged): (1) all models of the practice are replaced by three quick ones: a Trader that alone decides to buy and to sell, an Advisor (a decisions model) asked at the same moment that decides only when the Trader is silent, a Reviewer that writes lessons and the plan. No X, no web search, no "sixth coin is bought anyway". The locked real-money code still names the old models and was not touched. (2) New small-coin buys are switched off (`SMALL_BUYS` in Render), because tests 50 to 53 all lost; open coins are still sold. (3) The Trader also gets the number of callers of a coin once a GMGN key is set. Old tests about the removed models were rewritten for the new ones, none removed.
+- 27 December, the owner: "Research first on github what is profitable trading open source and read the code and apply": the practice account now waits an hour after 3 stops within an hour (`pauseAfterStops`, `stopPause` in strategy.mjs). It counts stops of small coins only, and its copies follow it. Real money is unchanged. Not live until merged. The count of 50 trades for "small buys switched on again" goes on with the pause in: fewer trades, so it takes longer; its pass mark is unchanged.
 
 - **Small buys switched on again (27 December).** The owner's choice, practice money only; nothing in the rules changed. **Pass mark, written before the first new trade:** after 50 finished trades counted from this change, the total after costs is above 0, also without the best 3. If it fails, switch them off again. Expected to fail: tests 50, 52 and 53 lost 5% to 9% a trade.
+- 27 December, the owner: "Yes build": (1) New small-coin buys are off again (`SMALL_BUYS`). The count of 50 trades of "small buys switched on again" ends here unfinished, by the owner's choice; how many trades it had made was not readable from outside. (2) The new-coin fall bet runs with 2 times leverage and a tenth of its account as its own money in each bet (`NEWC2`); a bet open from before keeps its size. **Pass mark, written before its first bet:** after 30 finished bets, above 0 after costs, also without the best 3, better than the bets on other coins, and the account never more than 30% under its best point. (3) A new practice, "Volume crash" (`crash.mjs`), on Hyperliquid's public prices: test 58's rule, bet within seconds after the hour. **Pass mark, written before its first bet:** after 100 finished bets, above 0 after costs, also without the best 3. It is another market than the one tested, so nothing of test 58 carries over. One real read on 27 December: 177 coins answered in half a second, hours in the expected form; only 17 coins there trade $5M a day, so the practice asks for $1M (38 coins). Expect few bets: 100 may take a year or more. Not live until merged.
 
 ## Faults found and fixed
 
