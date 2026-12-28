@@ -218,9 +218,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** 298 coins listed; window 25 Dec 18:38 UTC to 28 Dec 18:38 UTC
 - **Settings tried:** 4 frozen rules
 - **Pass mark set before:** At least 30 trades on at least 15 coins; average above 0 after costs; still above 0 without the 3 best trades; random does as well fewer than 5 times in 100; holds with careful fills
-- **Result:** PENDING. Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
-- **Verdict:** Not yet judged
-- **Weak points:** Must be run after 28 December 18:38 UTC
+- **Result:** Run on 28 December, on 294 coins with prices (1 left out for a broken feed, 3 with too little trading). Careful fills (usual fills in brackets): A 586 trades on 137 coins, 39% won, -7.07% a trade (-4.40%); B 488 on 137, 42%, -8.37% (-5.74%); C 217 on 94, 71%, -5.66% (-1.34%); D 393 on 132, 41%, -8.73% (-6.64%). Without the 3 best trades: -7.22, -8.57, -5.78, -8.98%. Random moments did as well in 0%, 0.2%, 0.1% and 3.3% of tries. With $610, 2 places and 1 SOL a trade: -$16.76, -$15.87, -$29.12 and -$15.73 a day. A second scorer written apart got the same trades, coins and averages
+- **Verdict:** FAILED, all four. They chose better moments than chance, and still lost: with careful fills all four are below zero even before costs
+- **Weak points:** Three days only; a minute without a trade has no price (the middle coin has one in about 8% of the minutes); costs are assumed, about 5% there and back, no real fills
+- **Before the run:** Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
 
 ### 23. Pool-fee (liquidity provider) study
 
@@ -680,7 +681,6 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Price delay on the live server is unknown; lateness was measured only on the test machine.
 - The change to scan from $8k is on the live server since 26 December 12:51 UTC. Whether its scan finds coins shows only on the signed-in page, which was not looked at.
 - The pool practice was not checked over several days.
-- The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
 - TP1 and TP2 are in the main practice account for coins over $60k only (the owner's choice of 26 December). These exact rules have no test on past prices. The nearest ones lost: buying any new coin with +8/-8 (test 17, about -5% a trade) and two targets on small coins (test 37). TP1 then a sale back at the buy price comes out about even, a little below after costs.
 - The FOMO site's trader data could not be read without a login.

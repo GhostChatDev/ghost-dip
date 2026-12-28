@@ -99,7 +99,7 @@ On 2025 and 2026, years it was not picked on: 275 bets, 73% won, +1.24% a bet af
 
 1. Done: on 26 December at 14:48 UTC the live page loaded and all five practices were running (new-coin card: 947 coins, read through 25 December). Still to look at, signed in: the SCANNER card, because no small-coin trade had happened since 05:09 UTC.
 2. Done: the owner had both older bets on a fall switched off (26 December). After the merge, check their cards are gone from the live page.
-3. After 28 December 18:38 UTC: run the three-day test, `research/forward-test/README.md`. Judge only by its four pass lines and write the result into the journal (test 22). The session on the old account is also set to run it once at 18:47 UTC; it only reports in its own chat. The second session is set to run it at 18:49 UTC and write it in.
+3. Done on 28 December: the three-day test ran and all four rules failed (test 22). Nothing is waiting on it.
 4. Done: TP1 and TP2 are in the main practice account for coins over $60k (`paperReason` in `strategy.mjs`; real money still uses `exitReason` alone). The log gets one sale for the whole trade, so the lock on real money counts it as one.
 5. Look at the new-coin card after 30 finished bets, in 3 to 8 months: a first look, not a proof.
 6. Answered: no $5 buys; 1 SOL is the smallest. These exact rules have no test on past prices: watch the Ghost Dip card (it counts again from the merge).
