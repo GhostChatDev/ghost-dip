@@ -218,9 +218,9 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** 298 coins listed; window 25 Dec 18:38 UTC to 28 Dec 18:38 UTC
 - **Settings tried:** 4 frozen rules
 - **Pass mark set before:** At least 30 trades on at least 15 coins; average above 0 after costs; still above 0 without the 3 best trades; random does as well fewer than 5 times in 100; holds with careful fills
-- **Result:** PENDING. Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
-- **Verdict:** Not yet judged
-- **Weak points:** Must be run after 28 December 18:38 UTC
+- **Result:** Run on 28 December. 294 coins with prices (1 left out for a broken feed). Average a trade, usual/careful fills: A 586 trades on 137 coins -4.40%/-7.07%; B 488 on 137 -5.74%/-8.37%; C 217 on 94 -1.34%/-5.66%; D 393 on 132 -6.64%/-8.73%. Without the 3 best trades (careful): -7.22, -8.57, -5.78, -8.98. Each did better than buying at random moments (random: -10.91, -11.57, -8.90, -10.93), but all lost. Before the window: Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
+- **Verdict:** FAILED, all four. Enough trades and coins, but the average and the average without the 3 best trades are below 0. Nothing goes live
+- **Weak points:** Three days, one market; some trades (44 to 89 a rule) were still open at the end of the window
 
 ### 23. Pool-fee (liquidity provider) study
 
