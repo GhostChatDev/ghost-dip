@@ -10,6 +10,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Second lead, only on paper: on futures, a coin that falls 3% in an hour with 20 times the usual trading goes on falling (test 58), but the gain is gone within two minutes.
 - For a goal of $10,000 a month: the new-coin fall bet at 20% of the account a bet made about 2.9% a month in 2025-2026 and 0.9% since April. That needs an account of about $340,000 to $1.1 million, and these coins are too thinly traded for bets of that size.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
+- Buying on pump.fun's launch curve, at its real fee of 1.25% each way, loses too (test 65), and two of three new coins hold a robot that trades free coins against the buyers.
 - The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
 - Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
 - The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
@@ -639,11 +640,12 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 - **Tested:** Buying pump.fun coins while they are still on the launch curve, where the price is an exact formula and the real fee is 1.25% each way. `research/math/CURVE-PASS-MARKS.md`
 - **Data:** Every trade of every coin on the curve, recorded live on 31 December: the first two hours to learn from, the next two to score once
-- **Settings tried:** Counted when done; at most 3 frozen before the second recording is read
+- **Settings tried:** On the first recording 360 ways of selling at 11 heights, 1,920 formulas, 7,200 settings around the maker's share, 8 of copying winners; 3 frozen
 - **Pass mark set before:** On the second recording: 50 trades on 40 coins; above 0 after costs, also without the best 3; better than random coins at the same height in 95% of draws; above 0 with orders 6 seconds late
-- **Result:** Recording
-- **Verdict:** Not yet judged
-- **Weak points:** Four hours of one night; orders can fail or be overtaken
+- **Result:** Scored once on the second recording: the formula 44 coins, -9.5% each; "the maker still holds a quarter and money pours in" 72 coins, -1.5% (-8.2% without the best 3); the same with half 61 coins, -0.3% (-7.9%). The last stretch (80 to 100 SOL), both recordings, every coin: -4% to -17% on 54 to 90 coins. Buying every coin: about -3% to -8%. Copying the wallets that won in the first hour lost, and most of them lost in the second. Buying at the very instant of the sign made money, but nothing was left of it 0.02 seconds later. A second worker checked the simulator and found no fault that hides a profit
+- **Found on the way:** In 67% of new coins a wallet that pays no fee trades within seconds of the launch, most likely pump.fun's own Mayhem robot with its free extra billion. When it sells, the curve loses about 11 times the SOL it takes out. Holding those coins lost 12% to 17% in 3 minutes. No earlier test left them out
+- **Verdict:** FAILED, all three. The price of the curve is fair or worse for anyone who is not in the same instant as the trade
+- **Weak points:** Four hours of one night; a third of the launches were missed; missed trades make the early results look 2 to 4 points too good; what happens right after a coin leaves the curve was not recorded
 
 ## What was built and changed
 
