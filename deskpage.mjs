@@ -418,7 +418,7 @@ function draw(s){
   $('mode').textContent=real?'REAL MODE · REAL SOL':'PAPER MODE · SIMULATION';
   $('mode').className='pill'+(real?' bad':'');
   // The header and footer must say the same as the badge: in real mode they must not promise paper only.
-  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · '+(s.team?'Ghost Dip buys and sells · the Trader decides on every coin':'AI analyst researches and decides · AI risk check before every order')+' · every decision logged';
+  $('modeline').textContent=real?'REAL SOL · real orders can be sent · you can lose all of it · every decision logged':'paper only · '+(s.team?'Ghost Dip buys and sells · the Trader decides on every coin':s.aiOff?'the rules decide each buy':'AI analyst researches and decides · AI risk check before every order')+' · every decision logged';
   $('foot').textContent=real?'REAL MODE: orders use real SOL from the server wallet (0.005 SOL a buy). Past results do not predict real ones. Not financial advice.':'The bot trades on paper only: simulated fills. The USDC buy card is real money, signed in your own wallet. Not financial advice.';
   const rb=$('real');
   rb.textContent=real?'Real':'Paper';
@@ -506,7 +506,7 @@ function draw(s){
   const size='$'+capk(s.rules.capMin)+'–'+capk(s.rules.capMax),svc=[
    ['feed',real?'PumpPortal + Solana RPC · free':'Jupiter + DEX Screener · free','coins watched '+(real?s.liveTotal:s.picks.total)+' · last message '+(typeof s.feedAgeSec==='number'?s.feedAgeSec+' s ago':'none'),s.feedText.startsWith('Feed live')?'ok':s.feedText.startsWith('Stopped')?'':'bad',s.feedText.startsWith('Feed live')?'STREAM':s.feedText.startsWith('Stopped')?'STOPPED':'DOWN'],
    ['scan',size+' · 15+ buys · '+s.rules.buyRatio+':1 buy/sell','scanned '+s.picks.total+' · dropped '+(s.picks.total-s.picks.inRange),'ok','READY'],
-   ['ai',real?'web research first · numbers decide':s.team?'works beside the trade':'numbers first · web check last','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
+   ['ai',real?'web research first · numbers decide':s.team?'works beside the trade':s.aiOff?'off for practice trades':'numbers first · web check last','AI spent today '+usd(s.aiSpent)+' · daily limit '+usd(s.aiLimit)+(s.aiWhy?' · '+s.aiWhy:'')+(lastRole?' · last: '+(lastRole.said??(lastRole.pass?'pass':'no'))+(lastRole.reason?' · '+lastRole.reason:''):''),lastRole?(lastRole.pass?'ok':'bad'):(s.aiWhy?'bad':''),'IDLE'],
    ['risk','stop −'+s.rules.stopLossPct+'% · take profit +'+s.rules.takeProfitPct+'%'+(s.rules.tp2Pct?' (bigger coins: TP2 +'+s.rules.tp2Pct+'%)':''),(()=>{const rk=!s.team&&roles.find(r=>r.role==='risk'&&r.pass===false);return rk?('Last risk check: DENY · '+(rk.reason||'the entry does not fit the limits')):null;})()||(s.aiWhy?'No entry: '+s.aiWhy:'Risk is armed · AI spent today '+usd(s.aiSpent)),s.aiWhy||!s.team&&roles.some(r=>r.role==='risk'&&!r.pass)?'bad':'ok',s.aiWhy?'OFF':!s.team&&roles.some(r=>r.role==='risk'&&!r.pass)?'DENIED':'ARMED'],
    ['exec','paper fills with fees + slippage','orders '+(s.fills??s.journal.length)+' · '+(s.position?'open':'flat'),s.position?'ok':'','OPEN'],
    ['ledger','journal + AI costs','fills '+(s.fills??s.journal.length)+' · AI '+usd5(s.ai)+(s.aiOn?(s.team?' · AI looks beside each entry':' · AI gates each entry'):''),'ok','LOGGING'],
@@ -535,7 +535,7 @@ const step=(name,cap,cls,tag)=>{const d=el('div','step '+cls);if(tag)d.append(el
   $('verdict').className='pill '+(t&&t.filter?'ok':'bad');
   // The analyst's own last decision, as it was logged (its word, and whether that passed).
   const jr=s.team?null:roles.find(r=>r.role==='decision');
-  $('decide').textContent=jr?'AI analyst last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy')+(jr.reason?' · '+jr.reason:''):(s.aiWhy?'No entry: '+s.aiWhy:(s.team?'See the votes on the Ghost Dip card.':'AI analyst has not decided on a coin yet.'));
+  $('decide').textContent=s.aiOff?'The AI is off for practice trades: the rules decide each buy.':jr?'AI analyst last decided '+String(jr.said??'-').toLowerCase()+' → '+(jr.pass?'buy':'no buy')+(jr.reason?' · '+jr.reason:''):(s.aiWhy?'No entry: '+s.aiWhy:(s.team?'See the votes on the Ghost Dip card.':'AI analyst has not decided on a coin yet.'));
   // Position card: price line of the held coin with the entry and stop levels marked.
   const p=s.position;
   $('poscoin').textContent=short(s.traded);

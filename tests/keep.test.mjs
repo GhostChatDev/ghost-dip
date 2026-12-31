@@ -9,6 +9,7 @@ import {book,day,strictAi} from '../strategy.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {report} from '../desk.mjs';
 import {readEvents} from '../record.mjs';
+import {createBrain} from '../brain.mjs';
 
 const LINK='test-admin-key-0123456789abcdef',sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const newDir=(t,state={})=>{const dir=mkdtempSync(join(tmpdir(),'gd-keep-'));writeFileSync(join(dir,'state.json'),JSON.stringify({paper:book(100),live:book(0),ai:{spent:0,pending:null,log:[]},...state}));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;};
@@ -107,8 +108,13 @@ test('K12. AI_PAPER=off: no AI is asked for practice, though GHOST_AI=on and a k
   const life=async mode=>{const dir=newDir(t,{team:owed(),big:{v:4,since:1,jumpFrom:1,first:1,aiFrom:0}}),log=join(dir,'asked.txt'),s=await server(t,dir,{GHOST_AI:'on',AI_PAPER:mode,OPENROUTER_API_KEY:'sk-or-v1-'+'a'.repeat(64),FETCHLOG:log});
     await sleep(3500);const now=await s.post('/status');await s.end();return {now,asked:existsSync(log)?readFileSync(log,'utf8').split('\n').filter(u=>u.includes('openrouter')):[]};};
   const on=await life('team');assert.ok(on.asked.length>0,'with the team a lesson is asked for, so this test can see a question');
-  const off=await life('off');assert.deepEqual(off.asked,[]);assert.equal(off.now.team,null);assert.equal(off.now.brain,null);assert.equal(off.now.aiOff,true);assert.doesNotMatch(off.now.whyNot,/AI today/);
+  const off=await life('off');assert.deepEqual(off.asked,[]);assert.equal(off.now.team,null);assert.equal(off.now.brain,null);assert.equal(off.now.aiOff,true);assert.equal(off.now.aiOn,false,'the ledger must not say the AI gates entries');assert.doesNotMatch(off.now.whyNot,/AI today/);
   assert.match(off.now.setup.find(r=>r.id==='ai').say,/off for practice/);
   assert.equal(strictAi({GHOST_HOSTED:'on',GHOST_AI:'on'},false),true,'real money still needs the AI');
-  const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.match(src('runner.mjs'),/asked=beside\|\|quiet\?/,'off: a practice buy asks nothing before it');assert.match(src('deskpage.mjs'),/s\.aiOff/);assert.match(src('render.yaml'),/- key: GHOST_AI\s+value: "on"/,'real money keeps its check');
+  const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.match(src('runner.mjs'),/asked=beside\|\|quiet\?/,'off: a practice buy asks nothing before it');for(const x of [/'the rules decide each buy'/,/'off for practice trades'/,/'The AI is off for practice trades: the rules decide each buy\.'/])assert.match(src('deskpage.mjs'),x);assert.match(src('render.yaml'),/- key: GHOST_AI\s+value: "on"/,'real money keeps its check');
+});
+test('K13. with the AI off, a vote saved while it was on does not block a buy',()=>{
+  const A='So11111111111111111111111111111111111111112',market={quote:()=>({price:1}),status:()=>({up:true}),quotes:()=>[]};
+  const state={paper:book(100),agent:{picks:[{mint:A,at:Date.now(),price:1,said:Date.now(),votes:[{who:'trader',yes:false}],buy:false}]}};
+  assert.match(createBrain({state,market}).news(A),/said no/);assert.equal(createBrain({state,market,off:()=>true}).news(A),null);
 });
