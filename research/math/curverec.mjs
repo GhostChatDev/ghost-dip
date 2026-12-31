@@ -1,6 +1,7 @@
 // Records every trade on pump.fun's launch curve, of every coin, from Solana's public log stream; and every launch from PumpPortal's free one.
 // Use: NODE_USE_ENV_PROXY=1 node curverec.mjs OUT.jsonl MINUTES     Nothing is signed, sent or bought.
-// Lines: ["n",ms,mint,creator,first buy in SOL]   ["t",ms,mint,1 buy/0 sell,SOL,tokens,SOL in the curve (virtual),wallet,fee bps,creator fee bps]   ["gap",ms,seconds without a stream]
+// Lines: ["n",ms,mint,creator,first buy in SOL]   ["t",ms,mint,1 buy/0 sell,SOL,tokens,SOL in the curve (virtual),wallet,fee bps,creator fee bps,1 = printed by pump.fun itself,tokens in the curve (virtual)]
+// There are several kinds of curve, some priced in another coin. The classic one has SOL x tokens = 30 x 1.073 billion: curve.py keeps only that one   ["gap",ms,seconds without a stream]
 import fs from 'node:fs';
 import {b58encode,PUMP_ID,TRADE_DISC} from '../../pumplogs.mjs';
 const [,,OUT,MIN]=process.argv,out=fs.createWriteStream(OUT,{flags:'a'}),end=Date.now()+MIN*60000,seen=new Map();
@@ -14,13 +15,14 @@ function logs(id){
   w.onerror=again;w.onclose=again;
   w.onmessage=e=>{
     beat=Date.now();const v=JSON.parse(e.data).params?.result?.value;if(!v||v.err||seen.has(v.signature))return;
-    let any=false;
+    let any=false;const stack=[];
     for(const l of v.logs){
+      const m=/^Program (\w{32,44}) (invoke|success|failed)/.exec(l);if(m){if(m[2]==='invoke')stack.push(m[1]);else stack.pop();continue;}
       if(!l.startsWith('Program data: vdt/'))continue; // the first bytes of a trade event, in base64
       const b=Buffer.from(l.slice(14),'base64');if(b.length<113||!b.subarray(0,8).equals(disc))continue;
       if(!any){any=true;const t=Date.now();if(t-last>3000)put(['gap',t,Math.round((t-last)/1000)]);last=t;}
       const n=o=>Number(b.readBigUInt64LE(o)),bps=o=>b.length>=o+8?n(o):null;trades++;
-      put(['t',beat,b58encode(b.subarray(8,40)),b[56],n(40)/1e9,n(48)/1e6,n(97)/1e9,b58encode(b.subarray(57,89)),bps(161),bps(209)]);
+      put(['t',beat,b58encode(b.subarray(8,40)),b[56],n(40)/1e9,n(48)/1e6,n(97)/1e9,b58encode(b.subarray(57,89)),bps(161),bps(209),stack.at(-1)===PUMP_ID?1:0,n(105)/1e6]);
     }
     if(any){seen.set(v.signature,beat);if(seen.size>40000)for(const k of seen.keys()){seen.delete(k);if(seen.size<20000)break;}}
   };

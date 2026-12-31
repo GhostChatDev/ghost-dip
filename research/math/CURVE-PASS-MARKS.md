@@ -21,3 +21,13 @@ How to sell: target, stop, trailing stop, time, or when the coin is about to lea
 4. Average above 0 when both orders come 6 seconds late instead of 3.
 
 A pass is not proof: it earns a practice account with a new mark. Weak points known now: four hours of one night, the 31st of December; a real order can fail or be overtaken.
+
+## Added 31 December 2026, 04:42 UTC, before recording B was read. From here on this file is only added to
+**What recording A taught about the data.** In two of three new coins pump.fun's own robot (Mayhem Mode) trades a free extra billion of the coin without fees and shifts the curve. Those coins, and
+the few on other curves, are left out: both are marked at launch. What stays is the classic curve, 1,253 coins seen from launch in A.
+**Settings tried on A:** 660 ways of selling at 11 heights, 1,920 formulas, 7,200 settings around the maker's share, 8 of copying winners. None was above 0 without its 3 best trades on coins it had not
+learned from. So nothing here is expected to pass. The three least bad are frozen, one bet a coin, at the first of the heights 32, 34, 37, 40, 45, 50, 60, 70, 80 where it holds:
+1. The ridge formula (`curve_score.py`, strength 30, learned from A), its top 5%: sell at +60%, -60%, 15% under its top, or after 2 minutes.
+2. The maker still holds 25% or more of what is in the curve, 10 SOL or more came in within 60 seconds, 45 to 80 SOL in the curve: +30%, -10%, 15 seconds.
+3. The same with 50% and 3 SOL, and a trailing stop of 15%.
+If a rule makes money on fewer than 50 trades it is not judged, and recording goes on.
