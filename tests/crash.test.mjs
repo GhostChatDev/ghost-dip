@@ -70,3 +70,16 @@ test('X10. after being off it reads back the hours it missed: the bet ends where
   ({d}=await off([[97,99,85,86],[86,160,86,160]],160));assert.match(d.why,/fell 10%/);near(d.exit,96*.9);
   ({d,w}=await off([[97,99,95,98]],99));assert.equal(d,undefined,'neither was hit: it goes on');assert.equal(w.B().open.length,1);
 });
+test('X11. a stop hit in the hour it went off, or in the hour it comes back in, is not missed',async()=>{
+  const off=async(missed,px)=>{const w=await crashed();w.bars.AAA=to=>missed.map(([h,...r])=>[H+h*HOUR,...r,100]).filter(r=>r[0]<to);w.px.AAA=px;await w.tick(48*HOUR);return w.B().done[0];};
+  let d=await off([[1,96,130,95,90],[2,90,91,85,86]],99);assert.match(d.why,/rose/,'the stop came first, in the hour it went off');near(d.exit,96*1.05);
+  d=await off([[2,97,99,95,98],[49,98,130,97,99]],99);assert.match(d.why,/rose/,'in the running hour');near(d.exit,96*1.05);
+});
+test('X12. candles that keep failing do not leave a bet unjudged: after a few tries today\'s price counts',async()=>{
+  const w=await crashed();w.bars.AAA=()=>{throw Error('no candles');};w.px.AAA=300;await w.tick(48*HOUR);for(let i=0;i<40&&w.B().open.length;i++)await w.tick(60000);
+  assert.equal(w.B().open.length,0);assert.match(w.B().done[0].why,/rose/);
+});
+test('X13. the 3 days end at the price of that moment, not at what came after',async()=>{
+  const w=await crashed();w.bars.AAA=to=>Array.from({length:80},(_,i)=>[H+(2+i)*HOUR,99,i>=71?130:99.5,98,99,100]).filter(r=>r[0]<to);w.px.AAA=130;await w.tick(90*HOUR);
+  const d=w.B().done[0];assert.match(d.why,/3 days/);near(d.exit,99);assert.equal(d.out,H+73*HOUR);
+});

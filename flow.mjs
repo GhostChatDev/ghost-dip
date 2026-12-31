@@ -1,5 +1,5 @@
 // Buyers' week ("FLOW"), on trial as practice. Each day the 100 most traded futures are sorted by how much of their last 7 days of trading was buyers
-// taking the price; the practice bets on a rise of the top fifth and on a fall of the bottom fifth, the same money each way. On past prices (JOURNAL.md
+// taking the price; the practice bets on a rise of the top fifth and on a fall of the bottom fifth, about the same money each way. On past prices (JOURNAL.md
 // test 60) it made money over 2021 to 2026, but it FAILED the luck check, so this is a test on new days (test 62), not a winner.
 // It reads the public files the rule was tested on: a day's file is there the next morning. So it trades at the closing price of the day, with what was
 // known the day before. Funding is not counted. Paper only: nothing is signed or sent, and it holds no account anywhere.
@@ -65,12 +65,17 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
     const c=data.coins[coin],h=new Map((c?.h??[]).map(r=>[r[0],r]));for(const r of rows)h.set(r[0],r);
     const sorted=[...h.values()].sort((a,b)=>a[0]-b[0]);data.coins[coin]={f:Math.min(c?.f??sorted[0][0],sorted[0][0]),h:sorted};
   }
-  // A few questions at a time. A batch that fails keeps nothing of itself and is asked again.
-  async function ask(todo,one,got){
-    for(let i=0;i<todo.length;i+=rule.batch){
-      const some=todo.slice(i,i+rule.batch),answers=await Promise.all(some.map(one));
-      answers.forEach((rows,k)=>got(some[k],rows));await wait(rule.gapMs);
+  const fails=new Map();
+  // One batch of questions. One that fails is asked again next time; after 3 tries it is given up for now, but only while the store still answers for
+  // Bitcoin (a day it surely has): when it answers nothing, that fails too and nothing is given up. -> the ones still to ask
+  async function ask(todo,key,one,got){
+    const answers=await Promise.all(todo.map(x=>one(x).then(rows=>({x,rows}),()=>({x,failed:true})))),again=[],broken=[];
+    for(const {x,rows,failed} of answers){
+      if(!failed){fails.delete(key(x));got(x,rows);continue;}
+      const n=(fails.get(key(x))??0)+1;fails.set(key(x),n);(n<3?again:broken).push(x);
     }
+    if(broken.length){if(!await day(CLOCK,from-1))throw Error('the store does not answer');for(const x of broken){fails.delete(key(x));got(x,null);}}
+    await wait(rule.gapMs);return again;
   }
   // The two months before the first day, so that the first day can be sorted.
   async function past(){
@@ -79,9 +84,10 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
       const months=[2,1].map(n=>new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()-n)).toISOString().slice(0,7));
       data.past={left:l.flatMap(c=>months.map(m=>[c,m]))};
     }
-    for(let n=0;n<rule.perTick&&data.past.left.length;n+=rule.batch){
-      await ask(data.past.left.slice(0,rule.batch),([c,m])=>month(c,m),([c],rows)=>{if(rows)keep(c,rows);});
-      data.past.left.splice(0,rule.batch);
+    for(let n=0;n<rule.perTick&&data.past.left.length;){
+      const some=data.past.left.splice(0,rule.batch);n+=some.length;
+      let again;try{again=await ask(some,([c,m])=>c+' '+m,([c,m])=>month(c,m),([c],rows)=>{if(rows)keep(c,rows);});}catch(e){data.past.left.unshift(...some);throw e;}
+      if(again.length){data.past.left.push(...again);break;} // tried again next minute
     }
     if(!data.past.left.length)data.past=true;
     save();
@@ -105,7 +111,7 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
       if(to)data.pos[c]={usd:to,px:r[1]};else delete data.pos[c];
     }
     const made=pnl-cost;data.net+=made;data.days.push([D,made,before>0?made/before:0]);
-    for(const [c,x] of Object.entries(data.coins)){x.h=x.h.filter(r=>r[0]>D-rule.swing-3);if(!x.h.length&&!data.pos[c])delete data.coins[c];}
+    for(const x of Object.values(data.coins))x.h=x.h.filter(r=>r[0]>D-rule.swing-3); // the first day it was listed (f) is kept for good
     data.day=D+1;data.none={};
   }
   async function round(){
@@ -115,15 +121,26 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
     if(t<(D+1)*DAY||t<askAt)return;
     const late=t>=(D+1+rule.waitD)*DAY; // after 4 days it waits for nothing more
     const has=c=>data.coins[c]?.h.some(r=>r[0]===D);
-    if(seen?.day!==D){if(!has(CLOCK)){const rows=await day(CLOCK,D);if(rows)keep(CLOCK,rows);else if(!late){askAt=t+rule.againMs;return;}}seen={day:D,at:t};}
-    if(!late&&t-seen.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other
+    if(seen?.day!==D){
+      if(!has(CLOCK)){
+        const rows=await day(CLOCK,D);
+        if(rows)keep(CLOCK,rows);
+        else{ // no file for Bitcoin: it waits. Only when the next day's is there is this day a hole in the store: passed over, nothing booked
+          if(late&&await day(CLOCK,D+1)){data.day=D+1;data.none={};save();return;}
+          askAt=t+rule.againMs;return;
+        }
+      }
+      seen={day:D,at:t};
+    }
+    if(t<(D+2)*DAY&&t-seen.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other; an older day is all there
     if(!list||t-listedAt>DAY/2){const l=await names();if(l.length){list=l;listedAt=t;}else if(!list)return;}
-    // Every coin that traded lately, is held, or is new to it. A file already read, or found missing, is not asked for again.
-    const due=list.filter(c=>!has(c)&&data.none[c]!==D&&(!data.coins[c]||data.pos[c]||data.coins[c].h.some(r=>r[0]>=D-10)));
-    await ask(due.slice(0,rule.perTick),c=>day(c,D),(c,rows)=>{if(rows)keep(c,rows);else data.none[c]=D;});
-    if(due.length>rule.perTick){save();return;}
-    const waiting=Object.keys(data.pos).filter(c=>!has(c));
-    if(waiting.length&&!late){for(const c of waiting)delete data.none[c];askAt=t+rule.againMs;save();return;} // a held coin's file is late
+    // Every listed coin. A file already read, or found missing, is not asked for again.
+    const due=list.filter(c=>!has(c)&&data.none[c]!==D),some=due.slice(0,rule.perTick),again=[];
+    for(let i=0;i<some.length;i+=rule.batch)again.push(...await ask(some.slice(i,i+rule.batch),c=>c+' '+D,c=>day(c,D),(c,rows)=>{if(rows)keep(c,rows);else data.none[c]=D;}));
+    if(due.length>some.length||again.length){save();return;}
+    // For 4 days it waits for the file of every coin it holds, and for all but a few of those that traded the day before (a coin taken off has none).
+    const traded=Object.keys(data.coins).filter(c=>data.coins[c].h.some(r=>r[0]===D-1&&r[2]>0)),missing=traded.filter(c=>!has(c)),held=Object.keys(data.pos).filter(c=>!has(c));
+    if(!late&&(held.length||missing.length>traded.length*.02)){for(const c of [...held,...missing])delete data.none[c];askAt=t+rule.againMs;save();return;}
     book(D);save();
   }
   return {

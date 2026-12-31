@@ -28,19 +28,20 @@ export function createCrash({state,mids,hours,rule=CRASH,now=Date.now,on=()=>tru
     const net=worth(b,price),pct=net/b.stake*100;B.open.splice(B.open.indexOf(b),1);B.n++;B.net+=net;if(net>0)B.wins++;B.pcts.push(pct);if(B.pcts.length>500)B.pcts.shift();
     B.done.unshift({coin:b.coin,at:b.at,out,why,late:b.late,entry:b.entry,exit:price,net,pct});B.done.length=Math.min(B.done.length,50);
   }
-  // The whole hours it missed while it was off, from the candles: the bet ends where the stop or the target was first hit (the stop first when one hour
-  // holds both), or at its 3 days when those ran out more than an hour ago. Funding is counted up to that hour.
+  // What it missed while it was off, from the candles: the bet ends where the stop or the target was first hit (the stop first when one hour holds both),
+  // or at its 3 days when those ran out over an hour ago. The hour it went off in and the hour still running count for the stop only: it watched every
+  // 5 seconds before, so a price over the stop there came after. Funding is counted up to that hour.
   function replay(B,b,rows,funding,t){
-    const end=b.at+rule.holdMs,from=Math.floor(b.seenAt/HOUR)*HOUR+HOUR;
-    for(const [at,open,high,low,shut] of rows){
-      if(at<from||at+HOUR>t)continue;if(at>=end)break;
-      const stop=b.entry*(1+rule.stop),take=b.entry*(1-rule.take);let price,why;
-      if(high>=stop){price=Math.max(open,stop);why='the price rose '+((price/b.entry-1)*100).toFixed(1)+'%';}
-      else if(low<=take){price=take;why='the price fell '+rule.take*100+'%';}
-      else if(at+HOUR>=end&&t-end>HOUR){price=shut;why=rule.holdMs/24/HOUR+' days were up';}
+    const end=b.at+rule.holdMs,from=Math.floor(b.seenAt/HOUR)*HOUR;
+    for(const [at,open,high,low] of rows){
+      if(at<from||at>=t)continue;if(at>=end)break;
+      const stop=b.entry*(1+rule.stop),take=b.entry*(1-rule.take);let price,why,out=Math.min(at+HOUR,t);
+      if(at+HOUR>end){if(t-end<=HOUR)break;price=open;out=at;why=rule.holdMs/24/HOUR+' days were up';} // its last hour: the price as it ran out
+      else if(high>=stop){price=Math.max(open,stop);why='the price rose '+((price/b.entry-1)*100).toFixed(1)+'%';}
+      else if(low<=take&&at>from&&at+HOUR<=t){price=take;why='the price fell '+rule.take*100+'%';}
       else continue;
-      for(;b.paid+HOUR<=at+HOUR;b.paid+=HOUR)b.funding+=b.stake*funding;
-      close(B,b,price,at+HOUR,why);return true;
+      for(;b.paid+HOUR<=out;b.paid+=HOUR)b.funding+=b.stake*funding;
+      close(B,b,price,out,why);return true;
     }
     return false;
   }
@@ -53,8 +54,10 @@ export function createCrash({state,mids,hours,rule=CRASH,now=Date.now,on=()=>tru
       const q=m.get(b.coin);
       if(!q){if(t-b.seenAt>=rule.goneMs)close(B,b,b.price,t,'it has no price any more');continue;}
       if(t-b.seenAt>HOUR){ // it was off: read what it missed before judging today's price
-        let rows;try{rows=await hours(b.coin,Math.floor(b.seenAt/HOUR)*HOUR,t);}catch{continue;}
-        if(replay(B,b,rows,q.funding,t))continue;
+        if(t<(b.tryAt??0))continue;
+        let rows=null;try{rows=await hours(b.coin,Math.floor(b.seenAt/HOUR)*HOUR,t);}
+        catch{b.tries=(b.tries??0)+1;b.tryAt=t+60000;if(b.tries<5&&t-b.at<rule.holdMs)continue;} // no candles after 5 tries, or past its 3 days: today's price
+        if(rows&&replay(B,b,rows,q.funding,t))continue;
       }
       for(;b.paid+HOUR<=h;b.paid+=HOUR)b.funding+=b.stake*q.funding; // a bet on a fall is paid the funding when it is above 0
       b.price=q.price;b.seenAt=t;

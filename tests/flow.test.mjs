@@ -25,7 +25,7 @@ function world({coins=market(),data={},rule=FLOW,at=D0*DAY+12*3600000}={}){
   const w={coins,data,now:at,on:true,asked:[],fail:null,late:{},saves:0};
   const there=(n,d)=>(d+1)*DAY+10*3600000<=w.now&&!(w.now<w.late[n+' '+d]),ask=x=>{w.asked.push(x);if(w.fail&&x.includes(w.fail))throw Error('down');};
   const names=async()=>{ask('names');return [...w.coins.keys()];};
-  const day=async(n,d)=>{ask('day '+n+' '+d);const c=w.coins.get(n);if(!c||!there(n,d))return null;const r=row(c,d);return r?[r]:null;};
+  const day=async(n,d)=>{ask('day '+n+' '+d);const c=w.coins.get(n);if(!c||!there(n,d)||(w.stop!=null&&d>=w.stop)||w.holes?.(n,d))return null;const r=row(c,d);return r?[r]:null;};
   const month=async(n,m)=>{ask('month '+n+' '+m);const c=w.coins.get(n),[y,mm]=m.split('-').map(Number),out=[];for(let d=Date.UTC(y,mm-1)/DAY;d<Date.UTC(y,mm)/DAY;d++){const r=there(n,d)&&row(c,d);if(r)out.push(r);}return out.length?out:null;};
   w.bot=createFlow({data,names,month,day,rule,now:()=>w.now,on:()=>w.on,save:()=>{w.saves++;},wait:async()=>{}});
   w.run=async(days=1)=>{for(let i=0;i<days*24;i++){w.now+=3600000;for(let k=0;k<3;k++)await w.bot.tick();}};
@@ -106,4 +106,20 @@ test('F11. the worker keeps it in its own file, the page shows it, a visitor see
   for(const f of ['lock.mjs','wallet.mjs','usdcbot.mjs'])assert.doesNotMatch(src(f),/flow\.mjs/);
   const seen=watchView({mode:'paper',running:true,flow:{running:true,n:1,days:1,net:2,account:612,verdict:'too few',up:[{coin:'A',usd:30}],down:[],recent:[],since:1,day:2,need:180,secret:'x'}});
   assert.equal(seen.flow.net,2);assert.equal(seen.flow.secret,undefined);assert.deepEqual(seen.flow.up,[{coin:'A',usd:30}]);
+});
+test('F12. one coin whose file keeps failing does not stop the days, nor the start: it is left out',async()=>{
+  const w=world();w.fail='day '+name(20)+' ';await w.run(3);assert.ok(w.data.days.length>=2,'days booked: '+w.data.days.length);
+  const x=world();x.fail='month '+name(20)+' ';await x.run(2);assert.equal(x.data.past,true);assert.ok(x.data.days.length>=1);
+});
+test('F13. when the store has no files at all it waits, and keeps its bets; a single day with no file at all is passed over, not booked',async()=>{
+  const w=world();await w.run(1);const held=JSON.stringify(w.data.pos);w.stop=D0+1;await w.run(10);assert.equal(w.data.days.length,1,'nothing booked while the store is silent');assert.equal(JSON.stringify(w.data.pos),held);
+  w.stop=null;await w.run(3);assert.ok(w.data.days.length>=11,'caught up: '+w.data.days.length);assert.ok(Object.keys(w.data.pos).length>=20);
+  const x=world();await x.run(1);x.holes=(n,d)=>d===D0+1;await x.run(8);const booked=x.data.days.map(r=>r[0]);assert.ok(!booked.includes(D0+1),'no books for a day with no file');assert.ok(booked.includes(D0+2));assert.ok(Object.keys(x.data.pos).length>=20,'nothing was closed for it');
+});
+test('F14. a coin whose files were missing for a while is read again at once when they return, and is not taken for a new listing',async()=>{
+  const w=world();w.holes=(n,d)=>n===name(20)&&d>D0&&d<=D0+14;await w.run(20);const c=w.data.coins[name(20)];assert.ok(c.f<=D0-60,'its first day is remembered: '+(D0-c.f));assert.ok(c.h.some(r=>r[0]===D0+16),'read again');
+});
+test('F15. files that come hours after Bitcoin\'s are waited for, not only those of held coins',async()=>{
+  const w=world();await w.run(1);for(const n of w.coins.keys())if(!w.data.pos[n]&&n!=='BTCUSDT')w.late[n+' '+(D0+1)]=(D0+2)*DAY+15*3600000;
+  await w.run(1);assert.equal(w.data.days.length,1,'it waits for them');await w.run(1);assert.ok(w.data.days.length>=2);assert.ok(w.data.coins[name(20)].h.some(r=>r[0]===D0+1),'and read them');
 });
