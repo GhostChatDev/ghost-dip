@@ -31,3 +31,9 @@ learned from. So nothing here is expected to pass. The three least bad are froze
 2. The maker still holds 25% or more of what is in the curve, 10 SOL or more came in within 60 seconds, 45 to 80 SOL in the curve: +30%, -10%, 15 seconds.
 3. The same with 50% and 3 SOL, and a trailing stop of 15%.
 If a rule makes money on fewer than 50 trades it is not judged, and recording goes on.
+
+## Added 31 December 2026, 06:36 UTC, before recording B was read: what a second worker found, and the late stretch
+Corrections: there were 360 ways of selling, not 660. The gain with instant orders is gone after 20 thousandths of a second, so a faster bot would not earn it. On A some settings were above 0 without
+their 3 best trades, all at 80 to 100 SOL, on 18 to 24 coins; with the coins whose launch was not seen most of that went away. A third of the launches are lost because their first trade was missed.
+**Late stretch, on B, to describe only (it cannot pass here):** every classic coin first seen below the height, bought at 80, 90 and 100 SOL, bets still open at the end counted at their last state.
+Three fixed sales: +30%, no stop, 2 minutes; 15% under its top, 2 minutes; and hold until it leaves the curve or 30 minutes.
