@@ -22,7 +22,7 @@ Not a coder. Uses an Android phone (the wallet app's browser) and a MacBook. Exp
 - A trading bot with a web page, "the Desk". It trades with **practice money** only.
 - Live page: https://ghost-dip-desk.onrender.com (Render, updates by itself after a merge to `main`). Site: https://ghostchatdev.github.io/ghost-dip/
 - Code: Node 22, no packages. `desk.mjs` = the web server, `runner.mjs` = the bot, `deskpage.mjs` = the page, `watch.mjs` = what visitors see.
-- Practices, next to each other, each with its own practice money: small coins (`wide.mjs`, `bigrules.mjs`), pools (`pools.mjs`), two bets on a fall (`falls.mjs`), and new in pull request 81: new coins with TP1 and TP2 (`newcoins.mjs`).
+- Practices, next to each other, each with its own practice money: small coins (`wide.mjs`, `bigrules.mjs`), pools (`pools.mjs`), two bets on a fall (`falls.mjs`), and new in pull request 81: new coins with TP1 and TP2 (`newcoins.mjs`), a volume crash (`crash.mjs`) and follow the buyers (`flow.mjs`).
 - On 26 December at 11:58 UTC the live page showed: small coins -$4.67 after 10 trades (3 won), pools +$11.29 after 3 closed pools, the two fall bets none finished. Far too few to judge anything.
 
 ## Where the work is
@@ -60,6 +60,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 23. **27 December:** ideas from open-source bots are tested on our own coins first (test 55). Their code is GPL: take ideas, copy nothing. The pause after 3 stops is in; trailing stops and adding money to losers are not.
 24. **27 December:** the owner aims at $10,000 a month. Say plainly what it needs (top of `JOURNAL.md`). A rule on hourly prices must also be tested entered 1, 2 and 5 minutes late (test 58) before it is called usable.
 25. **27 December:** leverage was tested (test 59): everything at 10x went to zero. The owner chose 2x on the new-coin fall bet, a tenth of the account a bet (`NEWC2`), a live practice of the volume crash (`crash.mjs`), and small-coin buys off. Judge both by their pass marks in `JOURNAL.md`.
+26. **31 December:** the owner asked to use math to make the bot better. Six textbook portfolios, a hedge for the fall bet and a rebuild of the best one (tests 60 and 61, `research/math`): none passed all marks. The one that came closest, FLOW, runs as practice on trial (`flow.mjs`, test 62). Do not change its settings before 180 days. Five faults that could stop the bot were fixed; the one left is that trade logs are never shortened.
 
 ## What the owner wants
 
