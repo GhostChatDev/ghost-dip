@@ -621,9 +621,9 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** Recordings of small coins on 25 December: the formula learns from the first (11:16-12:46 UTC) and is scored once on the two later ones, one jump a coin
 - **Settings tried:** 1 formula; its strength chosen inside the first recording. It buys the share of jumps the AI Trader bought (90 of 384), by a line set on the first recording
 - **Pass mark set before:** At least 50 buys; better than the jumps it left by 2.6 times the noise; good enough to trade only if its buys made money, also without the best 3
-- **Result:** Running
-- **Verdict:** Not yet judged
-- **Weak points:** Other coins and another day than the AI saw, so the two are compared by how far each beat its own "every jump"
+- **Result:** 54 jumps, in effect from the second recording alone (the third has 4 jumps on one coin). Every jump -9.74% after costs; the formula's 27 buys -8.50% (11% up), 0.9 times the noise, 1.24 points better. The AI's buys in test 51 beat their "every jump" by 1.31 (Trader), 0.39 (Advisor) and 2.12 points (Reviewer, 14 buys): the two cannot be told apart. A second check found no look-ahead
+- **Verdict:** NOT GOOD ENOUGH TO TRADE: every version lost. Whether it beats buying every jump is NOT JUDGED: the mark asked for 50 buys, which 54 jumps could not give (a mistake in writing it). Counting every jump afterwards, some versions reach 2.9 times the noise, still losing about 5.5% a buy or more; that was chosen after the fact and does not count
+- **Weak points:** 80 minutes of one day; other coins than the AI saw; 10-second looks, not 1-minute candles
 
 ## What was built and changed
 

@@ -27,7 +27,9 @@ Leaving the page, and restarts:
 - Real money is different: after a restart nothing real is bought or sold until you press Start yourself, also when a real coin is still held.
 - Only an AI key typed on the desk is not saved: it works, but a restart of the server forgets it. Put it in Render as `OPENROUTER_API_KEY` once and it stays. Quotes or spaces around it do no harm.
 
-The AI team (`AI_PAPER=team` in `render.yaml`), paper trades only:
+**The AI is off for practice trades** since 31 December 2026 (`AI_PAPER` is `off` in `render.yaml`): the rules decide alone and no AI is asked, so it costs nothing. Real money, which is off, would still ask it (`GHOST_AI`). To switch the AI team back on: Render, **ghost-dip-desk**, **Environment**, `AI_PAPER`, type `team`, save.
+
+The AI team (with `AI_PAPER=team`), paper trades only:
 - A buy waits 15 seconds at most for the Trader (below), and not at all when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
 - Nobody searches the web or X.
 - Autopilot: after every 10 finished trades, at most 6 times a day, the Reviewer writes a short plan from the counted results. The Trader and the Advisor get it with their next questions, and the desk shows how the trades went since.

@@ -167,7 +167,7 @@ function status(){
   const g=realGate(state,aiTotal(state.ai));
   say({running,balance:live?balance??'not refreshed':b.cash,position:heldMints(b).join(', ')||'none',
     pending:b.pending?.signature??(b.pending?'check wallet':'none'),daily:b.day===day()?b.daily:0,
-    halted:!!b.halted,ai:paid&&!state.ai.off?'paid review':'rules only',aiUSD:state.ai.spent,aiLimit:state.ai.limit,aiWhy:aiState(state.ai,aiKey()).why,unknownCharge:!!state.ai.pending,
+    halted:!!b.halted,ai:paid&&!state.ai.off&&!(aiPaperOff&&!live)?'paid review':'rules only',aiUSD:state.ai.spent,aiLimit:state.ai.limit,aiWhy:aiState(state.ai,aiKey()).why,unknownCharge:!!state.ai.pending,
     paperCloses:g.closes,paperNetAfterFeesAndAI:Number(g.net.toFixed(4)),liveUnlocked:g.ok,
     stuck:b.stuck?.mint??'none',priceAge:'unknown (DEX Screener)'});
   if(!live&&(state.live.pos||state.live.pending))console.warn('[REAL SOL] Unmanaged position or order. Check wallet now.');
@@ -216,6 +216,8 @@ const historyTimer=setInterval(()=>{if(observe())save();},5000);
 let userKey=null,proof=null; // proof = what OpenRouter said last about a key
 const serverAi=aiKeyOf(env.OPENROUTER_API_KEY),aiKey=()=>userKey||serverAi.key,aiFrom=()=>userKey?serverAi.key?'both':'desk':serverAi.key?'server':null;
 // Why the AI cannot be asked now, in words. A call that is on its way is no problem: then nothing is said.
+// AI_PAPER=off (the owner's choice, 31 December 2026): practice trades never ask the AI, the rules decide alone. Real money is not touched by it.
+const aiPaperOff=env.AI_PAPER==='off';
 const teamOn=env.AI_PAPER==='team'&&strictAi(env,false);let team=null; // the AI team (team.mjs): paper only, beside the trades
 const asking=()=>(busy||!!team?.busy())&&!!state.ai.pending&&!state.ai.off,whyNoAi=()=>asking()?'':!aiKey()&&serverAi.broken?'The key saved in Render cannot be a key: it has a space or a strange letter inside. Copy it again':aiState(state.ai,aiKey()).why;
 // One loop of the USDC bot: prices like the paper loop, then botCycle (settle, funds, rules, limits, send once, save).
@@ -278,11 +280,11 @@ async function tick(){
     // With the AI on, a failed or off AI means NO buy (strict). It was never switched on: the old rules-only path.
     // Strict (hosted, AI on): the entry needs an AI that can answer now. No key, unknown charge or the daily limit reached
     // means NO buy, and the card says why (aiWhy).
-    if(!(teamOn&&!live))askedKey=aiKey(); // the team says itself which key it asked with
+    if(!((teamOn||aiPaperOff)&&!live))askedKey=aiKey(); // the team says itself which key it asked with
     const aiGate=gate(state.ai,askedKey,save,()=>paid&&aiState(state.ai,aiKey()).ok,fetch,strictAi(env,paid),{on:()=>live||running,paper:live?null:{dayLoss:b.day===day()?Math.max(0,-(b.daily??0)):0,rules:rulesNow(state)}});
     // With the AI team the votes are asked beside the scan (brain.mjs). The scan is still recorded with a yes, so a replay makes the same buy.
-    const beside=teamOn&&!live,waved=[];
-    asked=beside?{approve:async q=>{waved.push({mint:q.mint,cost:0});return true;},done(){}}:restGate(aiGate,state.ai,resting,live?null:yes);
+    const beside=teamOn&&!live,quiet=aiPaperOff&&!live,waved=[];
+    asked=beside||quiet?{approve:async q=>{waved.push({mint:q.mint,cost:0});return true;},done(){}}:restGate(aiGate,state.ai,resting,live?null:yes);
     for(const [mint,until] of resting)if(until<Date.now())resting.delete(mint);
     const smart=smartApprove(asked.approve,!live,list.length>0,smartState),approve=live?smart:q=>smart(rule.mark(q));
     const refresh=async mint=>(await scan([mint],fetch,!!b.pos))[0];
@@ -305,7 +307,7 @@ async function tick(){
     const starting=!live&&!market.status().lastMsgAt&&process.uptime()<8; // the first prices are still on their way: that is no fault
     if(starting&&/^Feed down/.test(result))result='Scanning';
     if(!live)result=result.replace(/^Feed down/,'Prices down');
-    if(!live&&!starting)countWhy(whyNot,result,day(),beside?'':whyNoAi());
+    if(!live&&!starting)countWhy(whyNot,result,day(),beside||quiet?'':whyNoAi());
     save();lastDecision={text:result,at:Date.now()};
     // An unchanged answer is logged only when it changes (15:42 P0 'Limit reached' and so on).
     if(result!==lastSaid){say(b.pending?'Submitted, awaiting confirmation':result);lastSaid=result;}
@@ -362,21 +364,21 @@ if(dashboard){
     else if(!serverAi.key||state.ai.pending||aiRoom(state.ai)<0.01)console.log('[PAPER USD] GHOST_AI=on ignored: missing key, unknown charge or daily limit reached. Rules only.');
     else {state.ai.off=false;save();paid=true;console.log('[PAPER USD] AI review on (paid, daily limit $'+state.ai.limit+').');}
   }
-  const besideNow=()=>teamOn&&!live&&!botOn;
+  const besideNow=()=>(teamOn||aiPaperOff)&&!live&&!botOn,aiQuiet=()=>aiPaperOff&&!live&&!botOn; // besideNow: the AI does not gate paper buys
   const paperGate=()=>pageGate(state,aiTotal(state.ai));
   // For the page: the AI rests 10 minutes after a refused key and then tries again, but the key is still the refused one until an answer comes.
   const said=()=>proof&&proof.key===aiKey()?proof:null,aiNo=()=>whyNoAi()?state.ai.wait?.status:said()?.no;
   const aiSays=()=>whyNoAi()||(!said()?.no?'':(said().no===402?'OpenRouter had no credit left at the last question: add credit there':'OpenRouter refused the AI key at the last question: check the key')+'. It asks again with the next coin that fits');
   const local=await desk(Number(env.PORT??3000),()=>({
-    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
+    ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off&&!aiQuiet(),{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()&&!aiQuiet()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
     botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),flow:live||botOn?null:flowView(flowData,running),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(sinceMove(state)).map(t=>t.out),open:botGate(realGate(state,aiTotal(state.ai)),env).ok,fits:!paperGate().other,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
-    team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
+    aiOff:aiQuiet(),team:teamOn&&besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,
-    plain:plainStatus({running,message,aiWhy:!botOn&&!besideNow()&&env.GHOST_AI==='on'?aiSays():'',asking:!botOn&&!besideNow()&&asking(),rules:live||botOn?null:WIDE,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,WIDE)+(besideNow()?(teamBill(state.team??{},state.ai)?' · '+teamBill(state.team,state.ai):''):aiBill(state.ai,day())?' · '+aiBill(state.ai,day()):'')),
+    plain:plainStatus({running,message,aiWhy:!botOn&&!besideNow()&&env.GHOST_AI==='on'?aiSays():'',asking:!botOn&&!besideNow()&&asking(),rules:live||botOn?null:WIDE,held:live||botOn?0:heldOf(state.paper).length}),whyNot:whyLine(whyNot,day())+(live||botOn||!running?'':' · '+rulesLine(sample,WIDE)+(besideNow()?(teamOn&&teamBill(state.team??{},state.ai)?' · '+teamBill(state.team,state.ai):''):aiBill(state.ai,day())?' · '+aiBill(state.ai,day()):'')),
     show:state.show===true,liveWallet:live?env.WALLET_ADDRESS:null,
-    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),pw:!auth.needsPassword?'unset':auth.shortPassword?'short':'ok',aiFrom:aiFrom(),aiWorks:!!said()?.ok,aiBroken:serverAi.broken,aiWhy:aiSays(),aiStatus:aiNo(),aiUsed:paid,jup:jup.state(),
+    setup:setupView({running,ownerSet:auth.hasOwner,ownerWhy:ownerProblem(ownerWallet),pw:!auth.needsPassword?'unset':auth.shortPassword?'short':'ok',aiFrom:aiFrom(),aiWorks:!!said()?.ok,aiBroken:serverAi.broken,aiWhy:aiSays(),aiStatus:aiNo(),aiUsed:paid&&!aiQuiet(),aiQuiet:aiQuiet(),jup:jup.state(),
       real:botOn?'usdc':live?'sol':null,held:botOn?!!(state.bot.pos||state.bot.pending):realOpen(),noBuy:botOn?!!(state.bot.kill||state.bot.halted):live&&!!(state.live.halted||state.live.day===day()&&state.live.daily<=-0.006),lowered:botMin(env),
       botWallet:botKey?'ok':String(env.BOT_WALLET_SECRET??'').trim()?'broken':'unset',tradingLive:env.TRADING_MODE==='live',practice:paperGate(),gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
     runFor:runSince?Math.round((Date.now()-runSince)/1000):0,smart:{...state.smart,max:MAX_TRADERS}

@@ -51,7 +51,7 @@ test('M7. nobody is called right before there are enough trades, and then only f
 });
 test('M8. the worker: only the paper bot uses the team, never real money; the team file can place no order',()=>{
   const r=src('runner.mjs'),t=src('team.mjs');assert.match(r,/env\.AI_PAPER==='team'/);assert.match(r,/on:\(\)=>running&&!live&&!botOn/);assert.match(r,/const beside=teamOn&&!live/);
-  assert.doesNotMatch(t,/wallet\.mjs|usdcbot|botkey|\bstep\(|paper\(/);assert.match(src('render.yaml'),/- key: AI_PAPER\s+value: "team"/);assert.match(src('render.yaml'),/- key: TRADING_MODE\s+value: "paper"/);
+  assert.doesNotMatch(t,/wallet\.mjs|usdcbot|botkey|\bstep\(|paper\(/);assert.match(src('render.yaml'),/- key: AI_PAPER\s+value: "off"/);/* the owner's choice of 31 December 2026 */assert.match(src('render.yaml'),/- key: TRADING_MODE\s+value: "paper"/);
 });
 test('M9. PumpPortal is open but sends no new coins: the desk says so',()=>{
   const f=createFeed(),now=Date.now();f.setLink('portal',true);assert.equal(f.noNewCoins(now),false);assert.equal(f.noNewCoins(now+181000),true);

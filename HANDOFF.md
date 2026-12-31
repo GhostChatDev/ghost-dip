@@ -61,6 +61,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 24. **27 December:** the owner aims at $10,000 a month. Say plainly what it needs (top of `JOURNAL.md`). A rule on hourly prices must also be tested entered 1, 2 and 5 minutes late (test 58) before it is called usable.
 25. **27 December:** leverage was tested (test 59): everything at 10x went to zero. The owner chose 2x on the new-coin fall bet, a tenth of the account a bet (`NEWC2`), a live practice of the volume crash (`crash.mjs`), and small-coin buys off. Judge both by their pass marks in `JOURNAL.md`.
 26. **31 December:** the owner asked to use math to make the bot better. Six textbook portfolios, a hedge for the fall bet and a rebuild of the best one (tests 60 and 61, `research/math`): none passed all marks. The one that came closest, FLOW, runs as practice on trial (`flow.mjs`, test 62). Do not change its settings before 180 days. Five faults that could stop the bot were fixed; the one left is that trade logs are never shortened.
+27. **31 December:** the owner had the AI switched off for practice trades (`AI_PAPER=off`): "then try the pure math logic instead". A math formula picking jumps did not pass (test 63) and is not built in: the practices run on their rules. Real money's AI check is unchanged.
 
 ## What the owner wants
 
