@@ -628,7 +628,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 ### 64. The formula and the AI together (written before any AI answer on these jumps)
 
 - **Tested:** Buy a jump only when the formula of test 63 and the AI Trader both say BUY. The AI is asked once per jump, the question of test 51 without the callout counts. `research/math/combine.py`
-- **Data:** Every jump of test 63's later recordings, at least 60 seconds apart (289), the noise counted by coin
+- **Data:** Every jump of test 63's later recordings, at least 60 seconds apart (287), the noise counted by coin
 - **Settings tried:** 1 rule. Also shown, to describe only: each alone, either one, and the Advisor in place of the Trader
 - **Pass mark set before:** At least 20 buys on 10 coins; average above 0 after costs, also without the best 3. Fewer buys: not judged
 - **Result:** Waiting for the AI answers

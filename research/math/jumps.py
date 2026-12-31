@@ -75,7 +75,7 @@ def judge(name, pct, buy):
           f'left {mean(k):+.2f}%  gap {gap:+.1f} x noise  better than every jump by {mean(b) - pct.mean():+.2f} points')
     return b.mean(), wo, gap, len(b)
 
-if __name__ == '__main__':
+def learn():                                           # the formula, from the first recording only -> (weights, its rank table, the buy line, ...)
     train = rows(load('r1'), 60000)
     F = np.array([r[1] for r in train]); base = np.sort(F, axis=0); y = np.clip(np.array([r[2] for r in train]), -30, 30)
     coins = sorted({r[0] for r in train}); R = random.Random(1); fold = {c: R.randrange(5) for c in coins}; f = np.array([fold[r[0]] for r in train])
@@ -85,8 +85,12 @@ if __name__ == '__main__':
         for k in range(5): out[f == k] = X[f == k] @ fit(X[f != k], y[f != k], lam)
         line = np.quantile(out, 1 - SHARE); got = np.mean(np.array([r[2] for r in train])[out > line])
         if best is None or got > best[0]: best = (got, lam, out)
-    got, lam, out = best; w = fit(X, y, lam)
-    print(f'learned from {len(train)} jumps of {len(coins)} coins; strength {lam}; left-out buys on the learning recording {got:+.2f}%')
+    got, lam, out = best
+    return fit(X, y, lam), base, out, (len(train), len(coins), lam, got)
+
+if __name__ == '__main__':
+    w, base, out, (n, c, lam, got) = learn()
+    print(f'learned from {n} jumps of {c} coins; strength {lam}; left-out buys on the learning recording {got:+.2f}%')
     R = random.Random(5); test = {}
     for name in ('r2', 'r3'):
         for m, s in load(name).items():
