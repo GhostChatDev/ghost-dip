@@ -635,6 +635,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAIL: together they lose less than either alone, and still lose. The formula and the AI cannot be told apart
 - **Weak points:** The formula's own result on these jumps was already seen (test 63's second check: it loses); about an hour and a half of one day
 
+### 65. The launch curve itself (written before any result)
+
+- **Tested:** Buying pump.fun coins while they are still on the launch curve, where the price is an exact formula and the real fee is 1.25% each way. `research/math/CURVE-PASS-MARKS.md`
+- **Data:** Every trade of every coin on the curve, recorded live on 31 December: the first two hours to learn from, the next two to score once
+- **Settings tried:** Counted when done; at most 3 frozen before the second recording is read
+- **Pass mark set before:** On the second recording: 50 trades on 40 coins; above 0 after costs, also without the best 3; better than random coins at the same height in 95% of draws; above 0 with orders 6 seconds late
+- **Result:** Recording
+- **Verdict:** Not yet judged
+- **Weak points:** Four hours of one night; orders can fail or be overtaken
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.

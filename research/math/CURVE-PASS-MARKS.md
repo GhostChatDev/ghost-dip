@@ -1,0 +1,23 @@
+# Test 65: the launch curve of pump.fun. Written 31 December 2026, 02:38 UTC, before any result was looked at
+
+**Why this is new.** Every earlier small-coin test bought coins after they had taken off, at an assumed cost of about 5% there and back. On the launch curve
+the price is an exact formula of the SOL in it, there is no gap between buying and selling, and the fee is printed in every trade: 1.25% each way.
+From v SOL in the curve (30 at launch, 115 when the coin leaves), the price can still rise (115/v)^2 times.
+
+**Data.** Every trade of every coin on the curve (`curverec.mjs`), the dead ones too. Recording A (two hours) to learn from. Recording B, made after A, scored once.
+Only coins whose launch was seen, so that what happened before is known.
+
+**A trade in the test.** 1 SOL (also shown: 0.2). Bought 3 seconds after the sign, sold 3 seconds after the reason to sell, at the curve's price of that moment
+with our own SOL in it, 1.25% each way, and 0.002 SOL for sending the two orders. A coin that nobody trades any more is sold into the curve as it stands.
+When a coin leaves the curve it is sold at the last price on it.
+
+**Picking, on A only.** When to buy: SOL in the curve, age, SOL flowing in over the last seconds, number of different buyers, share of the biggest buyer, whether the maker sold.
+How to sell: target, stop, trailing stop, time, or when the coin is about to leave. At most 3 rules are frozen, one of them a formula (ridge or trees), before B is read.
+
+**Pass, on B, all of these:**
+1. 50 trades or more, on 40 coins or more.
+2. Average above 0 after all costs, and above 0 without its 3 best trades.
+3. Better than buying other coins at the same amount of SOL in the curve at random moments, in 95 of 100 draws or more (98 for each when 3 rules are scored).
+4. Average above 0 when both orders come 6 seconds late instead of 3.
+
+A pass is not proof: it earns a practice account with a new mark. Weak points known now: four hours of one night, the 31st of December; a real order can fail or be overtaken.
