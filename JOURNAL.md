@@ -608,10 +608,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 ### 62. FLOW on trial as practice, on new days (written before its first day was read)
 
 - **Tested:** Test 60's FLOW as a practice (`flow.mjs`), on days it has never seen. It failed the luck check, so this is a trial, not a pass. To fit $610 it runs as one account: the 7 weekday books are netted and no change under $10 is made. It trades at the day's closing price with what was known the day before (the public files come a day late). Funding is not counted
-- **Data:** Binance's public daily files, from 1 December 2026
+- **Data:** Binance's public daily files, from 1 December 2026. As in test 60, the 100 most traded futures; by December 2026 many of them are company shares, not coins
 - **Settings tried:** none; fixed on 31 December 2026
 - **Pass mark set before:** After 180 days: above 0 after costs, also without its 5 best days. Before that nothing is judged. Even then it would be a first look, not a proof
-- **Result:** Running
+- **Result:** Running. Read on 31 December, after the mark was written: 1 to 29 December, -$10.38 on $610. The same code picked the same coins as test 60 on 6 past days
 - **Verdict:** Not yet judged
 - **Weak points:** On past prices, run this way, it made a Sharpe of 0.92, a third of it funding that is not counted here; a proof takes years
 

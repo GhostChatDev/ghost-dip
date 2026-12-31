@@ -38,6 +38,7 @@ import {createPools,poolsView,POOL} from './pools.mjs';
 import {createFalls,fallsView,liveSources,perpSources,FALL2} from './falls.mjs';
 import {createNewCoins,newCoinsView,dayFiles,NEWC2} from './newcoins.mjs';
 import {createCrash,crashView,crashSources} from './crash.mjs';
+import {createFlow,flowView,flowFiles} from './flow.mjs';
 import {createCallouts,calloutsView,gmgnSource} from './callouts.mjs';
 import {createFollow} from './follow.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
@@ -103,6 +104,10 @@ const callTimer=setInterval(()=>{void calls.tick();},1000);
 // The volume-crash practice (crash.mjs): on a futures market, a bet that a coin goes on falling after an hour of heavy selling. It looks every 5 seconds. Paper only.
 const crash=createCrash({state,...crashSources((u,o)=>request(u,o)),on:()=>running&&!live&&!botOn,save:()=>save()});
 const crashTimer=setInterval(()=>{void crash.tick();},5000);
+// Buyers' week (flow.mjs), on trial. Its past prices are too big for the state file, so they have a file of their own; a broken one starts over.
+const flowFile=join(dir,'flow.json');let flowData={};try{const x=JSON.parse(fs.readFileSync(flowFile,'utf8'));if(x&&typeof x==='object')flowData=x;}catch{/* none yet */}
+const flow=createFlow({data:flowData,...flowFiles(),on:()=>running&&!live&&!botOn,save:()=>{fs.writeFileSync(flowFile+'.new',JSON.stringify(flowData),{mode:0o600,flush:true});fs.renameSync(flowFile+'.new',flowFile);}});
+const flowTimer=setInterval(()=>{void flow.tick();},60000);
 // The accounts that began with less get the difference once, as money paid in.
 if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
 // state.usdc = the owner's USDC buys on the desk: USDC spent today, the one open order, and the on-chain receipts.
@@ -326,7 +331,7 @@ function schedule(){
   timer=setTimeout(async()=>{try{await tick();}finally{if(!closing)schedule();}},nextScanMs(live,paperMs));
 }
 schedule();
-function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(newTimer);clearInterval(callTimer);clearInterval(crashTimer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
+function shutdown(){stop();closing=true;clearInterval(teamTimer);clearInterval(marketTimer);clearInterval(poolTimer);clearInterval(fallTimer);clearInterval(fall2Timer);clearInterval(newTimer);clearInterval(callTimer);clearInterval(crashTimer);clearInterval(flowTimer);clearInterval(gatherTimer);clearInterval(jupTimer);gather?.stop();clearTimeout(timer);clearInterval(solTimer);clearInterval(paidTimer);clearInterval(maintainTimer);clearInterval(historyTimer);clearInterval(sellTimer);feedLink?.stop();terminal?.close();server?.close();
   setTimeout(()=>server?.closeAllConnections(),3000).unref();} // an open connection that never asks anything must not keep the worker alive; an answer on its way gets 3 s
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 if(dashboard){
@@ -365,7 +370,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off,{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),flow:live||botOn?null:flowView(flowData,running),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(sinceMove(state)).map(t=>t.out),open:botGate(realGate(state,aiTotal(state.ai)),env).ok,fits:!paperGate().other,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     team:besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,

@@ -18,9 +18,9 @@ export const NEWC={stake:SOL_USD,slots:5,ageH:720,baseH:3,tp1:.05,tp2:.2,stop:.5
 // and no more: the exchange closes it when the price is 49% up (1/leverage less 1%). Test 59: at 10 times a quarter of the bets ended that way.
 export const NEWC2=Object.freeze({...NEWC,lev:2,margin:.1,start:PRACTICE_USD});
 const STORE='https://s3-ap-northeast-1.amazonaws.com/data.binance.vision',DIR='data/futures/um/daily/klines/',CLOCK='BTCUSDT'; // when its file is there, the day is there
-const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
+export const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
 // The text of the one file in a ZIP archive.
-function unzip(b){
+export function unzip(b){
   const end=b.lastIndexOf(Buffer.from([0x50,0x4b,5,6]));if(end<0)throw Error('not a zip file');
   const row=b.readUInt32LE(end+16),at=b.readUInt32LE(row+42),from=at+30+b.readUInt16LE(at+26)+b.readUInt16LE(at+28),data=b.subarray(from,from+b.readUInt32LE(row+20));
   return (b.readUInt16LE(row+10)?inflateRawSync(data,{maxOutputLength:1e6}):data).toString();
