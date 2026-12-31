@@ -615,6 +615,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** Not yet judged
 - **Weak points:** On past prices, run this way, it made a Sharpe of 0.92, a third of it funding that is not counted here; a proof takes years
 
+### 63. A math formula instead of the AI, on the same kind of jumps (written before its result was looked at)
+
+- **Tested:** A ridge formula on the numbers known at a jump (size, jump, change, volume, age, distance under the high, the last 10 minutes, buyers, sellers, holders, liquidity) picks which jumps to buy; held against buying every jump and against test 51's AI picks. Jumps, selling and costs as in test 51. `research/math/jumps.py`
+- **Data:** Recordings of small coins on 25 December: the formula learns from the first (11:16-12:46 UTC) and is scored once on the two later ones, one jump a coin
+- **Settings tried:** 1 formula; its strength chosen inside the first recording. It buys the share of jumps the AI Trader bought (90 of 384), by a line set on the first recording
+- **Pass mark set before:** At least 50 buys; better than the jumps it left by 2.6 times the noise; good enough to trade only if its buys made money, also without the best 3
+- **Result:** Running
+- **Verdict:** Not yet judged
+- **Weak points:** Other coins and another day than the AI saw, so the two are compared by how far each beat its own "every jump"
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
