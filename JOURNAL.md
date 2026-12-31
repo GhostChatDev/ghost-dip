@@ -584,6 +584,27 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAILED. Leverage is a bigger bet plus a liquidation; an edge of about 1% a bet cannot carry 10x
 - **Weak points:** Liquidation by hourly prices at 1/leverage minus 1%, without the exchange's fee
 
+### 60. Balanced portfolios: six textbook methods and their mix
+
+- **Tested:** Buy the best fifth and bet against the worst fifth of the 100 most traded coins, sorted by: momentum, reversal, funding (carry), lottery coins, calm coins, share of buyers who take the price (FLOW); and all six together. `research/math`
+- **Data:** Binance futures, hourly, with real funding and taker buys, closed coins too; January 2021 to November 2026
+- **Settings tried:** 7, textbook settings written down before the run, none picked from the data
+- **Pass mark set before:** Sharpe 1.0; above 0 in 4 of 6 years and in 2025-2026; deflated Sharpe 0.95 (8 trials); above 0 at twice the cost, and without the best 1% of days; deepest fall 35%
+- **Result:** Sharpe and total on the account: momentum 0.45, +67% (deepest fall 39%); reversal -1.51, -92%; carry 0.69, +95% (-31% in 2026); lottery -0.73, -76%; calm -0.31, -58%; FLOW 1.21, +240% (every year up, 2025 +66%, 2026 +19%, deepest fall 20%); mix -0.27, -9%. FLOW's deflated Sharpe: 0.37
+- **Verdict:** FAILED, all seven. FLOW passes five marks and fails the luck check
+- **Second check (FLOW only), rebuilt from the written rules:** same result (1.23, +247%), no look-ahead found, holds when the buy is a day late (1.14) and without company shares and metals (1.28), and beat all but 0 to 5 of 1,000 random signals. It is fragile: without its 5 best coins 0.91 (deepest fall 32%); before 2025 only 0.84; about a third of the Sharpe is funding; on $610 with orders of $10 or more, as one netted account, 0.92 (+111%). Changing the trial count or the window to make it pass would be picking after the fact
+- **Weak points:** About 40 coins at once; costs assumed (0.1% each way); the writer knew roughly how these years went
+
+### 61. The new-coin fall bet, hedged with Bitcoin
+
+- **Tested:** The bets as they run, each with a bet on a rise of Bitcoin of the same dollars, half closed at TP1. `research/math`
+- **Data:** The same futures, 2020 to November 2026
+- **Settings tried:** 1
+- **Pass mark set before:** On 2025-2026 and on 2020-2026: average above 0 after costs, t value higher and deepest fall smaller than unhedged
+- **Result:** The unhedged bets came out as in test 46 (275 bets, 73% won, +1.24% in 2025-2026). Hedged, 2025-2026: +1.15% a bet, t 2.12 against 2.17, deepest fall 20% for both. 2020-2026: +1.91%, t 5.58 against 5.22
+- **Verdict:** FAILED. The noise of these bets is in each coin, not in the market
+- **Weak points:** Bitcoin as the only hedge
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -634,6 +655,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 ## Faults found and fixed
 
+- 31 December, a search for faults that could stop the bot (each shown by a script before the fix): a practice account that had spent its last dollar crashed the bot at every restart; a callout coin could be written off right after a restart, before any price had arrived; many callers' record lookups held back the callout feed until its callouts were too old; one coin whose listing date never answered stopped the new-coin practice for good; the volume-crash practice judged a bet at today's price after being off, far past its stop. All five fixed, each with a test. Not fixed: the trade logs are never shortened, which slows saving after many months (the lock on real money counts them).
 - A request with an odd web address crashed the server, and USDC order records were visible to visitors (PR #48).
 - CI failed at the smallest phone width (PR #48).
 - The pool fee was charged twice in the paper books (PR #49).

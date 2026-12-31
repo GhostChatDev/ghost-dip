@@ -63,7 +63,8 @@ export function createCallouts({state,source,market,offer,on=()=>true,save=()=>{
   async function judge(s,mint,who){
     let c=s.callers[who];
     if(!c||Date.now()-c.at>CALL.callerMs){
-      if(looking.has(who)||Date.now()<noCallers)return;looking.add(who);
+      // One line for every question: more than three lookups waiting would hold the callout feed back until its callouts are too old.
+      if(looking.has(who)||looking.size>=3||Date.now()<noCallers||Date.now()<rest)return;looking.add(who);
       try{const r=await source.caller(who);c=s.callers[who]={at:Date.now(),calls:r?.calls??0,hits:r?.hits??0};s.whyGood='';}
       catch(e){ // too many questions: all of it rests. A key that may not ask this: only the good callers wait
         if(e?.status===429){s.why=NO[429];rest=Date.now()+5*MIN;}else if(NO[e?.status]){s.whyGood='Good callers has to wait: GMGN does not tell this key how callers did';noCallers=Date.now()+30*MIN;}
@@ -108,8 +109,14 @@ export function createCallouts({state,source,market,offer,on=()=>true,save=()=>{
       save();return; // one offer at a time
     }
   }
+  // Written off only while prices come in for other coins and this one had none at the last look too: right after a stop or a restart no coin has one yet.
+  let lost=new Set();
   function writeOffs(){
-    for(const {book:b} of books())for(const p of heldOf(b))if(Date.now()-p.time>CALL.stuckMs&&!market.quote(p.mint)){writeOff(seat(b,p.mint),CALL_RULES);save();}
+    const flowing=market.status().up&&market.quotes().some(q=>q?.price>0),before=lost;lost=new Set();
+    for(const {book:b} of books())for(const p of heldOf(b)){
+      if(!flowing||market.quote(p.mint))continue;
+      lost.add(p.mint);if(before.has(p.mint)&&Date.now()-p.time>CALL.stuckMs){writeOff(seat(b,p.mint),CALL_RULES);save();}
+    }
   }
   return {books,
     // How many people called this coin on GMGN, for the Trader (team.mjs): numbers only. null = not listening.

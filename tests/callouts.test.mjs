@@ -116,3 +116,13 @@ test('O16. the worker, the page and a visitor',()=>{
   const v=watchView({...s,callouts:{why:'',calls:3,coins:2,hidden:'ZZ1',rows:[{id:'first',name:'First call',closed:1,secret:'ZZ2'}],done:[{who:'First call',mint:A,x:'ZZ3'}]}});assert.equal(v.callouts.rows[0].name,'First call');assert.doesNotMatch(JSON.stringify(v),/ZZ/);
   assert.match(src('render.yaml'),/- key: GMGN_API_KEY\n\s+sync: false/);
 });
+test('O20. back after a long stop, a held coin is not written off before prices arrive; with prices for others and none for it, it is',async t=>{
+  const x=world(t);await x.start();x.feed=[call(A)];await x.sec(12);assert.deepEqual(x.held('first'),[A]);x.feed=[];
+  const all={...x.px};for(const m of Object.keys(x.px))x.px[m]=undefined;x.add(36*60000);await x.sec(5);assert.deepEqual(x.held('first'),[A],'no price for anything yet: nothing is written off');
+  Object.assign(x.px,all);await x.sec(3);assert.deepEqual(x.held('first'),[A]);
+  x.px[A]=undefined;await x.sec(2);assert.deepEqual(x.held('first'),[],'others have a price, this one still has none');
+});
+test('O21. caller lookups do not pile up: at most three wait at once, so the callout feed is not held back',async t=>{
+  const x=world(t);await x.start();let n=0;x.callers=new Proxy({},{get(){n++;return new Promise(()=>{});}});
+  x.feed=Array.from({length:8},(_,i)=>call(B,{call_wallet:w(i+10)}));await x.sec(30);assert.equal(n,3,'asked '+n);
+});

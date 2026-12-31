@@ -59,9 +59,9 @@ try {fs.writeFileSync(lock,String(process.pid),{flag:'wx'});}
 catch {console.error('Cannot lock worker. Check permissions and existing process before recovery.');process.exit(1);}
 process.on('exit',()=>fs.rmSync(lock,{force:true}));
 const initial=Number(env.PAPER_USD??(hosted?PRACTICE_USD:55)); // the hosted desk's paper account is 10 SOL (bigrules.mjs)
-const state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):
-  {paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}};
-if(!positive(state.paper.cash)||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
+const fresh=!fs.existsSync(file),state=fresh?{paper:book(initial),live:book(0),ai:{spent:0,pending:null,log:[]}}:JSON.parse(fs.readFileSync(file,'utf8'));
+// A saved account may have spent its last dollar (a fee can even take it a few cents below): it must still start. A new one needs money.
+if(!(fresh?positive(state.paper.cash):Number.isFinite(state.paper?.cash))||!state.live||!state.ai)throw Error('Invalid state or PAPER_USD');
 // The daily AI limit (AI_DAILY_USD on the server, $0.50 when it is not set) belongs to the book; the spend resets each day.
 aiStartLimit(state.ai,env);aiToday(state.ai);aiLimit=state.ai.limit;
 // state.rules is the rules-only shadow book: the same scans, prices and quotes as the paper book, but no AI gate, so the desk can

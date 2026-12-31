@@ -21,7 +21,7 @@ function world({state={},from=D0}={}){
   w.list('BTC',Date.UTC(2024,0,1));
   const there=d=>d+DAY+10*HOUR<=w.now; // the files of a day come at 10:00 the next day
   const names=async()=>ask()||w.empty?[]:[...w.coins].filter(([,c])=>there(dayOf(c.t0))).map(([n])=>n);
-  const first=async n=>{w.firsts.push(n);ask();for(let d=dayOf(w.coins.get(n).t0);there(d);d+=DAY)if(!(w.now<w.late?.[n+' '+new Date(d).toISOString().slice(0,10)]))return d;return null;}; // the first file that is there
+  const first=async n=>{w.firsts.push(n);ask();if(w.noFirst===true||w.noFirst===n)throw Error('HTTP 403');for(let d=dayOf(w.coins.get(n).t0);there(d);d+=DAY)if(!(w.now<w.late?.[n+' '+new Date(d).toISOString().slice(0,10)]))return d;return null;}; // the first file that is there
   const day=async(n,d)=>{
     w.asked.push(n+' '+new Date(d).toISOString().slice(0,10));ask();const c=w.coins.get(n);if(!there(d)||!c||w.holes?.includes(w.asked.at(-1))||w.now<w.late?.[w.asked.at(-1)])return null;const out=[];
     for(let t=Math.max(d,c.t0);t<d+DAY;t+=HOUR){const p=c.price((t-c.t0)/HOUR);if(p===null)break;out.push([t,...(Array.isArray(p)?p:[p,p,p,p]),c.vol]);}return out.length?out:null;};
@@ -194,4 +194,8 @@ test('N15. the worker runs it apart, the page says what it is and that it is not
   const card=p.slice(p.indexOf('function drawNew('),p.indexOf('function draw(s)'));assert.match(p,/id="newcard"/);assert.equal(p.split('drawNew(s.newcoins)').length,3,'the owner and a visitor');for(const re of [/TP1/,/TP2/,/not a sure win/i,/a day late/,/not proven/,/in the last six months only about \$2 a month/])assert.match(card,re);
   const s={mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}}};assert.ok(!('newcoins' in watchView(s)));
   const v=watchView({...s,newcoins:{n:1,net:2,day:5,hidden:'ZZ1',next:[{coin:'BBB',at:3,x:'ZZ3'}],open:[{coin:'AAA',at:1,half:true,net:1,pct:2,entry:'ZZ2'}],done:[]}});assert.equal(v.newcoins.open[0].half,true);assert.equal(v.newcoins.day,5);assert.equal(v.newcoins.next[0].coin,'BBB');assert.doesNotMatch(JSON.stringify(v),/ZZ/);
+});
+test('N27. one coin whose first day is never answered does not stop the practice; when nothing is answered, no coin is set aside',async()=>{
+  let w=world();w.list('BAD',T0);w.list('AAA',T0,path([99,99,99,99]));w.noFirst='BADUSDT';await w.run(2);assert.deepEqual(w.open(),['AAAUSDT']);assert.ok(w.state.newcoins.day>D0,'the days are read');
+  w=world();w.list('AAA',T0,path([99,99,99,99]));w.noFirst=true;await w.run(1);assert.equal(w.state.newcoins.day,D0,'the site answers nothing: it waits');w.noFirst=null;await w.run(2);assert.deepEqual(w.open(),['AAAUSDT']);
 });

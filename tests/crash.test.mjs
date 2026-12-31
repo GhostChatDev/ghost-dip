@@ -64,3 +64,9 @@ test('X9. Hyperliquid is asked for its public prices and hours only; the worker,
   const p=src('deskpage.mjs');assert.match(p,/id="crashcard"/);assert.match(p,/drawCrash\(s\.crash\)/);for(const f of ['lock.mjs','wallet.mjs','usdcbot.mjs'])assert.doesNotMatch(src(f),/crash\.mjs|createCrash|crashView/);assert.doesNotMatch(src('crash.mjs'),/wallet\.mjs|botkey|secret|privateKey|usdcbot/i);
   const base={mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}}},v=watchView({...base,crash:{n:3,net:1,hidden:'ZZ1',open:[{coin:'AAA',x:'ZZ2'}],done:[]}});assert.equal(v.crash.n,3);assert.doesNotMatch(JSON.stringify(v),/ZZ/);
 });
+test('X10. after being off it reads back the hours it missed: the bet ends where the stop or the target was first hit, not at today\'s price',async()=>{
+  const off=async(missed,px)=>{const w=await crashed(),at=w.now;w.bars.AAA=to=>missed.map((r,i)=>[H+(2+i)*HOUR,...r,100]).filter(r=>r[0]<to);w.px.AAA=px;await w.tick(48*HOUR);return {w,d:w.B().done[0],at};};
+  let {d,w}=await off([[97,99,95,98],[98,104,97,103],[103,160,100,160]],160);assert.match(d.why,/rose/);near(d.exit,96*1.05,'at the stop, not at 160');near(d.net,61*(1-1.05)-61*.002);assert.equal(d.out,H+4*HOUR);assert.equal(w.B().open.length,0);
+  ({d}=await off([[97,99,85,86],[86,160,86,160]],160));assert.match(d.why,/fell 10%/);near(d.exit,96*.9);
+  ({d,w}=await off([[97,99,95,98]],99));assert.equal(d,undefined,'neither was hit: it goes on');assert.equal(w.B().open.length,1);
+});

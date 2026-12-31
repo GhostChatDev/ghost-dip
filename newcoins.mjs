@@ -47,7 +47,7 @@ export const dayFiles=(ask=bytes)=>({
 });
 
 export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
-  let busy=false,askAt=0,ready=null,list=[],listedAt=0,todo=[];
+  let busy=false,askAt=0,ready=null,list=[],listedAt=0,todo=[],failed={};
   [names,first,day]=[names,first,day].map(f=>async(...a)=>{if(!on())throw Error('stopped');return f(...a);}); // once the bot is stopped it asks nothing more
   // One bet through the hours of a day. Gives how it ended, or null while it is still open.
   function run(b,rows,until){
@@ -115,11 +115,20 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
     if(ready?.day!==B.day){if(!await day(CLOCK,B.day)&&!old){askAt=t+rule.againMs;return;}ready={day:B.day,at:t};}
     if(!old&&t-ready.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other
     if(!list.length||t-listedAt>DAY/2){
-      const l=await names();if(l.length){list=l;todo=l.filter(c=>!(B.first[c]*DAY<=B.day-7*DAY));}else if(!list.length)return; // a list without a single coin is no answer
+      const l=await names();if(l.length){list=l;failed={};todo=l.filter(c=>!(B.first[c]*DAY<=B.day-7*DAY));}else if(!list.length)return; // a list without a single coin is no answer
       // A coin is asked again until it is a week old: the file of its very first day may have come late.
       listedAt=t;
     }
-    for(let i=0;i<rule.perTick&&todo.length;i++){const d=await first(todo[0]),c=todo.shift();if(d!==null)B.first[c]=d/DAY;await wait(rule.gapMs);}
+    for(let i=0;i<rule.perTick&&todo.length;i++){
+      const c=todo[0];let d;
+      try{d=await first(c);}catch(e){
+        // One coin that keeps failing must not hold up the day: after 3 tries it is set aside until the list is read again, but only when the site
+        // still answers for Bitcoin. When it answers nothing, first(CLOCK) fails too and nothing is set aside.
+        if((failed[c]=(failed[c]??0)+1)<3)throw e; // tried again next minute, in the same order
+        await first(CLOCK);todo.shift();await wait(rule.gapMs);continue;
+      }
+      todo.shift();if(d!==null)B.first[c]=d/DAY;await wait(rule.gapMs);
+    }
     if(!todo.length)await readDay(B,B.day);
     save();
   }
