@@ -4,6 +4,7 @@
 import json, sys, math, bisect
 import numpy as np
 RECDIR, what, JF = sys.argv[1], sys.argv[2], sys.argv[3]
+AF = sys.argv[4] if len(sys.argv) > 4 else None             # read before jumps.py is given its own arguments
 sys.argv = ['jumps', RECDIR]
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import jumps as J
@@ -34,7 +35,7 @@ if what == 'jumps':
     json.dump(todo, open(JF, 'w'))
     print(len(todo), 'jumps of', len({j['coin'] for j in todo}), 'coins; the formula says BUY on', sum(j['math'] for j in todo))
 else:
-    todo = json.load(open(JF)); A = json.load(open(sys.argv[4])); pct = np.array([j['pct'] for j in todo]); coin = np.array([j['coin'] for j in todo])
+    todo = json.load(open(JF)); A = json.load(open(AF)); pct = np.array([j['pct'] for j in todo]); coin = np.array([j['coin'] for j in todo])
     says = {m.split('/')[1].split('-')[0]: np.array([a['a'] == 'BUY' for a in l]) for m, l in A.items()}
     trader = says['kimi']; advisor = says.get('gemini'); math_ = np.array([j['math'] for j in todo])
     print(f'every jump: {len(pct)}, average {pct.mean():+.2f}%')

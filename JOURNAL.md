@@ -631,9 +631,9 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** Every jump of test 63's later recordings, at least 60 seconds apart (287), the noise counted by coin
 - **Settings tried:** 1 rule. Also shown, to describe only: each alone, either one, and the Advisor in place of the Trader
 - **Pass mark set before:** At least 20 buys on 10 coins; average above 0 after costs, also without the best 3. Fewer buys: not judged
-- **Result:** Waiting for the AI answers
-- **Verdict:** Not yet judged
-- **Weak points:** The formula's own result on these jumps was already seen (test 63's second check: it loses); 80 minutes of one day
+- **Result:** 287 jumps, every one -8.17% after costs. The rule (formula and Trader): 49 buys on 27 coins, -5.90% each, 35% up, -6.87% without the best 3. On the same jumps, the formula alone 72 buys -6.11%, the Trader alone 168 -7.09%, the Advisor alone 169 -7.12%, either 191 -7.02%, formula and Advisor 45 -4.78% (noise about 1.2 points for the smaller groups). The 574 AI answers cost $0.04
+- **Verdict:** FAIL: together they lose less than either alone, and still lose. The formula and the AI cannot be told apart
+- **Weak points:** The formula's own result on these jumps was already seen (test 63's second check: it loses); about an hour and a half of one day
 
 ## What was built and changed
 
