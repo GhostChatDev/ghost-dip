@@ -83,3 +83,11 @@ test('X13. the 3 days end at the price of that moment, not at what came after',a
   const w=await crashed();w.bars.AAA=to=>Array.from({length:80},(_,i)=>[H+(2+i)*HOUR,99,i>=71?130:99.5,98,99,100]).filter(r=>r[0]<to);w.px.AAA=130;await w.tick(90*HOUR);
   const d=w.B().done[0];assert.match(d.why,/3 days/);near(d.exit,99);assert.equal(d.out,H+73*HOUR);
 });
+test('X14. one failed candle request does not book an old bet at today\'s price: it is asked again, also for a bet past its 3 days',async()=>{
+  const w=await crashed();let n=0;w.bars.AAA=to=>{if(n++<1)throw Error('429');return [[H+2*HOUR,97,110,95,100,100]].filter(r=>r[0]<to);};w.px.AAA=300;await w.tick(96*HOUR);assert.equal(w.B().open.length,1,'not yet');
+  for(let i=0;i<10&&w.B().open.length;i++)await w.tick(60000);const d=w.B().done[0];near(d.exit,96*1.05,'at the stop the candles show');
+});
+test('X15. the count of failed requests starts again once the candles come through',async()=>{
+  const w=await crashed();let fail=4;w.bars.AAA=to=>{if(fail>0){fail--;throw Error('down');}return [];};w.px.AAA=99;await w.tick(2*HOUR);for(let i=0;i<20;i++)await w.tick(60000);assert.equal(w.B().open.length,1);assert.equal(w.B().open[0].tries,undefined);
+  fail=1;w.px.AAA=200;await w.tick(5*HOUR);assert.equal(w.B().open.length,1,'one failure later is only one failure');
+});

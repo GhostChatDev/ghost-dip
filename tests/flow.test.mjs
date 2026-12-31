@@ -123,3 +123,10 @@ test('F15. files that come hours after Bitcoin\'s are waited for, not only those
   const w=world();await w.run(1);for(const n of w.coins.keys())if(!w.data.pos[n]&&n!=='BTCUSDT')w.late[n+' '+(D0+1)]=(D0+2)*DAY+15*3600000;
   await w.run(1);assert.equal(w.data.days.length,1,'it waits for them');await w.run(1);assert.ok(w.data.days.length>=2);assert.ok(w.data.coins[name(20)].h.some(r=>r[0]===D0+1),'and read them');
 });
+test('F16. two days in a row with no files are passed over too, and the weekday book after a hole is not emptied',async()=>{
+  const w=world();await w.run(1);w.holes=(n,d)=>d===D0+3||d===D0+4;await w.run(16);const booked=w.data.days.map(r=>r[0]);
+  assert.ok(!booked.includes(D0+3)&&!booked.includes(D0+4));assert.ok(booked.includes(D0+8),'it went on: '+booked.length);assert.ok(w.data.books.every(b=>Object.keys(b).length>=20),'every weekday book holds its bets');
+});
+test('F17. a Bitcoin file that keeps failing for one day is passed over after 4 days, when later ones read fine',async()=>{
+  const w=world();await w.run(1);w.fail='day BTCUSDT '+(D0+3);await w.run(14);const booked=w.data.days.map(r=>r[0]);assert.ok(!booked.includes(D0+3));assert.ok(booked.includes(D0+6),'it went on');
+});

@@ -101,7 +101,8 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
       const move=r[1]/p.px-1;pnl+=p.usd*move;p.usd*=1+move;p.px=r[1];
     }
     const t=target(data.coins,D,rule);
-    if(!data.books)data.books=Array(7).fill(t);else data.books[D%7]=t;
+    // Nothing to sort (the day after a hole): the weekday's book stays as it was.
+    if(!data.books)data.books=Array(7).fill(t);else if(Object.keys(t).length)data.books[D%7]=t;
     const want={};for(const b of data.books)for(const [c,w] of Object.entries(b))want[c]=(want[c]??0)+w/7;
     const size=Math.max(0,before+pnl-cost);
     for(const c of new Set([...Object.keys(data.pos),...Object.keys(want)])){
@@ -123,10 +124,10 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
     const has=c=>data.coins[c]?.h.some(r=>r[0]===D);
     if(seen?.day!==D){
       if(!has(CLOCK)){
-        const rows=await day(CLOCK,D);
+        let rows=null;try{rows=await day(CLOCK,D);}catch(e){if(!late)throw e;}
         if(rows)keep(CLOCK,rows);
-        else{ // no file for Bitcoin: it waits. Only when the next day's is there is this day a hole in the store: passed over, nothing booked
-          if(late&&await day(CLOCK,D+1)){data.day=D+1;data.none={};save();return;}
+        else{ // no file for Bitcoin: it waits. Only when a later day's is there is this day a hole in the store: passed over, nothing booked
+          for(let x=D+1;late&&x<=D+60&&(x+1)*DAY<=t;x++)if(await day(CLOCK,x)){data.day=D+1;data.none={};save();return;}
           askAt=t+rule.againMs;return;
         }
       }
@@ -139,7 +140,8 @@ export function createFlow({data,names,month,day,rule=FLOW,now=Date.now,on=()=>t
     for(let i=0;i<some.length;i+=rule.batch)again.push(...await ask(some.slice(i,i+rule.batch),c=>c+' '+D,c=>day(c,D),(c,rows)=>{if(rows)keep(c,rows);else data.none[c]=D;}));
     if(due.length>some.length||again.length){save();return;}
     // For 4 days it waits for the file of every coin it holds, and for all but a few of those that traded the day before (a coin taken off has none).
-    const traded=Object.keys(data.coins).filter(c=>data.coins[c].h.some(r=>r[0]===D-1&&r[2]>0)),missing=traded.filter(c=>!has(c)),held=Object.keys(data.pos).filter(c=>!has(c));
+    const prev=Math.max(...(data.coins[CLOCK]?.h??[]).map(r=>r[0]).filter(x=>x<D)); // the last day before this one that has files
+    const traded=Object.keys(data.coins).filter(c=>data.coins[c].h.some(r=>r[0]===prev&&r[2]>0)),missing=traded.filter(c=>!has(c)),held=Object.keys(data.pos).filter(c=>!has(c));
     if(!late&&(held.length||missing.length>traded.length*.02)){for(const c of [...held,...missing])delete data.none[c];askAt=t+rule.againMs;save();return;}
     book(D);save();
   }
