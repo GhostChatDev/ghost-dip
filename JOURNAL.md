@@ -218,9 +218,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** 298 coins listed; window 25 Dec 18:38 UTC to 28 Dec 18:38 UTC
 - **Settings tried:** 4 frozen rules
 - **Pass mark set before:** At least 30 trades on at least 15 coins; average above 0 after costs; still above 0 without the 3 best trades; random does as well fewer than 5 times in 100; holds with careful fills
-- **Result:** PENDING. Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
-- **Verdict:** Not yet judged
-- **Weak points:** Must be run after 28 December 18:38 UTC
+- **Result:** Run on 28 December, on 294 coins with prices (1 left out for a broken feed, 3 with too little trading). Careful fills (usual fills in brackets): A 586 trades on 137 coins, 39% won, -7.07% a trade (-4.40%); B 488 on 137, 42%, -8.37% (-5.74%); C 217 on 94, 71%, -5.66% (-1.34%); D 393 on 132, 41%, -8.73% (-6.64%). Without the 3 best trades: -7.22, -8.57, -5.78, -8.98%. Random moments did as well in 0%, 0.2%, 0.1% and 3.3% of tries. With $610, 2 places and 1 SOL a trade: -$16.76, -$15.87, -$29.12 and -$15.73 a day. A second scorer written apart got the same trades, coins and averages
+- **Verdict:** FAILED, all four. They chose better moments than chance, and still lost: with careful fills all four are below zero even before costs
+- **Weak points:** Three days only; a minute without a trade has no price (the middle coin has one in about 8% of the minutes); costs are assumed, about 5% there and back, no real fills
+- **Before the run:** Reference on 67 unused coins (usual/careful fills): A 115 trades -3.9%/-7.2%; B 97 -2.3%/-6.0%; C 31 +7.4%/+0.1%; D 66 +1.4%/-0.6%. Extra check on 136 new coins: the four rules +0.4% to -1.5% per trade. A 115-minute recording of bigger coins: typical 1-hour change under 0.5%.
 
 ### 23. Pool-fee (liquidity provider) study
 
@@ -583,6 +584,37 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAILED. Leverage is a bigger bet plus a liquidation; an edge of about 1% a bet cannot carry 10x
 - **Weak points:** Liquidation by hourly prices at 1/leverage minus 1%, without the exchange's fee
 
+### 60. Balanced portfolios: six textbook methods and their mix
+
+- **Tested:** Buy the best fifth and bet against the worst fifth of the 100 most traded coins, sorted by: momentum, reversal, funding (carry), lottery coins, calm coins, share of buyers who take the price (FLOW); and all six together. `research/math`
+- **Data:** Binance futures, hourly, with real funding and taker buys, closed coins too; January 2021 to November 2026
+- **Settings tried:** 7, textbook settings written down before the run, none picked from the data
+- **Pass mark set before:** Sharpe 1.0; above 0 in 4 of 6 years and in 2025-2026; deflated Sharpe 0.95 (8 trials); above 0 at twice the cost, and without the best 1% of days; deepest fall 35%
+- **Result:** Sharpe and total on the account: momentum 0.45, +67% (deepest fall 39%); reversal -1.51, -92%; carry 0.69, +95% (-31% in 2026); lottery -0.73, -76%; calm -0.31, -58%; FLOW 1.21, +240% (every year up, 2025 +66%, 2026 +19%, deepest fall 20%); mix -0.27, -9%. FLOW's deflated Sharpe: 0.37
+- **Verdict:** FAILED, all seven. FLOW passes five marks and fails the luck check
+- **Second check (FLOW only), rebuilt from the written rules:** same result (1.23, +247%), no look-ahead found, holds when the buy is a day late (1.14) and without company shares and metals (1.28), and beat all but 0 to 5 of 1,000 random signals. It is fragile: without its 5 best coins 0.91 (deepest fall 32%); before 2025 only 0.84; about a third of the Sharpe is funding; on $610 with orders of $10 or more, as one netted account, 0.92 (+111%). Changing the trial count or the window to make it pass would be picking after the fact
+- **Weak points:** About 40 coins at once; costs assumed (0.1% each way); the writer knew roughly how these years went
+
+### 61. The new-coin fall bet, hedged with Bitcoin
+
+- **Tested:** The bets as they run, each with a bet on a rise of Bitcoin of the same dollars, half closed at TP1. `research/math`
+- **Data:** The same futures, 2020 to November 2026
+- **Settings tried:** 1
+- **Pass mark set before:** On 2025-2026 and on 2020-2026: average above 0 after costs, t value higher and deepest fall smaller than unhedged
+- **Result:** The unhedged bets came out as in test 46 (275 bets, 73% won, +1.24% in 2025-2026). Hedged, 2025-2026: +1.15% a bet, t 2.12 against 2.17, deepest fall 20% for both. 2020-2026: +1.91%, t 5.58 against 5.22
+- **Verdict:** FAILED. The noise of these bets is in each coin, not in the market
+- **Weak points:** Bitcoin as the only hedge
+
+### 62. FLOW on trial as practice, on new days (written before its first day was read)
+
+- **Tested:** Test 60's FLOW as a practice (`flow.mjs`), on days it has never seen. It failed the luck check, so this is a trial, not a pass. To fit $610 it runs as one account: the 7 weekday books are netted and no change under $10 is made. It trades at the day's closing price with what was known the day before (the public files come a day late). Funding is not counted
+- **Data:** Binance's public daily files, from 1 December 2026. As in test 60, the 100 most traded futures; by December 2026 many of them are company shares, not coins
+- **Settings tried:** none; fixed on 31 December 2026
+- **Pass mark set before:** After 180 days: above 0 after costs, also without its 5 best days. Before that nothing is judged. Even then it would be a first look, not a proof
+- **Result:** Running. Read on 31 December, after the mark was written: 1 to 29 December, -$10.38 on $610. The same code picked the same coins as test 60 on 6 past days
+- **Verdict:** Not yet judged
+- **Weak points:** On past prices, run this way, it made a Sharpe of 0.92, a third of it funding that is not counted here; a proof takes years
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
@@ -633,6 +665,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 ## Faults found and fixed
 
+- 31 December, a search for faults that could stop the bot (each shown by a script before the fix): a practice account that had spent its last dollar crashed the bot at every restart; a callout coin could be written off right after a restart, before any price had arrived; many callers' record lookups held back the callout feed until its callouts were too old; one coin whose listing date never answered stopped the new-coin practice for good; the volume-crash practice judged a bet at today's price after being off, far past its stop. All five fixed, each with a test. Not fixed: the trade logs are never shortened, which slows saving after many months (the lock on real money counts them).
 - A request with an odd web address crashed the server, and USDC order records were visible to visitors (PR #48).
 - CI failed at the smallest phone width (PR #48).
 - The pool fee was charged twice in the paper books (PR #49).
@@ -666,6 +699,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - In the callout practice, before it was pushed: it could ask GMGN two callout questions at once, which is over the free plan (5 points a second, 3 a question). Now one at a time with a pause, and five minutes' rest after a refusal.
 - Found in the live trades of 26 December: a coin was bought at a newer, higher price and then judged by the older, lower price seen before the buy. That looked like a fall of 8%, so it was sold within a second or two (two trades, -$22.45 together). It came in with "a rising price does not block a buy" (pull request 83). Now a held coin of the practice is judged only by prices newer than its buy.
 
+- After small buys were switched on again (27 December), "Why no buy today" still listed "small-coin buying is switched off" until midnight UTC, because the day's reasons are kept over a restart. That old reason is now dropped at the start when the buys are on.
+
 ## Not done, or not checked
 
 - The callout practice has not run with a real key. GMGN's feed was read with its public test key only. GMGN gives a free key only to an account with $100 or more in it (seen by the owner on 26 December). The feed holds only callouts made on GMGN: 107 of 107 said so. Those made on pump.fun need pump.fun's own service: $10 a month and an identity check.
@@ -678,7 +713,6 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Price delay on the live server is unknown; lateness was measured only on the test machine.
 - The change to scan from $8k is on the live server since 26 December 12:51 UTC. Whether its scan finds coins shows only on the signed-in page, which was not looked at.
 - The pool practice was not checked over several days.
-- The three-day forward test is pending until 28 December 18:38 UTC.
 - Published papers were read only through search summaries until test 45; of its 50 claims 32 were read at the source.
 - TP1 and TP2 are in the main practice account for coins over $60k only (the owner's choice of 26 December). These exact rules have no test on past prices. The nearest ones lost: buying any new coin with +8/-8 (test 17, about -5% a trade) and two targets on small coins (test 37). TP1 then a sale back at the buy price comes out about even, a little below after costs.
 - The FOMO site's trader data could not be read without a login.

@@ -64,3 +64,30 @@ test('X9. Hyperliquid is asked for its public prices and hours only; the worker,
   const p=src('deskpage.mjs');assert.match(p,/id="crashcard"/);assert.match(p,/drawCrash\(s\.crash\)/);for(const f of ['lock.mjs','wallet.mjs','usdcbot.mjs'])assert.doesNotMatch(src(f),/crash\.mjs|createCrash|crashView/);assert.doesNotMatch(src('crash.mjs'),/wallet\.mjs|botkey|secret|privateKey|usdcbot/i);
   const base={mode:'paper',curve:[],positions:[],learn:{journal:{rows:[]}}},v=watchView({...base,crash:{n:3,net:1,hidden:'ZZ1',open:[{coin:'AAA',x:'ZZ2'}],done:[]}});assert.equal(v.crash.n,3);assert.doesNotMatch(JSON.stringify(v),/ZZ/);
 });
+test('X10. after being off it reads back the hours it missed: the bet ends where the stop or the target was first hit, not at today\'s price',async()=>{
+  const off=async(missed,px)=>{const w=await crashed(),at=w.now;w.bars.AAA=to=>missed.map((r,i)=>[H+(2+i)*HOUR,...r,100]).filter(r=>r[0]<to);w.px.AAA=px;await w.tick(48*HOUR);return {w,d:w.B().done[0],at};};
+  let {d,w}=await off([[97,99,95,98],[98,104,97,103],[103,160,100,160]],160);assert.match(d.why,/rose/);near(d.exit,96*1.05,'at the stop, not at 160');near(d.net,61*(1-1.05)-61*.002);assert.equal(d.out,H+4*HOUR);assert.equal(w.B().open.length,0);
+  ({d}=await off([[97,99,85,86],[86,160,86,160]],160));assert.match(d.why,/fell 10%/);near(d.exit,96*.9);
+  ({d,w}=await off([[97,99,95,98]],99));assert.equal(d,undefined,'neither was hit: it goes on');assert.equal(w.B().open.length,1);
+});
+test('X11. a stop hit in the hour it went off, or in the hour it comes back in, is not missed',async()=>{
+  const off=async(missed,px)=>{const w=await crashed();w.bars.AAA=to=>missed.map(([h,...r])=>[H+h*HOUR,...r,100]).filter(r=>r[0]<to);w.px.AAA=px;await w.tick(48*HOUR);return w.B().done[0];};
+  let d=await off([[1,96,130,95,90],[2,90,91,85,86]],99);assert.match(d.why,/rose/,'the stop came first, in the hour it went off');near(d.exit,96*1.05);
+  d=await off([[2,97,99,95,98],[49,98,130,97,99]],99);assert.match(d.why,/rose/,'in the running hour');near(d.exit,96*1.05);
+});
+test('X12. candles that keep failing do not leave a bet unjudged: after a few tries today\'s price counts',async()=>{
+  const w=await crashed();w.bars.AAA=()=>{throw Error('no candles');};w.px.AAA=300;await w.tick(48*HOUR);for(let i=0;i<40&&w.B().open.length;i++)await w.tick(60000);
+  assert.equal(w.B().open.length,0);assert.match(w.B().done[0].why,/rose/);
+});
+test('X13. the 3 days end at the price of that moment, not at what came after',async()=>{
+  const w=await crashed();w.bars.AAA=to=>Array.from({length:80},(_,i)=>[H+(2+i)*HOUR,99,i>=71?130:99.5,98,99,100]).filter(r=>r[0]<to);w.px.AAA=130;await w.tick(90*HOUR);
+  const d=w.B().done[0];assert.match(d.why,/3 days/);near(d.exit,99);assert.equal(d.out,H+73*HOUR);
+});
+test('X14. one failed candle request does not book an old bet at today\'s price: it is asked again, also for a bet past its 3 days',async()=>{
+  const w=await crashed();let n=0;w.bars.AAA=to=>{if(n++<1)throw Error('429');return [[H+2*HOUR,97,110,95,100,100]].filter(r=>r[0]<to);};w.px.AAA=300;await w.tick(96*HOUR);assert.equal(w.B().open.length,1,'not yet');
+  for(let i=0;i<10&&w.B().open.length;i++)await w.tick(60000);const d=w.B().done[0];near(d.exit,96*1.05,'at the stop the candles show');
+});
+test('X15. the count of failed requests starts again once the candles come through',async()=>{
+  const w=await crashed();let fail=4;w.bars.AAA=to=>{if(fail>0){fail--;throw Error('down');}return [];};w.px.AAA=99;await w.tick(2*HOUR);for(let i=0;i<20;i++)await w.tick(60000);assert.equal(w.B().open.length,1);assert.equal(w.B().open[0].tries,undefined);
+  fail=1;w.px.AAA=200;await w.tick(5*HOUR);assert.equal(w.B().open.length,1,'one failure later is only one failure');
+});

@@ -18,9 +18,9 @@ export const NEWC={stake:SOL_USD,slots:5,ageH:720,baseH:3,tp1:.05,tp2:.2,stop:.5
 // and no more: the exchange closes it when the price is 49% up (1/leverage less 1%). Test 59: at 10 times a quarter of the bets ended that way.
 export const NEWC2=Object.freeze({...NEWC,lev:2,margin:.1,start:PRACTICE_USD});
 const STORE='https://s3-ap-northeast-1.amazonaws.com/data.binance.vision',DIR='data/futures/um/daily/klines/',CLOCK='BTCUSDT'; // when its file is there, the day is there
-const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
+export const bytes=async u=>{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000)});if(r.status===404)return null;if(!r.ok)throw Error('HTTP '+r.status);return Buffer.from(await r.arrayBuffer());};
 // The text of the one file in a ZIP archive.
-function unzip(b){
+export function unzip(b){
   const end=b.lastIndexOf(Buffer.from([0x50,0x4b,5,6]));if(end<0)throw Error('not a zip file');
   const row=b.readUInt32LE(end+16),at=b.readUInt32LE(row+42),from=at+30+b.readUInt16LE(at+26)+b.readUInt16LE(at+28),data=b.subarray(from,from+b.readUInt32LE(row+20));
   return (b.readUInt16LE(row+10)?inflateRawSync(data,{maxOutputLength:1e6}):data).toString();
@@ -47,7 +47,7 @@ export const dayFiles=(ask=bytes)=>({
 });
 
 export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=()=>true,save=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=Math.random}){
-  let busy=false,askAt=0,ready=null,list=[],listedAt=0,todo=[];
+  let busy=false,askAt=0,ready=null,list=[],listedAt=0,todo=[],failed={};
   [names,first,day]=[names,first,day].map(f=>async(...a)=>{if(!on())throw Error('stopped');return f(...a);}); // once the bot is stopped it asks nothing more
   // One bet through the hours of a day. Gives how it ended, or null while it is still open.
   function run(b,rows,until){
@@ -115,11 +115,20 @@ export function createNewCoins({state,names,first,day,rule=NEWC,now=Date.now,on=
     if(ready?.day!==B.day){if(!await day(CLOCK,B.day)&&!old){askAt=t+rule.againMs;return;}ready={day:B.day,at:t};}
     if(!old&&t-ready.at<rule.settleMs)return; // the files of a day arrive within a few minutes of each other
     if(!list.length||t-listedAt>DAY/2){
-      const l=await names();if(l.length){list=l;todo=l.filter(c=>!(B.first[c]*DAY<=B.day-7*DAY));}else if(!list.length)return; // a list without a single coin is no answer
+      const l=await names();if(l.length){list=l;failed={};todo=l.filter(c=>!(B.first[c]*DAY<=B.day-7*DAY));}else if(!list.length)return; // a list without a single coin is no answer
       // A coin is asked again until it is a week old: the file of its very first day may have come late.
       listedAt=t;
     }
-    for(let i=0;i<rule.perTick&&todo.length;i++){const d=await first(todo[0]),c=todo.shift();if(d!==null)B.first[c]=d/DAY;await wait(rule.gapMs);}
+    for(let i=0;i<rule.perTick&&todo.length;i++){
+      const c=todo[0];let d;
+      try{d=await first(c);}catch(e){
+        // One coin that keeps failing must not hold up the day: after 3 tries it is set aside until the list is read again, but only when the site
+        // still answers for Bitcoin. When it answers nothing, first(CLOCK) fails too and nothing is set aside.
+        if((failed[c]=(failed[c]??0)+1)<3)throw e; // tried again next minute, in the same order
+        await first(CLOCK);todo.shift();await wait(rule.gapMs);continue;
+      }
+      todo.shift();if(d!==null)B.first[c]=d/DAY;await wait(rule.gapMs);
+    }
     if(!todo.length)await readDay(B,B.day);
     save();
   }

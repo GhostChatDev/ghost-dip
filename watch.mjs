@@ -22,6 +22,9 @@ const callouts=f=>({...pick(f,['why','running','since','listening','calls','coin
 // The volume-crash practice (crash.mjs).
 const crash=f=>({...pick(f,['since','account','stake','running','n','wins','net','avg','avgWo3','need','missed','skipped','late','verdict']),open:list(f.open).map(x=>pick(x,['coin','at','late','net','pct'])),done:list(f.done).map(x=>pick(x,['coin','at','out','why','late','net','pct']))});
 
+// The buyers' week practice (flow.mjs).
+const flow=f=>({...pick(f,['since','day','running','days','net','account','need','reading','verdict']),up:list(f.up).map(x=>pick(x,['coin','usd'])),down:list(f.down).map(x=>pick(x,['coin','usd'])),recent:list(f.recent).map(x=>pick(x,['at','usd','pct']))});
+
 export function watchView(s,{wallet=null}={}){
   if(!s)return null;
   const base={viewer:'watch',wallet:address(wallet),...pick(s,['running','runFor','at'])},does='The bot is '+(s.running?'running':'stopped');
@@ -36,7 +39,7 @@ export function watchView(s,{wallet=null}={}){
   if(s.mode!=='paper')return null;
   const coins=list(s.positions).map(p=>({...pick(p,['mint','time','cost','price','move','open']),...(p.half?{half:true}:{})})); // half: taken at TP1
   return {...base,real:null,...pick(s,['cash','start','closed','wins','losses','today','open']),net:s.realized??null,curve:list(s.curve),coins,
-    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),...(s.newcoins?{newcoins:newcoins(s.newcoins)}:{}),...(s.crash?{crash:crash(s.crash)}:{}),...(s.callouts?{callouts:callouts(s.callouts)}:{}),
+    trades:list(s.learn?.journal?.rows).map(t=>pick(t,['mint','in','out','cost','net','pct','why'])),...(s.pools?{pools:pools(s.pools)}:{}),...(s.falls?{falls:falls(s.falls)}:{}),...(s.falls2?{falls2:falls(s.falls2)}:{}),...(s.newcoins?{newcoins:newcoins(s.newcoins)}:{}),...(s.flow?{flow:flow(s.flow)}:{}),...(s.crash?{crash:crash(s.crash)}:{}),...(s.callouts?{callouts:callouts(s.callouts)}:{}),
     say:'This is practice money, not real money. '+does+(holds(coins.length)||(s.running?' and looks for a coin':''))+'.'};
 }
 // The value line of the paper account, without its trades and without the real-money bot.

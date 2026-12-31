@@ -94,3 +94,11 @@ test('K9. Sign out leaves nothing of the practices in the page: no total, no coi
   p.forget();p.draw({viewer:'public',wc:null});assert.doesNotMatch(page(),/ZZ|4,?321|987,?654/);
   for(const c of of)for(const x of ['net','say','rows','done','note'])assert.equal(p.$(c+x).textContent,'',c+x);
 });
+test('K10. after small buys are switched back on, today\'s reasons no longer say they are switched off',async t=>{
+  const saved=()=>newDir(t,{why:{day:day(),n:{'small-coin buying is switched off':500,'creator unknown':7}}});
+  let s=await server(t,saved(),{SMALL_BUYS:'on'});let line=(await s.post('/status')).whyNot;assert.doesNotMatch(line,/switched off/);assert.match(line,/creator unknown 7×/,'the other reasons stay');
+  s=await server(t,saved(),{SMALL_BUYS:'off'});assert.match((await s.post('/status')).whyNot,/switched off 5\d\d×/,'while it is off the line still says so');
+});
+for(const cash of [0,-.02])test('K11. a practice account that has spent its last dollar (cash '+cash+') still starts: it must not crash at every restart',async t=>{
+  const paper=book(100);paper.cash=cash;const s=await server(t,newDir(t,{paper}));assert.equal((await s.post('/status')).running,true);
+});
