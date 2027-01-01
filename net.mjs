@@ -150,7 +150,7 @@ const noTrade=logs=>Array.isArray(logs)&&logs.length>0&&logs.every(l=>typeof l==
 // One question to the public Solana server (follow.mjs).
 export async function solanaRpc(method,params,{fetchFn=fetch,http=URLS.rpcHttp}={}){
   const r=await fetchFn(http,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6000),body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}),d=r.ok?await r.json():null;
-  if(!d||d.error)throw Error('no answer');return d.result;
+  if(!d||d.error)throw Object.assign(Error('no answer'),{status:r.status===200&&d?.error?.code===429?429:r.status});return d.result;
 }
 export async function creatorTokens(mint,creator,{fetchFn=fetch,http=URLS.rpcHttp}={}){
   if(!creator)return null;

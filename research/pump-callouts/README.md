@@ -10,6 +10,7 @@ known than the usual caller. Its "price at the callout" can hold prices from aft
 | `callers.py` | do good callers stay good, three callers on one coin |
 | `runup.py` | coins that had already run: the gain in `callers.py` comes only from prices of after the callout |
 | `midsize.py` | mid-size coins by the caller's earlier calls |
+| `twosteps.py` | the lead counted the way the live practice trades (weaker), and with TP1 and TP2 (worse) |
 
 Each runs with `python3 FILE.py KARMADIR` (numpy).
 
