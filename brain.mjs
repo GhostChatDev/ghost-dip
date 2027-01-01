@@ -11,7 +11,7 @@ import {closedTrades} from './learn.mjs';
 const HOLDS=60000,AGAIN=300000,WAIT=15000,SELL_MS=15000,KEEP=600,JUDGE=20;
 
 // state.agent = {picks: every vote}. buys() = may new coins be bought at all (the owner's switch, SMALL_BUYS)?
-export function createBrain({state,market,save=()=>{},on=()=>true,buys=()=>true,now=()=>Date.now()}){
+export function createBrain({state,market,save=()=>{},off=()=>false,on=()=>true,buys=()=>true,now=()=>Date.now()}){
   const st=state.agent??={since:now(),picks:[]},book=()=>state.paper,selling=new Map(),line=new Map();
   const last=mint=>st.picks.findLast(p=>p.mint===mint),price=mint=>market?.quote(mint)?.price,age=t=>now()-t;
   delete st.warned;delete st.noes; // of the models before these
@@ -23,6 +23,7 @@ export function createBrain({state,market,save=()=>{},on=()=>true,buys=()=>true,
   return {can:false, // team.mjs says every second if the models can be asked
     // Why Ghost Dip does not buy the coin now, or null.
     news(mint){
+      if(off())return null; // the AI is switched off: an old vote counts for nothing
       const p=last(mint);
       if(p&&!due(p)){
         if(!p.said)return age(p.at)<=WAIT?'waiting for the Trader':null;

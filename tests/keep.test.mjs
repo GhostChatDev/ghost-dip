@@ -2,19 +2,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {book,day} from '../strategy.mjs';
+import {book,day,strictAi} from '../strategy.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {report} from '../desk.mjs';
 import {readEvents} from '../record.mjs';
+import {createBrain} from '../brain.mjs';
 
 const LINK='test-admin-key-0123456789abcdef',sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const newDir=(t,state={})=>{const dir=mkdtempSync(join(tmpdir(),'gd-keep-'));writeFileSync(join(dir,'state.json'),JSON.stringify({paper:book(100),live:book(0),ai:{spent:0,pending:null,log:[]},...state}));t.after(()=>rmSync(dir,{recursive:true,force:true}));return dir;};
 // One life of the server on a folder that stays, as a disk on Render does. No network: every call fails.
 async function server(t,dir,env={}){
-  const child=spawn(process.execPath,['--import','data:text/javascript,globalThis.fetch=async()=>{if(process.env.NET==="empty")return {ok:true,status:200,json:async()=>[]};throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),
+  const child=spawn(process.execPath,['--import','data:text/javascript,import fs from "node:fs";globalThis.fetch=async u=>{if(process.env.FETCHLOG)fs.appendFileSync(process.env.FETCHLOG,String(u)+"\\n");if(process.env.NET==="empty")return {ok:true,status:200,json:async()=>[]};throw Error("no network in this test")}','runner.mjs','--desk'],{cwd:join(import.meta.dirname,'..'),
     env:{PATH:process.env.PATH,GHOST_HOSTED:'on',GHOST_AUTOSTART:'on',GHOST_AI:'off',GHOST_FEED:'off',GHOST_RECORD:'off',GHOST_LOCK_FILE:join(dir,'l.lock'),GHOST_DATA_DIR:dir,PORT:'0',SCAN_MS:'2000',GHOST_ADMIN_KEY:LINK,...env}});
   let out='';for(const s of [child.stdout,child.stderr])s.on('data',d=>{out+=d;});t.after(()=>child.kill('SIGKILL'));
   const until=async(what,ms=9000)=>{for(const end=Date.now()+ms;Date.now()<end;await sleep(30))if(await what())return;throw Error('it never came: '+what+'\n'+out);};
@@ -101,4 +102,19 @@ test('K10. after small buys are switched back on, today\'s reasons no longer say
 });
 for(const cash of [0,-.02])test('K11. a practice account that has spent its last dollar (cash '+cash+') still starts: it must not crash at every restart',async t=>{
   const paper=book(100);paper.cash=cash;const s=await server(t,newDir(t,{paper}));assert.equal((await s.post('/status')).running,true);
+});
+test('K12. AI_PAPER=off: no AI is asked for practice, though GHOST_AI=on and a key is saved; real money keeps its check',async t=>{
+  const owed=()=>({rows:[{mint:'So11111111111111111111111111111111111111112',at:Date.now()-600000,price:1,tp:8,sl:8,done:{at:Date.now()-60000,net:-1,pct:-5,move:-3,why:'stop'}}]});
+  const life=async mode=>{const dir=newDir(t,{team:owed(),big:{v:4,since:1,jumpFrom:1,first:1,aiFrom:0}}),log=join(dir,'asked.txt'),s=await server(t,dir,{GHOST_AI:'on',AI_PAPER:mode,OPENROUTER_API_KEY:'sk-or-v1-'+'a'.repeat(64),FETCHLOG:log});
+    await sleep(3500);const now=await s.post('/status');await s.end();return {now,asked:existsSync(log)?readFileSync(log,'utf8').split('\n').filter(u=>u.includes('openrouter')):[]};};
+  const on=await life('team');assert.ok(on.asked.length>0,'with the team a lesson is asked for, so this test can see a question');
+  const off=await life('off');assert.deepEqual(off.asked,[]);assert.equal(off.now.team,null);assert.equal(off.now.brain,null);assert.equal(off.now.aiOff,true);assert.equal(off.now.aiOn,false,'the ledger must not say the AI gates entries');assert.doesNotMatch(off.now.whyNot,/AI today/);
+  assert.match(off.now.setup.find(r=>r.id==='ai').say,/off for practice/);
+  assert.equal(strictAi({GHOST_HOSTED:'on',GHOST_AI:'on'},false),true,'real money still needs the AI');
+  const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.match(src('runner.mjs'),/asked=beside\|\|quiet\?/,'off: a practice buy asks nothing before it');for(const x of [/'the rules decide each buy'/,/'off for practice trades'/,/'The AI is off for practice trades: the rules decide each buy\.'/])assert.match(src('deskpage.mjs'),x);assert.match(src('render.yaml'),/- key: GHOST_AI\s+value: "on"/,'real money keeps its check');
+});
+test('K13. with the AI off, a vote saved while it was on does not block a buy',()=>{
+  const A='So11111111111111111111111111111111111111112',market={quote:()=>({price:1}),status:()=>({up:true}),quotes:()=>[]};
+  const state={paper:book(100),agent:{picks:[{mint:A,at:Date.now(),price:1,said:Date.now(),votes:[{who:'trader',yes:false}],buy:false}]}};
+  assert.match(createBrain({state,market}).news(A),/said no/);assert.equal(createBrain({state,market,off:()=>true}).news(A),null);
 });

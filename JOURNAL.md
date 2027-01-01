@@ -10,6 +10,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - Second lead, only on paper: on futures, a coin that falls 3% in an hour with 20 times the usual trading goes on falling (test 58), but the gain is gone within two minutes.
 - For a goal of $10,000 a month: the new-coin fall bet at 20% of the account a bet made about 2.9% a month in 2025-2026 and 0.9% since April. That needs an account of about $340,000 to $1.1 million, and these coins are too thinly traded for bets of that size.
 - Small new coins lose whatever the rule: 95 of 100 coins that once reached $77k are now worth under $10k (tests 34 to 37).
+- Buying on pump.fun's launch curve, at its real fee of 1.25% each way, loses too (test 65), and two of three new coins hold a robot that trades free coins against the buyers.
 - The practice account lost $63.51 in 21 trades within an hour on 26 December. Every rule for buying small coins that rise, tested that day on real prices, lost too (tests 50, 52 and 53), and no model could pick the good ones (test 51). New small-coin buys are switched off.
 - Buying what people call out on GMGN lost about 6 to 7% a trade on one day of callouts, and lost before costs too (test 50).
 - The two ideas the handoff listed as not tested yet both failed (tests 48 and 49): betting against the weakest coins beside the slow jump, and collecting the funding with no price bet.
@@ -614,6 +615,62 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Result:** Running. Read on 31 December, after the mark was written: 1 to 29 December, -$10.38 on $610. The same code picked the same coins as test 60 on 6 past days
 - **Verdict:** Not yet judged
 - **Weak points:** On past prices, run this way, it made a Sharpe of 0.92, a third of it funding that is not counted here; a proof takes years
+
+### 63. A math formula instead of the AI, on the same kind of jumps (written before its result was looked at)
+
+- **Tested:** A ridge formula on the numbers known at a jump (size, jump, change, volume, age, distance under the high, the last 10 minutes, buyers, sellers, holders, liquidity) picks which jumps to buy; held against buying every jump and against test 51's AI picks. Jumps, selling and costs as in test 51. `research/math/jumps.py`
+- **Data:** Recordings of small coins on 25 December: the formula learns from the first (11:16-12:46 UTC) and is scored once on the two later ones, one jump a coin
+- **Settings tried:** 1 formula; its strength chosen inside the first recording. It buys the share of jumps the AI Trader bought (90 of 384), by a line set on the first recording
+- **Pass mark set before:** At least 50 buys; better than the jumps it left by 2.6 times the noise; good enough to trade only if its buys made money, also without the best 3
+- **Result:** 54 jumps, in effect from the second recording alone (the third has 4 jumps on one coin). Every jump -9.74% after costs; the formula's 27 buys -8.50% (11% up), 0.9 times the noise, 1.24 points better. The AI's buys in test 51 beat their "every jump" by 1.31 (Trader), 0.39 (Advisor) and 2.12 points (Reviewer, 14 buys): the two cannot be told apart. A second check found no look-ahead
+- **Verdict:** NOT GOOD ENOUGH TO TRADE: every version lost. Whether it beats buying every jump is NOT JUDGED: the mark asked for 50 buys, which 54 jumps could not give (a mistake in writing it). Counting every jump afterwards, some versions reach 2.9 times the noise, still losing about 5.5% a buy or more; that was chosen after the fact and does not count
+- **Weak points:** 80 minutes of one day; other coins than the AI saw; 10-second looks, not 1-minute candles
+
+### 64. The formula and the AI together (written before any AI answer on these jumps)
+
+- **Tested:** Buy a jump only when the formula of test 63 and the AI Trader both say BUY. The AI is asked once per jump, the question of test 51 without the callout counts. `research/math/combine.py`
+- **Data:** Every jump of test 63's later recordings, at least 60 seconds apart (287), the noise counted by coin
+- **Settings tried:** 1 rule. Also shown, to describe only: each alone, either one, and the Advisor in place of the Trader
+- **Pass mark set before:** At least 20 buys on 10 coins; average above 0 after costs, also without the best 3. Fewer buys: not judged
+- **Result:** 287 jumps, every one -8.17% after costs. The rule (formula and Trader): 49 buys on 27 coins, -5.90% each, 35% up, -6.87% without the best 3. On the same jumps, the formula alone 72 buys -6.11%, the Trader alone 168 -7.09%, the Advisor alone 169 -7.12%, either 191 -7.02%, formula and Advisor 45 -4.78% (noise about 1.2 points for the smaller groups). The 574 AI answers cost $0.04
+- **Verdict:** FAIL: together they lose less than either alone, and still lose. The formula and the AI cannot be told apart
+- **Weak points:** The formula's own result on these jumps was already seen (test 63's second check: it loses); about an hour and a half of one day
+
+### 65. The launch curve itself (written before any result)
+
+- **Tested:** Buying pump.fun coins while they are still on the launch curve, where the price is an exact formula and the real fee is 1.25% each way. `research/math/CURVE-PASS-MARKS.md`
+- **Data:** Every trade of every coin on the curve, recorded live on 31 December: the first two hours to learn from, the next two to score once
+- **Settings tried:** On the first recording 360 ways of selling at 11 heights, 1,920 formulas, 7,200 settings around the maker's share, 8 of copying winners; 3 frozen
+- **Pass mark set before:** On the second recording: 50 trades on 40 coins; above 0 after costs, also without the best 3; better than random coins at the same height in 95% of draws; above 0 with orders 6 seconds late
+- **Result:** Scored once on the second recording: the formula 44 coins, -9.5% each; "the maker still holds a quarter and money pours in" 72 coins, -1.5% (-8.2% without the best 3); the same with half 61 coins, -0.3% (-7.9%). The last stretch (80 to 100 SOL), both recordings, every coin: -4% to -17% on 54 to 90 coins. Buying every coin: about -3% to -8%. Copying the wallets that won in the first hour lost, and most of them lost in the second. Buying at the very instant of the sign made money, but nothing was left of it 0.02 seconds later. A second worker checked the simulator and found no fault that hides a profit
+- **Found on the way:** In 67% of new coins a wallet that pays no fee trades within seconds of the launch, most likely pump.fun's own Mayhem robot with its free extra billion. When it sells, the curve loses about 11 times the SOL it takes out. Holding those coins lost 12% to 17% in 3 minutes. No earlier test left them out
+- **Verdict:** FAILED, all three. The price of the curve is fair or worse for anyone who is not in the same instant as the trade
+- **Weak points:** Four hours of one night; a third of the launches were missed; missed trades make the early results look 2 to 4 points too good; what happens right after a coin leaves the curve was not recorded
+
+### 66. Following callouts made on pump.fun
+
+- **Tested:** Buying a coin when somebody calls it out on pump.fun itself, at delays of 0 to 3 minutes, with six ways of selling; then only good callers, three callers on one coin, coins that had already run, and sizes. `research/pump-callouts`
+- **Data:** The public Karma dataset: 14,848 callouts by 800 callers, 9,860 coins, July to November 2026, a price for every minute of the hour
+- **Settings tried:** 6 sales, 3 delays, about 40 groups; described, none scored on unseen data
+- **Pass mark set before:** None for this look. One for the lead below, in the folder's README
+- **Result:** First callout of every coin: -8.4% a trade after 5 minutes, -15.5% after 15, -19.9% after 49, 28% or fewer up. The best fifth of callers made +8.8% before and lost 3.8% (bought at once) or 6.4% (a minute later) after. Three callers on one coin: -11.5%. Coins that had doubled before the callout seemed to make +5.2%, but only because the dataset's price at the callout holds later prices: -8.5% without it. Coins under 400 SOL lose 10% to 15%; coins of 400 to 16,000 SOL about break even when bought in the first minute (+1.5%, +-1.9) and not a minute later (-0.8%)
+- **Lead, not proven:** On those mid-size coins, callers whose 5 or more earlier calls made money: +10.1% (+-9.5) on 423 trades, sold after 15 minutes; +6.8% (+-9.3) a minute later, +0.2% without the best 1%. Found by looking at many groups. Frozen before any callout of after 30 November was read
+- **Correction, same day:** That counts only coins that nobody had called before. Counted the way test 67 trades (the first of the good callers, whoever called before), it is weaker: +4.9% (+-6.2) on 684 trades, -0.1% without the best 1%; a minute later +2.1% (+-6.0), -3.0%. Second half of the period, a minute later: -1.6%
+- **TP1 and TP2 tried on it:** 12 ways (half sold at +10% to +100%, the rest at +30% to +300%, with and without a stop at -30%). Every one did worse than selling after 15 minutes: -8.5% to +1.1%. A few big winners carry the result and early profit-taking cuts them off, so test 67 does not use it
+- **Verdict:** Following callouts in general FAILED. The lead is not judged: it needs new callouts
+- **Weak points:** Callers were found through leaderboards; minute prices, not fills; prices in SOL or in another coin, sizes are rough; costs assumed
+
+### 67. Follow the callers, live practice (written before its first bet)
+
+- **Tested:** The owner's idea: watch the callers of test 66 and trade what they buy. 133 callers whose 5 or more callouts of July to November 2026 made money on average are watched on the Solana chain, because they buy about 74 seconds (middle value) before they call. When the first of them buys a coin on PumpSwap that is worth 400 to 16,000 SOL, for 0.1 SOL or more, the practice buys 1 SOL of it at once and sells 15 minutes later. One bet a coin in 24 hours, 9 at a time. `callers.mjs`, the math in Rust (`rust/ghostmath`)
+- **Data:** Live, from the day it is merged. Prices are worked out from what the pool holds at that moment, its hidden amount, the coin's real fee and our own order
+- **Settings tried:** none; the rule of test 66, with the caller's buy in place of the callout
+- **Pass mark set before:** 300 finished bets by 30 callers or more; average above 0 by more than twice its noise (counted by caller); above 0 without the best 1%; above 0 for a copy that buys a minute later; better than the same coins bought at a random later moment (16 to 45 minutes on) in 95 of 100 draws
+- **Made exact before the first bet:** Judged once, on the first 300 finished bets; later ones are booked only. A sale more than 5 minutes late (the bot was away) is booked, not judged. When a pool is gone as the minute-later or the random-moment copy would buy, that copy kept its money: 0. When a caller uses a route of machines with next to no fee, the bet pays the normal fee of that size (1.25% down to 0.90%). If the first buyer could not be followed, no later one is for 24 hours. Wallets that change more than 60 times a minute, or make more than 100 transactions in 10 minutes, are left out for a day. "The first buyer" is the first one the bot knew of: one whose buy it learned of only after another's is counted as missed, and the other's bet stands. Buys of more than two hours before an outage ended are counted, not looked at
+- **Changed before the first bet, same day:** In the first live try the practice missed a caller who bought 16.6 SOL of a fitting coin: the public server kept back 31 of 73 messages that carried trades. Now the live connection only says which wallet changed, and the chain's own list of that wallet tells what it did; every wallet is also looked at in turns. Measured on the chain afterwards, with 13 wallets that were trading just then among the 133: 43 of 43 transactions seen, 40 within 30 seconds, 6 seconds in the middle (before: none of them) A buy found more than 30 seconds late is counted as missed. The card shows the share of their transactions looked at in time, with those given up counted as late. pump.fun's paid feed of callouts is not used: its terms forbid using it to track or target persons
+- **Result:** Not started
+- **Verdict:** Not yet judged
+- **Weak points:** Most of what they buy is never called out, so this is not the same as following callouts; in the old data (only buys that were called, which is too kind) it was +3.3% (+-3.7) a bet against -2.2% after the callout; a real order can fail or be overtaken; loud wallets are left out
 
 ## What was built and changed
 

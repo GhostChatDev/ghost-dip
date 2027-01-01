@@ -44,7 +44,7 @@ export function jupiter({raw,api=(...a)=>fetch(...a)}={}){
 export const keyCheckDue=({state,mins,live,running})=>(state==='unknown'||state==='refused'||state==='ok'&&mins>0&&mins%60===0)&&(!live||running&&mins>0);
 
 const usd=n=>(n<0?'-$':'$')+Math.abs(n).toFixed(2);
-const add=name=>'In Render open ghost-dip-desk, tap Environment, add '+name+' with the '+({OWNER_WALLET:'address',DESK_PASSWORD:'password'}[name]??'key')+' as its value, then Save.';
+const add=name=>'In Render open ghost-dip, tap Environment, add '+name+' with the '+({OWNER_WALLET:'address',DESK_PASSWORD:'password'}[name]??'key')+' as its value, then Save.';
 const OWN='The limit you set is reached, but the full test (200 trades with a profit) is not passed.';
 const PORTAL='https://developers.jup.ag/portal';
 // What is ready and what is missing, for the owner. now: 'done', 'todo' (something to tap) or 'wait' (nothing to do yet).
@@ -54,14 +54,14 @@ const PORTAL='https://developers.jup.ag/portal';
 // noBuy = real USDC may only sell now (kill switch or daily loss limit). lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null.
 // aiFrom: 'server' (saved in Render), 'desk' (typed on the page), 'both' or null. aiWorks = OpenRouter has answered with this key. aiBroken = what
 // Render holds cannot be a key. aiStatus = OpenRouter's last no. aiUsed = the AI review is on. pw: 'ok', 'unset' or 'short' (DESK_PASSWORD).
-export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,aiWorks=false,aiBroken=false,jup,botWallet,tradingLive,gate,practice=null,lowered=null,real=null,held=false,noBuy=false}){
+export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=null,aiUsed=true,aiQuiet=false,aiWorks=false,aiBroken=false,jup,botWallet,tradingLive,gate,practice=null,lowered=null,real=null,held=false,noBuy=false}){
   const row=(id,now,name,say,todo,link,tag)=>({id,now,name,say,...(todo?{todo}:{}),...(link?{link}:{}),...(tag?{tag}:{})}); // tag = its own word on the page: something to do, but nothing is wrong
   const key={ok:['done','Works. The bot uses it to find busy new coins and for price offers.'],
     unset:['todo','Not set. The paper bot works without it, but with your own key Jupiter answers more reliably, so the bot finds more coins, and real money needs it.','Make a free key at Jupiter. '+add('JUPITER_API_KEY')],
     broken:['todo','What is saved cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('JUPITER_API_KEY')],
     refused:['todo','Jupiter refused this key. The paper bot goes on without it.','Make a new key at Jupiter. '+add('JUPITER_API_KEY')],
     unknown:['wait','Saved. Jupiter has not answered yet, so it is not checked.']}[jup];
-  const ai=!aiUsed?['done','The AI is off on this server: the bot trades by its rules only.']
+  const ai=!aiUsed?['done',aiQuiet?'The AI is off for practice trades: the rules decide by themselves, so they cost nothing. Real money would still ask it.':'The AI is off on this server: the bot trades by its rules only.']
     :!aiFrom&&aiBroken?['todo','What is saved in Render cannot be a key: it has a space or a strange letter inside.','Copy the key again. '+add('OPENROUTER_API_KEY')]
     :!aiFrom?['todo','Not set: the paper bot buys nothing without it.'+(real==='usdc'?' The real-money bot does not ask the AI.':''),add('OPENROUTER_API_KEY')]
       :aiWhy&&[401,403].includes(aiStatus)?['todo',aiWhy+'.','Make a new key at openrouter.ai. '+add('OPENROUTER_API_KEY')]
@@ -89,7 +89,7 @@ export function setupView({running,ownerSet,ownerWhy,pw,aiFrom,aiWhy,aiStatus=nu
     :real?!running&&held?row('real','todo','Real money','ON ('+kind+'), and a coin or order is open that nothing watches now.','Press Start, so that it can be sold by its rules.')
       :row('real','done','Real money',(running?noBuy?'ON ('+kind+'), but it buys nothing now: the kill switch or the daily loss limit is on. An open coin can still be sold.':'ON: the bot trades '+kind+' now.':'ON ('+kind+'), and stopped: no order is sent.')+' You can lose all of it.')
     :!open?row('real','wait','Real money',other?'Locked. Real money still has its old rules, and the practice has new ones now. Its rules must change first, and that is your decision.':'Locked. It opens after '+(lowered===null?'200 closed paper trades with a profit':lowered+' closed paper trades, the limit you set')+'. Nothing to set up before that.')
-      :miss.length?row('real','todo','Real money',(lowered===null||passed?'The paper test is passed.':OWN)+' Still missing on the server:','In Render open ghost-dip-desk, tap Environment and add: '+miss.join(', ')+'.')
+      :miss.length?row('real','todo','Real money',(lowered===null||passed?'The paper test is passed.':OWN)+' Still missing on the server:','In Render open ghost-dip, tap Environment and add: '+miss.join(', ')+'.')
         :row('real','done','Real money',(lowered===null||passed?'':OWN+' ')+'Ready, and off until you switch it on in the Bot card. You can lose all of it.')
   ];
 }
