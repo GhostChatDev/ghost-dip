@@ -658,6 +658,16 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** Following callouts in general FAILED. The lead is not judged: it needs new callouts
 - **Weak points:** Callers were found through leaderboards; minute prices, not fills; prices in SOL or in another coin, sizes are rough; costs assumed
 
+### 67. Follow the callers, live practice (written before its first bet)
+
+- **Tested:** The owner's idea: watch the callers of test 66 and trade what they buy. 133 callers whose 5 or more callouts of July to November 2026 made money on average are watched on the Solana chain, because they buy about 74 seconds (middle value) before they call. When the first of them buys a coin on PumpSwap that is worth 400 to 16,000 SOL, for 0.1 SOL or more, the practice buys 1 SOL of it at once and sells 15 minutes later. One bet a coin in 24 hours, 9 at a time. `callers.mjs`, the math in Rust (`rust/ghostmath`)
+- **Data:** Live, from the day it is merged. Prices are worked out from what the pool holds at that moment, its hidden amount, the coin's real fee and our own order
+- **Settings tried:** none; the rule of test 66, with the caller's buy in place of the callout
+- **Pass mark set before:** 300 finished bets by 30 callers or more; average above 0 by more than twice its noise (counted by caller); above 0 without the best 1%; above 0 for a copy that buys a minute later; better than the same coins bought at a random later moment (16 to 45 minutes on) in 95 of 100 draws
+- **Result:** Not started
+- **Verdict:** Not yet judged
+- **Weak points:** Most of what they buy is never called out, so this is not the same as following callouts; in the old data (only buys that were called, which is too kind) it was +3.3% (+-3.7) a bet against -2.2% after the callout; a real order can fail or be overtaken; loud wallets are left out
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
