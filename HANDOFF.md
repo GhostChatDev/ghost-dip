@@ -63,6 +63,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 26. **31 December:** the owner asked to use math to make the bot better. Six textbook portfolios, a hedge for the fall bet and a rebuild of the best one (tests 60 and 61, `research/math`): none passed all marks. The one that came closest, FLOW, runs as practice on trial (`flow.mjs`, test 62). Do not change its settings before 180 days. Five faults that could stop the bot were fixed; the one left is that trade logs are never shortened.
 27. **31 December:** the owner had the AI switched off for practice trades (`AI_PAPER=off`): "then try the pure math logic instead". A math formula picking jumps did not pass (test 63) and is not built in: the practices run on their rules. Real money's AI check is unchanged.
 28. **31 December:** "well focus on pump fun. find a way to make it profitable". The launch curve was recorded trade by trade and tested (test 65, `research/math/CURVE-PASS-MARKS.md`): nothing passed. Formula and AI together (test 64) failed too. Prediction markets were looked into: no proven way for a small bot. Any new pump.fun test should leave out coins in which the wallet BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s trades.
+29. **1 January:** "Follow the call out on pump fun". Tested on a public dataset (test 66): callouts in general lose 8% to 20%. One lead, frozen in `research/pump-callouts/README.md`, needs callouts of after 30 November 2026: pump.fun's Developer API has them ($10 a month and an identity check, the owner decides).
 
 ## What the owner wants
 

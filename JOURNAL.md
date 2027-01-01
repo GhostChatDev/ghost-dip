@@ -647,6 +647,17 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAILED, all three. The price of the curve is fair or worse for anyone who is not in the same instant as the trade
 - **Weak points:** Four hours of one night; a third of the launches were missed; missed trades make the early results look 2 to 4 points too good; what happens right after a coin leaves the curve was not recorded
 
+### 66. Following callouts made on pump.fun
+
+- **Tested:** Buying a coin when somebody calls it out on pump.fun itself, at delays of 0 to 3 minutes, with six ways of selling; then only good callers, three callers on one coin, coins that had already run, and sizes. `research/pump-callouts`
+- **Data:** The public Karma dataset: 14,848 callouts by 800 callers, 9,860 coins, July to November 2026, a price for every minute of the hour
+- **Settings tried:** 6 sales, 3 delays, about 40 groups; described, none scored on unseen data
+- **Pass mark set before:** None for this look. One for the lead below, in the folder's README
+- **Result:** First callout of every coin: -8.4% a trade after 5 minutes, -15.5% after 15, -19.9% after 49, 28% or fewer up. The best fifth of callers made +8.8% before and lost 3.8% (bought at once) or 6.4% (a minute later) after. Three callers on one coin: -11.5%. Coins that had doubled before the callout seemed to make +5.2%, but only because the dataset's price at the callout holds later prices: -8.5% without it. Coins under 400 SOL lose 10% to 15%; coins of 400 to 16,000 SOL about break even when bought in the first minute (+1.5%, +-1.9) and not a minute later (-0.8%)
+- **Lead, not proven:** On those mid-size coins, callers whose 5 or more earlier calls made money: +10.1% (+-9.5) on 423 trades, sold after 15 minutes; +6.8% (+-9.3) a minute later, +0.2% without the best 1%. Found by looking at many groups. Frozen before any callout of after 30 November was read
+- **Verdict:** Following callouts in general FAILED. The lead is not judged: it needs new callouts
+- **Weak points:** Callers were found through leaderboards; minute prices, not fills; prices in SOL or in another coin, sizes are rough; costs assumed
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
