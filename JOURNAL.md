@@ -664,6 +664,7 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** Live, from the day it is merged. Prices are worked out from what the pool holds at that moment, its hidden amount, the coin's real fee and our own order
 - **Settings tried:** none; the rule of test 66, with the caller's buy in place of the callout
 - **Pass mark set before:** 300 finished bets by 30 callers or more; average above 0 by more than twice its noise (counted by caller); above 0 without the best 1%; above 0 for a copy that buys a minute later; better than the same coins bought at a random later moment (16 to 45 minutes on) in 95 of 100 draws
+- **Made exact before the first bet:** Judged once, on the first 300 finished bets; later ones are booked only. A sale more than 5 minutes late (the bot was away) is booked, not judged. When a pool is gone as the minute-later or the random-moment copy would buy, that copy kept its money: 0. When a caller uses a route of machines with next to no fee, the bet pays the normal fee of that size (1.25% down to 0.90%). If the first buyer could not be followed, no later one is for 24 hours. Wallets with over 300 transactions a minute are left out for a day
 - **Result:** Not started
 - **Verdict:** Not yet judged
 - **Weak points:** Most of what they buy is never called out, so this is not the same as following callouts; in the old data (only buys that were called, which is too kind) it was +3.3% (+-3.7) a bet against -2.2% after the callout; a real order can fail or be overtaken; loud wallets are left out

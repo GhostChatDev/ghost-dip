@@ -22,7 +22,7 @@ Not a coder. Uses an Android phone (the wallet app's browser) and a MacBook. Exp
 - A trading bot with a web page, "the Desk". It trades with **practice money** only.
 - Live page: https://ghost-dip-desk.onrender.com (Render, updates by itself after a merge to `main`). Site: https://ghostchatdev.github.io/ghost-dip/
 - Code: Node 22, no packages. `desk.mjs` = the web server, `runner.mjs` = the bot, `deskpage.mjs` = the page, `watch.mjs` = what visitors see.
-- Practices, next to each other, each with its own practice money: small coins (`wide.mjs`, `bigrules.mjs`), pools (`pools.mjs`), two bets on a fall (`falls.mjs`), and new in pull request 81: new coins with TP1 and TP2 (`newcoins.mjs`), a volume crash (`crash.mjs`) and follow the buyers (`flow.mjs`).
+- Practices, next to each other, each with its own practice money: small coins (`wide.mjs`, `bigrules.mjs`), pools (`pools.mjs`), two bets on a fall (`falls.mjs`), and new in pull request 81: new coins with TP1 and TP2 (`newcoins.mjs`), a volume crash (`crash.mjs`) and follow the buyers (`flow.mjs`). Since 1 January also follow the callers (`callers.mjs`; its math is Rust: change `rust/ghostmath/src/lib.rs`, run `rust/build.sh`, commit `ghostmath.wasm` with it).
 - On 26 December at 11:58 UTC the live page showed: small coins -$4.67 after 10 trades (3 won), pools +$11.29 after 3 closed pools, the two fall bets none finished. Far too few to judge anything.
 
 ## Where the work is
@@ -64,6 +64,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 27. **31 December:** the owner had the AI switched off for practice trades (`AI_PAPER=off`): "then try the pure math logic instead". A math formula picking jumps did not pass (test 63) and is not built in: the practices run on their rules. Real money's AI check is unchanged.
 28. **31 December:** "well focus on pump fun. find a way to make it profitable". The launch curve was recorded trade by trade and tested (test 65, `research/math/CURVE-PASS-MARKS.md`): nothing passed. Formula and AI together (test 64) failed too. Prediction markets were looked into: no proven way for a small bot. Any new pump.fun test should leave out coins in which the wallet BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s trades.
 29. **1 January:** "Follow the call out on pump fun". Tested on a public dataset (test 66): callouts in general lose 8% to 20%. One lead, frozen in `research/pump-callouts/README.md`, needs callouts of after 30 November 2026: pump.fun's Developer API has them ($10 a month and an identity check, the owner decides).
+30. **1 January:** the owner asked to watch the callers' data and to build it in Rust with math. That is the practice Follow the callers (test 67), judged after 300 bets. Do not change its settings or its list of wallets before that.
 
 ## What the owner wants
 

@@ -1,0 +1,196 @@
+// "Follow the callers", on trial as practice. People who call out coins on pump.fun mostly buy the coin first, about a minute before they call. This
+// watches the wallets of 133 callers on the Solana chain, and when the first of them buys a mid-size coin on PumpSwap the practice buys 1 SOL of it at once and sells
+// 15 minutes later. The callers were picked on July to November 2026 (JOURNAL.md test 66); the rule and its pass mark were written down before the first bet (test 67).
+// Prices come from what the pool holds at that moment, with its hidden SOL, the coin's fee and our own size in them: ghostmath.mjs, written in Rust.
+// Paper only: it reads the chain. Nothing is signed or sent.
+import {readSwap,poolHidden,coinsFor,solFor,normalFee,stillThere,judge} from './ghostmath.mjs';
+import {b58encode} from './pumplogs.mjs';
+
+const MIN=60000,DAY=86400000,SWAP='pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA',SOL='So11111111111111111111111111111111111111112',LAMPORTS=1e9;
+// Money in SOL. size = what 1 billion coins are worth. send = the network's price for a buy and a sale. late = a copy that buys a minute later. twin = a copy that buys
+// at a random later moment, 16 to 45 minutes on. Both only measure.
+export const CALLERS=Object.freeze({start:10,stake:1,holdMs:15*MIN,minSize:400,maxSize:16000,minBuy:.1,again:DAY,slots:9,send:.002,lateMs:MIN,twinMs:[16*MIN,45*MIN],need:300,callers:30,
+  signMs:30000,tardyMs:5*MIN,markMs:30000,cheap:.002,group:10,perTick:5,perSecond:3,askMs:20000,loud:300,asideMs:DAY,againMs:5000,backMs:30000,quietMs:45000,deadMs:75000,openMs:2*MIN});
+const sizeOf=p=>(p.sol+p.hidden)*1e6/p.coins; // what 1 billion coins are worth, in SOL
+
+// The trades PumpSwap itself printed in one transaction. A line that another program printed is not believed.
+export function swapsIn(logs){
+  const out=[],stack=[];
+  for(const l of Array.isArray(logs)?logs:[]){
+    if(typeof l!=='string')continue;
+    const m=/^Program (\w{32,44}) (invoke|success|failed)/.exec(l);
+    if(m){if(m[2]==='invoke')stack.push(m[1]);else stack.pop();continue;}
+    if(stack.at(-1)!==SWAP||!l.startsWith('Program data: '))continue;
+    const b=Buffer.from(l.slice(14),'base64'),x=readSwap(b);if(x)out.push({...x,pool:b58encode(b.subarray(120,152)),who:b58encode(b.subarray(152,184))});
+  }
+  return out;
+}
+
+// state.callers is the saved part. rpc(method, params) = one question to a Solana server; socket() = a new live connection to one.
+export function createCallers({state,wallets,rpc,socket,rule=CALLERS,now=Date.now,on=()=>true,save=()=>{},random=Math.random}){
+  const aside=new Map(),pools=new Map(),groups=[];let signs=[],busy=false,rest=0,markAt=0,budget=0,budgetAt=0,coverAt=0;
+  for(let i=0;i<wallets.length;i+=rule.group)groups.push({list:wallets.slice(i,i+rule.group),ws:null,backAt:0,fails:0});
+  if(typeof state.callers!=='object'||Array.isArray(state.callers))delete state.callers;
+  const round=x=>Math.round(x*1e5)/1e5;
+
+  // ---- the live connections: 10 wallets on each
+  function drop(g){const ws=g.ws;if(!ws)return;const worked=g.subs.size>0;g.fails=worked?0:g.fails+1;g.ws=null;
+    // The public server cuts connections every few minutes: one that worked comes back within 5 to 20 seconds. One that never did waits longer each time.
+    g.backAt=now()+(worked?rule.againMs*(1+3*random()):Math.min(rule.backMs*2**(g.fails-1),10*MIN));try{ws.close();}catch{/* closed already */}}
+  const ask=(g,who)=>{if(!aside.has(who)&&!g.todo.includes(who))g.todo.push(who);};
+  function heard(g,ws,text){
+    if(g.ws!==ws)return;
+    let d;try{d=JSON.parse(text);}catch{return;}
+    g.at=now();
+    if(d?.id){const who=g.asked.get(d.id)?.who;if(!who)return;g.asked.delete(d.id);if(d.result!==undefined)g.subs.set(d.result,who);else{ask(g,who);g.calmAt=now()+10000;}return;} // refused: asked again a little later
+    const who=g.subs.get(d?.params?.subscription),v=d?.params?.result?.value;if(!who||!v)return;
+    if(now()-g.from>=MIN){g.from=now();g.count.clear();}
+    const n=(g.count.get(who)??0)+1;g.count.set(who,n);
+    // A wallet in hundreds of transactions a minute is a machine, and it would choke the connection: left out for a day.
+    if(n>rule.loud){aside.set(who,now()+rule.asideMs);drop(g);return;}
+    if(v.err||!on())return;
+    for(const x of swapsIn(v.logs))if(x.who===who)signs.push({...x,at:now()});
+    if(signs.length>500)signs.splice(0,signs.length-500);
+  }
+  function link(){
+    let opened=false;const t=now();
+    for(const [who,until] of aside)if(until<=t){aside.delete(who);const g=groups.find(g=>g.list.includes(who));if(g.ws)ask(g,who);}
+    budget=Math.min(15,budget+rule.perSecond*(t-budgetAt)/1000);budgetAt=t; // questions to the server: all its connections share the address of the bot
+    for(const g of groups){
+      const ws=g.ws;
+      if(!ws){
+        const list=g.list.filter(w=>!aside.has(w));if(opened||t<g.backAt||!list.length)continue;
+        opened=true;let s;try{s=socket();}catch{g.fails++;g.backAt=t+rule.backMs;continue;}
+        Object.assign(g,{ws:s,todo:list,asked:new Map(),subs:new Map(),count:new Map(),from:t,since:t,at:t,calmAt:0,ping:false,open:false,id:0});
+        s.onopen=()=>{if(g.ws===s){g.open=true;g.at=now();}};s.onmessage=e=>{try{heard(g,s,e.data);}catch{/* a strange message never stops the bot */}};s.onclose=()=>{if(g.ws===s)drop(g);};s.onerror=()=>{if(g.ws===s)drop(g);};
+        continue;
+      }
+      if(!g.open){if(t-g.since>=rule.openMs)drop(g);continue;}
+      if(t-g.at>=rule.deadMs&&g.ping){drop(g);continue;}
+      const send=(method,params)=>{const id=++g.id;if(params)g.asked.set(id,{who:params[0].mentions[0],at:t});ws.send(JSON.stringify({jsonrpc:'2.0',id,method,params:params??[]}));};
+      try{
+        for(const [id,q] of g.asked)if(t-q.at>=rule.askMs){g.asked.delete(id);ask(g,q.who);}
+        const some=t<g.calmAt?[]:g.todo.splice(0,Math.min(rule.perTick,Math.floor(budget)));budget-=some.length;
+        for(const who of some)send('logsSubscribe',[{mentions:[who]},{commitment:'confirmed'}]);
+        if(t-g.at>=rule.quietMs){g.ping=true;send('ping');}else g.ping=false; // silent: any answer, also a refusal, says it lives
+      }catch{drop(g);}
+    }
+  }
+
+  // ---- what the pools hold, all of one pool from the same moment
+  async function accounts(ids){
+    const r=await rpc('getMultipleAccounts',[ids,{encoding:'base64',commitment:'confirmed'}]),l=r?.value;if(!Array.isArray(l)||l.length!==ids.length)throw Error('no answer');
+    return l.map(a=>a&&{owner:a.owner,b:Buffer.from(a.data?.[0]??'','base64')});
+  }
+  async function know(ids){
+    for(let i=0;i<ids.length;i+=100){
+      const part=ids.slice(i,i+100),l=await accounts(part);
+      l.forEach((a,k)=>{if(!a)return;const at=o=>b58encode(a.b.subarray(o,o+32)),ok=a.owner===SWAP&&a.b.length>=203&&at(75)===SOL;pools.set(part[k],ok?{mint:at(43),a:at(139),b:at(171)}:null);});
+      while(pools.size>3000)pools.delete(pools.keys().next().value);
+    }
+  }
+  // -> Map: pool -> {coins, sol, hidden}, or null when it is gone. decimals only for the ones a bet is thought of.
+  async function look(list){
+    const all=[...new Map(list.map(p=>[p.pool,p])).values()],out=new Map();
+    for(let i=0;i<all.length;i+=25){
+      const part=all.slice(i,i+25),l=await accounts(part.flatMap(p=>[p.pool,p.a,p.b,p.mint]));
+      part.forEach((p,k)=>{const [pool,a,b,mint]=l.slice(k*4,k*4+4),n=x=>Number(x.b.readBigUInt64LE(64));
+        out.set(p.pool,pool&&a?.b.length>=72&&b?.b.length>=72?{coins:n(a),sol:n(b),hidden:poolHidden(pool.b),six:mint?.b[44]===6}:null);});
+    }
+    return out;
+  }
+
+  const deep=p=>p.coins*(p.sol+p.hidden);
+  const buyAt=(x,p)=>{const coins=coinsFor(rule.stake*LAMPORTS,{...p,fee:x.fee});return coins>0?{coins,ours:rule.stake*LAMPORTS/(1+x.fee),deep:deep(p)}:null;};
+  const made=(x,p)=>(p?solFor(x.coins,{...p,fee:x.fee},stillThere(x.ours,x.deep,deep(p)))/LAMPORTS/rule.stake:0)-1-rule.send/rule.stake;
+  const tell=(c,x,why)=>{c.feed.unshift({at:x.at,who:x.who,mint:x.mint,buy:x.buy,sol:round(x.sol/LAMPORTS),why});c.feed.length=Math.min(c.feed.length,30);};
+  // A pool that is not there three times in a row is gone for good; one empty answer can be a slip of the server.
+  const gone=(x,p)=>{if(p){x.gone=0;return false;}x.gone=(x.gone??0)+1;return x.gone>=3;};
+
+  async function work(){
+    const c=state.callers??={since:now()},t=now();let dirty=false;
+    for(const k of ['n','net','skipped'])if(!Number.isFinite(c[k]))c[k]=0;for(const k of ['open','side','done','bets','feed'])if(!Array.isArray(c[k]))c[k]=[];if(!c.seen||typeof c.seen!=='object')c.seen={};
+    if(t-coverAt>=MIN){if(coverAt){c.cover??={n:0,sum:0};c.cover.n++;c.cover.sum+=watching()/wallets.length;}coverAt=t;}
+    // The first buyer of a coin in 24 hours is the sign, also when his buy could not be followed: a later one would be another rule.
+    const first=x=>x.buy&&x.sol>=rule.minBuy*LAMPORTS&&!c.seen[x.pool]&&!c.seen[x.mint],took=x=>{c.seen[x.pool]=now();if(x.mint)c.seen[x.mint]=now();},fits=n=>n>=rule.minSize&&n<=rule.maxSize;
+    for(const [m,at] of Object.entries(c.seen))if(t-at>=rule.again)delete c.seen[m];
+    // Signs that could not be priced in time are let go: a late price would flatter or hurt.
+    signs=signs.filter(x=>{if(t-x.at<=rule.signMs)return true;if(first(x)&&fits(sizeOf({sol:x.poolSol,hidden:x.hidden,coins:x.poolCoins}))){took(x);c.skipped++;dirty=true;}return false;});
+    const dueOpen=c.open.filter(b=>t-b.at>=rule.holdMs),dueSide=c.side.filter(s=>s.coins?t-s.bought>=rule.holdMs:t>=s.from),mark=t-markAt>=rule.markMs;
+    if(t<rest||!(signs.length||dueOpen.length||dueSide.length||(mark&&c.open.length))){if(dirty)save();return;}
+    const mine=signs.slice();
+    try{
+      const ask=[...new Set(mine.map(x=>x.pool))].filter(p=>!pools.has(p));if(ask.length)await know(ask);
+      const want=[];
+      for(const x of mine){const p=pools.get(x.pool);if(!p)continue;Object.assign(x,p);if(first(x))want.push(x);}
+      const now3=await look([...want,...dueOpen,...dueSide,...(mark?c.open:[])]),at=now();
+      if(!on())return;
+      // Sales first: they free a place.
+      for(const b of dueOpen){
+        const p=now3.get(b.pool);if(!p&&!gone(b,p))continue;
+        const r=made(b,p),tardy=at-b.at-rule.holdMs>rule.tardyMs;c.open=c.open.filter(x=>x!==b);c.n++;c.net+=r*rule.stake;dirty=true;
+        c.done.unshift({mint:b.mint,who:b.who,at:b.at,out:at,r,tardy});c.done.length=Math.min(c.done.length,20);
+        if(tardy){c.side=c.side.filter(s=>s.bet!==b.id);continue;} // the bot was away: booked, but it is not the rule's own result
+        // The first 300 are the test. Later bets are booked, never judged: looking again and again would find a lucky day.
+        if(c.bets.length<rule.need)c.bets.push({id:b.id,at:b.at,who:b.who,fee:b.fee,r,late:b.late??null,twin:b.twin??null});else c.side=c.side.filter(s=>s.bet!==b.id);
+      }
+      for(const s of dueSide){
+        if(!c.side.includes(s))continue;
+        const p=now3.get(s.pool),end=r=>{c.side=c.side.filter(x=>x!==s);dirty=true;if(r==null)return;const b=c.bets.find(x=>x.id===s.bet)??c.open.find(x=>x.id===s.bet);if(b)b[s.kind]=r;};
+        if(!s.coins){
+          if(at-s.from>rule.signMs+MIN){end();continue;} // missed
+          if(!p){if(gone(s,p))end(0);continue;} // nothing to buy any more: it kept its money
+          const got=buyAt(s,p);if(got){Object.assign(s,got,{bought:at,gone:0});dirty=true;}else end(0);
+          continue;
+        }
+        if(!p&&!gone(s,p))continue;
+        end(at-s.bought-rule.holdMs>rule.tardyMs?null:made(s,p));
+      }
+      const later=new Set(); // no answer about this pool yet: asked again until the sign is too old
+      for(const x of mine){
+        if(!pools.has(x.pool)){later.add(x);continue;}
+        if(!x.mint)continue;
+        const p=now3.get(x.pool),size=p&&sizeOf(p);
+        if(!x.buy){tell(c,x,'sold');continue;}
+        if(x.sol<rule.minBuy*LAMPORTS){tell(c,x,'tiny buy');continue;}
+        if(!first(x)){tell(c,x,'had it today');continue;}
+        if(!p){later.add(x);continue;}
+        if(!p.six)continue;
+        if(!fits(size)){tell(c,x,size<rule.minSize?'coin too small':'coin too big');continue;}
+        took(x);dirty=true;
+        if(c.open.length>=rule.slots){tell(c,x,'no place free');c.skipped++;continue;}
+        // Some routes of machines pay next to no fee. We would pay what everybody pays.
+        const fee=x.fee<rule.cheap?normalFee(size):x.fee,got=buyAt({fee},p);if(!got)continue;
+        const base={mint:x.mint,pool:x.pool,a:x.a,b:x.b,fee},id=at+':'+x.mint.slice(0,8),[lo,hi]=rule.twinMs;
+        c.open.push({id,who:x.who,at,...base,...got,r:null});tell(c,x,'followed');
+        c.side.push({bet:id,kind:'late',from:at+rule.lateMs,...base},{bet:id,kind:'twin',from:at+lo+Math.floor(random()*(hi-lo)),...base});
+      }
+      if(mark){markAt=at;for(const b of c.open){const p=now3.get(b.pool);if(p)b.r=made(b,p);}}
+      const did=new Set(mine);signs=signs.filter(x=>!did.has(x)||later.has(x));
+    }catch{rest=now()+3000;/* no answer: the next round tries again */}
+    if(dirty)save();
+  }
+  const watching=()=>groups.reduce((n,g)=>n+(g.ws&&g.open?g.subs.size:0),0);
+  function stop(){signs=[];for(const g of groups){const ws=g.ws;Object.assign(g,{ws:null,backAt:0,fails:0});if(ws)try{ws.close();}catch{/* closed already */}}}
+  return {
+    watching,stop,of:wallets.length,aside:()=>aside.size,
+    // Once a second. Stopped: every connection is closed and nothing is asked.
+    async tick(){
+      if(!on())return stop();
+      link();if(busy)return;busy=true;try{await work();}finally{busy=false;}
+    }
+  };
+}
+// The five marks of JOURNAL.md test 67.
+function verdictOf(bets,rule){
+  const v=judge(bets);if(!v||v.n<rule.need)return {...v,n:v?.n??0,verdict:'too few'};
+  const pass=v.callers>=rule.callers&&v.mean>2*v.noise&&v.withoutBest>0&&v.late>0&&v.beats>=.95;return {...v,verdict:pass?'passing':'failing'};
+}
+// For the page. Money in SOL, results in percent.
+export function callersView(state,running,bot=null,rule=CALLERS){
+  const c=state.callers;if(!c)return null;
+  const l=k=>Array.isArray(c[k])?c[k]:[],ids=new Set(l('bets').map(b=>b.id)),v=verdictOf(l('bets'),rule),waits=v.verdict!=='too few'&&l('side').some(s=>ids.has(s.bet)),pc=x=>Number.isFinite(x)?x*100:null;
+  return {since:c.since,running:!!running,start:rule.start,stake:rule.stake,n:c.n??0,net:c.net??0,judged:v.n,won:pc(v.won),avg:pc(v.mean),noise:pc(v.noise),avgWoBest:pc(v.withoutBest),late:pc(v.late),beats:pc(v.beats),who:v.callers??0,
+    need:rule.need,callers:rule.callers,verdict:waits?'waiting':v.verdict,skipped:c.skipped??0,covered:c.cover?.n?c.cover.sum/c.cover.n*100:null,watching:bot?.watching()??0,of:bot?.of??0,aside:bot?.aside()??0,
+    open:l('open').map(b=>({mint:b.mint,who:b.who,at:b.at,pct:pc(b.r)})),done:l('done').slice(0,8).map(b=>({mint:b.mint,who:b.who,out:b.out,pct:pc(b.r),sol:b.r*rule.stake,tardy:!!b.tardy})),feed:l('feed').slice(0,12)};
+}
