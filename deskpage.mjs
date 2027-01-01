@@ -491,7 +491,7 @@ function draw(s){
   const wd=s.wide,br=s.brain;$('widecard').hidden=!wd;
   if(wd){
     const sg=n=>n==null?'-':(n>0?'+':'')+n.toFixed(1)+'%',tn=n=>n>0?'ok':n<0?'bad':'';
-    $('widesay').textContent=(s.small===false?'New buys are switched off: every small-coin rule tested so far lost money. Open trades are still sold by the rules. To switch it on: Render, ghost-dip-desk, Environment, SMALL_BUYS, on. ':'')+wd.say;
+    $('widesay').textContent=(s.small===false?'New buys are switched off: every small-coin rule tested so far lost money. Open trades are still sold by the rules. To switch it on: Render, ghost-dip, Environment, SMALL_BUYS, on. ':'')+wd.say;
     $('widetable-rows').replaceChildren(...[['Ghost Dip',wd.now],...(wd.next?[['New',wd.next]]:[])].map(([n,r])=>{const tr=el('tr');tr.append(el('td','',n),el('td','num',String(r.closed)),el('td','num',String(r.wins)),el('td','num '+tn(r.avg),sg(r.avg)),el('td','num '+tn(r.net),usd(r.net)));return tr;}));
     $('widelast').replaceChildren(...(s.team?[]:wd.rows).map(r=>{const d=el('div','row');d.append(el('span','tag '+(r.net>0?'ok':'bad'),r.net>0?'WIN':'LOSS'),el('b',r.net>0?'ok':'bad',sg(r.pct)+' · '+usd(r.net)),el('div','sub',short(r.mint)+' · '+when(r.out)+' · sold: '+r.why));return d;}));
     $('brainpicks').replaceChildren(...(br&&s.team?br.picks:[]).map(p=>{const d=el('div','row');d.append(el('span','tag '+(p.bought?'ok':p.buy===false?'bad':'ai'),p.bought?'BOUGHT':p.buy===false?'SKIPPED':p.buy===true?'YES':'VOTE'),el('b',null,short(p.mint)+' · '+p.say),el('div','sub',when(p.at)+p.votes.map(v=>' · '+v.who+': '+(v.yes===true?'yes':v.yes===false?'no':'no answer')+(v.why&&v.yes!==null?' ('+v.why+')':'')).join('')));return d;}));

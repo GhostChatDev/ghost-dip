@@ -2,7 +2,7 @@
 # Secrets are set in the Render dashboard, never here: GHOST_ADMIN_KEY, OPENROUTER_API_KEY.
 services:
   - type: web
-    name: ghost-dip-desk
+    name: ghost-dip
     runtime: docker
     plan: starter
     numInstances: 1
