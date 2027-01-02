@@ -67,6 +67,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 30. **1 January:** the owner asked to watch the callers' data and to build it in Rust with math. That is the practice Follow the callers (test 67), judged after 300 bets. Do not change its settings or its list of wallets before that. pump.fun's paid feed is not an option for following chosen callers: its terms (8.3d, 8.4) forbid tracking or targeting persons.
 31. **1 January:** the owner set up a second Desk on Render, `ghost-dip`, and deleted it about half an hour later. The Desk is still `ghost-dip-desk` (https://ghost-dip-desk.onrender.com), with its old trades.
 32. **2 January:** the owner: "turn it all on", "keep improving", "he see all call outs", "learn from lose and tweak it". Small-coin buys are on in `render.yaml` (practice). New: Pile-in (test 68), the list of what the callers buy, the card Who is winning? (`luck.mjs`). The lessons from the small coins' own trades failed (test 69): do not change that rule on a few trades. `research/pump-callouts/crowd.py` shows a gain that is not real; read test 68 before using it.
+33. **2 January, afternoon:** "still losing, improve it, use blood language and superpowers". Blood (github.com/anomalyco/blood, pre-alpha) is used only to check the money math a second time (`blood/ghostcheck`), never on the server. The cause of the losses is looked for first: test 70 holds the callers' rule against what they really did.
 
 ## What the owner wants
 
