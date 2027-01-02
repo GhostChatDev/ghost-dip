@@ -95,6 +95,11 @@ test('K9. Sign out leaves nothing of the practices in the page: no total, no coi
   p.forget();p.draw({viewer:'public',wc:null});assert.doesNotMatch(page(),/ZZ|4,?321|987,?654/);
   for(const c of of)for(const x of ['net','say','rows','done','note'])assert.equal(p.$(c+x).textContent,'',c+x);
 });
+test('K9b. the same for Follow the callers, Pile-in and the card that says who is winning',()=>{
+  const p=visit(),c={since:1,running:true,start:10,stake:1,n:31,net:4321.5,judged:31,won:60,avg:1,avgWoBest:1,late:1,need:300,callers:30,verdict:'too few',sure:{is:'luck',avg:1,low:-98.7,high:98.7},skipped:2,covered:98.7,wallet:4331.5,inCoins:1,watching:241,of:241,main:133,aside:1,open:[{mint:'ZZA',who:'ZZW',at:1,pct:9}],done:[{mint:'ZZB',who:'ZZW',out:2,pct:9,sol:.1}],coins:[{mint:'ZZC',callers:3,sol:5,at:1}],feed:[{at:1,who:'ZZW',mint:'ZZD',buy:true,sol:1,why:'followed'}]};
+  const page=()=>JSON.stringify([...p.els.values()]);p.draw({...OWNER,callers:c,crowd:c});for(const x of ['ZZA','ZZB','ZZC','ZZD','98.7'])assert.ok(page().includes(x),x);assert.match(JSON.stringify(p.$('boardrows')),/4321/);
+  p.forget();p.draw({viewer:'public',wc:null});assert.doesNotMatch(page(),/ZZ|4,?3[23]1|98\.7/);
+});
 test('K10. after small buys are switched back on, today\'s reasons no longer say they are switched off',async t=>{
   const saved=()=>newDir(t,{why:{day:day(),n:{'small-coin buying is switched off':500,'creator unknown':7}}});
   let s=await server(t,saved(),{SMALL_BUYS:'on'});let line=(await s.post('/status')).whyNot;assert.doesNotMatch(line,/switched off/);assert.match(line,/creator unknown 7×/,'the other reasons stay');

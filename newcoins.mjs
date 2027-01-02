@@ -4,6 +4,7 @@
 // It reads the public files the rule was tested on: every hour of a day, there the next morning. So it runs a day behind; the rule is fixed, so the
 // result is the same, and a stop loses nothing. (Hyperliquid, which the other fall bets read, lists only a few new coins a year.)
 // Paper only: nothing is signed or sent, and it holds no account anywhere.
+import {sure} from './luck.mjs';
 import {inflateRawSync} from 'node:zlib';
 import {SOL_USD,PRACTICE_USD} from './bigrules.mjs';
 
@@ -144,7 +145,7 @@ export function newCoinsView(state,running,rule=NEWC){
   const B=state.newcoins;if(!B)return null;
   const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null,avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),other=B.other.n?B.other.sum/B.other.n:null,name=c=>c.replace(/USDT$/,'');
   return {since:B.since,stake:rule.lev?(rule.start+B.net)*rule.margin*rule.lev:rule.stake,lev:rule.lev??1,running:!!running,day:B.day>B.since?B.day-DAY:null,coins:Object.keys(B.first).length,n:B.n,wins:B.wins,net:B.net,tp1:B.tp1,tp2:B.tp2,avg,avgWo3,other,need:rule.need,
-    verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
+    sure:sure(B.pcts),verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
     next:Object.entries(B.first).map(([c,n])=>({coin:name(c),at:n*DAY+rule.ageH*HOUR})).filter(x=>x.at>=B.day).sort((a,b)=>a.at-b.at).slice(0,3),
     open:B.open.map(b=>{const net=worth(b,b.price,rule);return {coin:name(b.coin),at:b.at,half:b.half,net,pct:net/b.stake*100};}),
     done:B.done.slice(0,10).map(d=>({coin:name(d.coin),at:d.at,out:d.out,why:d.why,half:d.half,net:d.net,pct:d.pct}))};

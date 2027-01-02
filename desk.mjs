@@ -194,7 +194,7 @@ export async function desk(port,snapshot,control,opts={}){
   // What /status answers on the hosted site. A list of what a visitor may get, not a list of what to hide: a field added to the
   // snapshot later stays private by itself. `wc` is WalletConnect's public project id: the sign-in button needs it.
   const hostedView=(session,isAdmin)=>{
-    const wc=opts.usdc?.wc??null,pw=opts.auth?.needsPassword?{pw:true}:{},visitor={viewer:'public',wc,...pw,bot:null,botWallet:null,botBooks:null};
+    const wc=opts.usdc?.wc??null,pw=opts.auth?.needsPassword?{pw:true}:{},visitor={viewer:'public',wc,...pw,...(hosted&&!admin?{link:false}:{}),bot:null,botWallet:null,botBooks:null};
     if(!isAdmin)return watching()?{...watching(),wc,...pw}:visitor;
     const snap=snapshot(),usdc=opts.usdc?.view()??null,botOn='The real-money bot is on: sign in with the owner wallet to see it';
     if(session)return {...snap,viewer:'owner',usdc,wc,mySol:opts.mySol?.()??null,mySolAt:opts.mySol?.at?.()??null,...(opts.aiKeyFrom?{aiKeyFrom:opts.aiKeyFrom()}:{}),...(opts.aiKeySaved?{aiKeySaved:opts.aiKeySaved()}:{})};

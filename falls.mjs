@@ -1,6 +1,7 @@
 // Bet on a fall: practice bets that a big coin falls back after a very big 4-hour jump, as the owner asked on 2026-12-25.
 // It is the one rule the research left standing: about $2 a day on past prices with $305 bets, and it may be luck. So it is measured here first.
 // Paper only: it reads prices and books what a futures market would have paid. Nothing is signed or sent, and it holds no account anywhere.
+import {sure} from './luck.mjs';
 import {SOL_USD} from './bigrules.mjs';
 
 // One SOL a bet and two at once, as the owner set for the bot. A jump counts when the last 4 hours are 6 times what the coin usually moves in
@@ -236,6 +237,6 @@ export function fallsView(state,running,key='falls'){
   const avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),other=B.other.n?B.other.sum/B.other.n:null;
   const open=B.open.map(b=>{const net=b.stake*(1-b.price/b.entry)-(b.stake*rule.fee+rule.fixed)+b.funding;return {coin:b.coin,at:b.at,src:b.stand?'pool':b.src,waiting:!!b.waiting,net,pct:net/b.stake*100};});
   return {since:B.since,stake:rule.stake,running:!!running,coins:rule.perps?B.universe?.length??null:COINS.length,can:rule.perps?null:B.listed?.length??null,n:B.n,wins:B.wins,net:B.net,avg,avgWo3,other,need:rule.need,skipped:B.skipped,
-    void:B.void??0,...(B.off?{off:true}:{}),verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
+    void:B.void??0,sure:sure(B.pcts),...(B.off?{off:true}:{}),verdict:B.n<rule.need?'too few':avgWo3>0&&avg>(other??0)?'passing':'failing',
     open,done:B.done.slice(0,10).map(d=>({coin:d.coin,at:d.at,out:d.out,why:d.why,src:d.src,net:d.net,pct:d.pct}))};
 }

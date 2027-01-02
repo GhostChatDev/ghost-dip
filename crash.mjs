@@ -3,6 +3,7 @@
 // minute after that hour; five minutes later nothing was left (JOURNAL.md, test 58). Price files cannot show what a bot really gets in those seconds,
 // so this practice finds out: it looks every 5 seconds and bets the moment the hour has closed. Another market than the test's, so it is a new test.
 // Paper only: it reads prices and books what the bet would have paid. Nothing is signed or sent, and it holds no account anywhere.
+import {sure} from './luck.mjs';
 import {PRACTICE_USD} from './bigrules.mjs';
 import {perpList} from './falls.mjs';
 
@@ -103,7 +104,7 @@ export function crashView(state,running,rule=CRASH){
   const B=state.crash;if(!B)return null;
   const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null,avg=mean(B.pcts),avgWo3=mean([...B.pcts].sort((a,b)=>b-a).slice(3)),late=mean(B.done.map(d=>d.late).filter(Number.isFinite));
   return {since:B.since,account:rule.start+B.net,stake:(rule.start+B.net)*rule.part,running:!!running,n:B.n,wins:B.wins,net:B.net,avg,avgWo3,need:rule.need,missed:B.missed,skipped:B.skipped,late:late===null?null:Math.round(late),
-    verdict:B.n<rule.need?'too few':avg>0&&avgWo3>0?'passing':'failing',
+    sure:sure(B.pcts),verdict:B.n<rule.need?'too few':avg>0&&avgWo3>0?'passing':'failing',
     open:B.open.map(b=>{const net=b.stake*(1-b.price/b.entry)-b.stake*rule.fee+b.funding;return {coin:b.coin,at:b.at,late:b.late,net,pct:net/b.stake*100};}),
     done:B.done.slice(0,10).map(d=>({coin:d.coin,at:d.at,out:d.out,why:d.why,late:d.late,net:d.net,pct:d.pct}))};
 }
