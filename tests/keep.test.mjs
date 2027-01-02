@@ -105,6 +105,11 @@ test('K10. after small buys are switched back on, today\'s reasons no longer say
   let s=await server(t,saved(),{SMALL_BUYS:'on'});let line=(await s.post('/status')).whyNot;assert.doesNotMatch(line,/switched off/);assert.match(line,/creator unknown 7×/,'the other reasons stay');
   s=await server(t,saved(),{SMALL_BUYS:'off'});assert.match((await s.post('/status')).whyNot,/switched off 5\d\d×/,'while it is off the line still says so');
 });
+for(const off of ['off','Off',' OFF ','"off"'])test('K10b. the switches in Render work however a phone writes the word: '+JSON.stringify(off),async t=>{
+  const was=()=>newDir(t,{callers:{since:1},crowd:{since:1},why:{day:day(),n:{'small-coin buying is switched off':500}}});
+  let s=await (await server(t,was(),{CALLER_BUYS:off,SMALL_BUYS:off})).post('/status');assert.deepEqual([s.callers.off,s.crowd.off,s.small],[true,true,false]);
+  if(off==='off'){s=await (await server(t,was(),{CALLER_BUYS:'on',SMALL_BUYS:'on'})).post('/status');assert.deepEqual([s.callers.off,s.crowd.off,s.small],[undefined,undefined,true]);}
+});
 for(const cash of [0,-.02])test('K11. a practice account that has spent its last dollar (cash '+cash+') still starts: it must not crash at every restart',async t=>{
   const paper=book(100);paper.cash=cash;const s=await server(t,newDir(t,{paper}));assert.equal((await s.post('/status')).running,true);
 });

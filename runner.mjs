@@ -46,7 +46,10 @@ import {createTeam,teamView,teamBill} from './team.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit,aiBill} from './roles.mjs';
 
 // GHOST_DATA_DIR: where state, lock and record live (a hosted server points it at its persistent disk).
-const env=process.env, dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
+const env=process.env;
+// The owner's switches in Render, however a phone writes them: "Off", " off " and '"off"' are all off.
+for(const k of ['SMALL_BUYS','CALLER_BUYS','AI_PAPER'])if(env[k])env[k]=env[k].replace(/["'\s]/g,'').toLowerCase();
+const dir=env.GHOST_DATA_DIR||join(homedir(),'.ghost-pump');
 // Hosted (GHOST_HOSTED=on): the lock lives in the container's own temp folder, not on the persistent disk, so a lock left by a
 // crash is gone when the host restarts the container. One worker per disk is kept by the host (render.yaml: one instance, a disk
 // attaches to one instance only). Local runs keep the lock next to state.json, as before.

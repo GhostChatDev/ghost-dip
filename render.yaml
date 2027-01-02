@@ -46,9 +46,6 @@ services:
       # tested before lost money, so the Desk shows if it is more than luck. "off" stops them; coins already held are still sold by the rules.
       - key: SMALL_BUYS
         value: "on"
-      # New bets of the two practices that follow callers of pump.fun coins, practice money only. "off" stops them; open bets are still sold after their 15 minutes.
-      - key: CALLER_BUYS
-        value: "on"
       # USDC buys on the desk (owner signs the swap in their own wallet). Set in the dashboard.
       - key: JUPITER_API_KEY
         sync: false

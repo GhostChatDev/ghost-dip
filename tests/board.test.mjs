@@ -45,6 +45,9 @@ test('B5. the card: every practice there is, the best first, in plain words; non
   assert.ok(rows.some(r=>/-0\.30 SOL/.test(r)));assert.match(E.boardsay.textContent,/1 practice/);assert.match(E.boardsay.textContent,/practice money/i);
   const none=board({...s,falls2:null});assert.match(none.boardsay.textContent,/No practice/);assert.equal(board({}).boardcard.hidden,true);
 });
+test('B5b. a practice that the owner switched off says so on the card, the others do not',()=>{
+  const f={n:2,net:-.3,won:50,judged:2,need:300,sure:null,verdict:'too few'},rows=board({callers:{...f,off:true},crowd:f}).boardrows.kids.map(k=>k.textContent);assert.match(rows.find(r=>/Follow the callers/.test(r)),/Switched off\. 2 finished/);assert.doesNotMatch(rows.find(r=>/Pile-in/.test(r)),/Switched off/);
+});
 test('B6. small-coin buys are on again in the settings of the server: the owner\'s choice of 2 January 2027 ("turn it all on"), practice money only',()=>{
   assert.match(src('render.yaml'),/- key: SMALL_BUYS\s+value: "on"/);assert.match(src('render.yaml'),/- key: TRADING_MODE\s+value: "paper"/);assert.match(src('render.yaml'),/- key: AI_PAPER\s+value: "off"/);assert.doesNotMatch(src('RENDER.md'),/buys are switched off\*\*/);
 });

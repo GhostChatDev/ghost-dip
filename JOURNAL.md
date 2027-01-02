@@ -706,6 +706,8 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 
 **Early look at test 70, by mistake:** at 65 bets I wanted to see only the number of bets, and the average was printed too (-13.6%). The test goes on to 150 bets as written down, whatever that number was.
 
+**Corrected before the result was read (2 January, about 18:05 UTC).** A second check wrote its own scoring from this text: same bets, same results, so the script does what it says. But it took bets the live practice would not take. Mended, without knowing in which direction it moves the average (only its size was reported, up to 2.7 points): the size of a coin is now the one right after the caller's buy, as in the live practice; pools not priced in SOL and coins without 6 digits are left out; the oldest 24 hours read only tell what was bought before and give no bets; only whole days count; a caller's list that is cut off is no longer taken as complete; an answer of the price site that failed is asked again. The rule and the pass mark are the same as before.
+
 ### 71. A brake for practices that are surely losing (2 January 2027)
 
 **Why:** the owner wrote "still losing, improve it". Every practice already says when it is "losing, and not by bad luck", but goes on betting.

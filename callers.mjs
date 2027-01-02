@@ -314,12 +314,20 @@ export function createCallers({state,wallets:main,more=[],crowd=null,rpc,socket,
   }
   function watching(){return groups.reduce((n,g)=>n+(g.ws&&g.open?g.subs.size:0),0);}
   function halt(forget){if(forget&&state.callers)delete state.callers.look;for(const b of books)b.signs=[];todo=[];hot.clear();funds.clear();seen.clear();busyness.clear();began=null;lookAt=-Infinity;bad=0;quiet=0;for(const k of Object.values(kinds))Object.assign(k,{until:0,n:0});for(const g of groups){const ws=g.ws;Object.assign(g,{ws:null,backAt:0,fails:0});if(ws)try{ws.close();}catch{/* closed already */}}}
+  // Switched off nothing is listened to, so nothing tells how far the chain is. While a bet or its copy is open the server is asked for that, and three answers
+  // come before the first sale: a price from a server that is behind is then seen as old.
+  let pulses=0,pulseAt=-Infinity;
+  async function pulse(){
+    if(!books.some(b=>state[b.key]?.open?.length||state[b.key]?.side?.length))return true;
+    if(now()-pulseAt>=rule.lookMs){pulseAt=now();try{const s=await rpc('getSlot',[{commitment:'confirmed'}]);if(Number.isFinite(s)){tip=Math.max(tip,s);pulses++;}}catch{/* asked again in 3 seconds */}}
+    return pulses>=3;
+  }
   return {
     watching,stop:()=>halt(false),now,of:wallets.length,main:main.length,aside:()=>aside.size,off:()=>!buys(),
     // Once a second. Stopped: every connection is closed and nothing is asked.
     async tick(){
       if(!on())return halt(true); // stopped by the owner: what happens until the next Start is not its business
-      if(buys()){link();await listen();}else halt(true);
+      if(buys()){link();await listen();}else{halt(true);if(!await pulse())return;}
       if(busy||!on())return;busy=true;try{for(const b of books)await work(b);}finally{busy=false;}
     }
   };

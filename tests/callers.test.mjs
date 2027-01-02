@@ -40,6 +40,7 @@ function world({state={},at=Date.UTC(2027,0,2),more=null}={}){
   const rpc=async(m,[ids,o])=>{w.asked++;if(w.down)throw Error('down');
     if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.before?l.findIndex(x=>x.signature===o.before)+1:0;return l.slice(i).slice(0,o.limit).map(({signature,blockTime,err,slot})=>({signature,blockTime,err,slot}));}
     if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{slot:x.slot,blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[around(x)[0]],postBalances:[around(x)[1]],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
+    if(m==='getSlot')return slotAt(w.now);
     assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now-w.lag)},value:ids.map(id=>({lamports:funds(id,w.now-w.lag),data:['','base64'],owner:'x'}))};}return {context:{slot:w.behind?slotAt(w.now-(w.behindBy??20000)):slotAt(w.now)+1},value:ids.map(id=>{for(const q of w.pools.values()){const p=w.behind?{...q,...w.behind}:q;if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
   class Sock{constructor(){w.socks.push(this);this.sent=[];this.subs=new Map();this.readyState=0;}
     open(){this.readyState=1;this.onopen?.();}send(s){const d=JSON.parse(s);this.sent.push(d);if(d.method==='accountSubscribe'){const id=this.sent.length*7;this.subs.set(d.params[0],id);this.say({id:d.id,result:id});}else this.say({id:d.id,error:{message:'?'}});}
@@ -381,7 +382,7 @@ test('C67. switched off with bets open: they are sold after their 15 minutes and
   assert.equal(w.socks.length,socks,'no connection for a sale');const asked=w.asked;await w.go(5*MIN);assert.equal(w.asked,asked);
 });
 test('C68. the cards, the list of all practices and the visitors say that it is switched off, and where; the worker reads the setting',()=>{
-  const st={callers:{since:1,n:20,net:-3},crowd:{since:1,n:2,net:-1}},bot=off=>({watching:()=>0,of:241,main:133,aside:()=>0,now:Date.now,off:()=>off}),v=(off,rule,k)=>callersView(st,true,bot(off),rule,k);
+  const st={callers:{since:1,n:20,net:-3},crowd:{since:1,n:2,net:-1}},real=off=>createCallers({state:st,wallets:W,more:M,crowd:CROWD,rpc:async()=>null,socket:()=>({}),buys:()=>!off}),bot=real,v=(off,rule,k)=>callersView(st,true,bot(off),rule,k);
   assert.equal(v(true).off,true);assert.equal(v(true,CROWD,'crowd').off,true);assert.ok(!('off' in v(false)));assert.ok(!('off' in callersView(st,true)));
   const page=(name,card,f)=>{const body=deskPage.slice(deskPage.indexOf('function '+name+'(f){')),code=body.slice(0,body.indexOf('\n}\n')+2),E={},mk=()=>({textContent:'',append(){},replaceChildren(){}});
     new Function('$','el','short','when','count2','f',code+';'+name+'(f);')(id=>E[id]??=mk(),mk,x=>x,x=>'then',(n,w)=>n+' '+w+(n===1?'':'s'),f);return E[card].textContent;};
@@ -389,6 +390,20 @@ test('C68. the cards, the list of all practices and the visitors say that it is 
     assert.match(page(name,card,v(true,rule,k)),/^Switched off: it buys nothing new\. Open bets are still sold\. To switch it on: Render, ghost-dip-desk, Environment, CALLER_BUYS, on\. /);assert.doesNotMatch(page(name,card,v(true,rule,k)),/connected now/);assert.doesNotMatch(page(name,card,v(false,rule,k)),/Switched off/);}
   assert.match(deskPage,/x\.off\?'Switched off\. ':''/);
   const seen=watchView({mode:'paper',running:true,callers:v(true),crowd:v(true,CROWD,'crowd')});assert.deepEqual([seen.callers.off,seen.crowd.off],[true,true]);
-  const r=String(src('runner.mjs'));assert.match(r,/buys:\(\)=>env\.CALLER_BUYS!=='off'/);assert.match(String(src('render.yaml')),/- key: CALLER_BUYS\s+value: "on"/);assert.match(String(src('RENDER.md')),/CALLER_BUYS/);
+  const r=String(src('runner.mjs'));assert.match(r,/buys:\(\)=>env\.CALLER_BUYS!=='off'/);assert.doesNotMatch(String(src('render.yaml')),/key: CALLER_BUYS/,'a value in that file would put the owner\'s "off" back to "on" at the next merge');assert.match(String(src('RENDER.md')),/CALLER_BUYS/);
   for(const f of ['usdcbot.mjs','lock.mjs','wallet.mjs'])assert.doesNotMatch(String(src(f)),/CALLER_BUYS/);
+});
+test('C69. switched off, a price from a server that is behind is still not taken: the bet is sold at the price of now, also when the first answers about the chain are behind too',async()=>{
+  const w=await world().start(),p=w.pool(1);w.says(W[0],p,2);await w.tick(1000);w.bot.stop();await w.B();w.now+=15*MIN;const old={coins:p.coins,sol:p.sol};p.sol/=2;p.coins*=2;
+  w.behind=old;let slots=0;w.wrap=rpc=>async(m,a)=>{if(m!=='getSlot')return rpc(m,a);if(++slots>=5)w.behind=null;return await rpc(m,a)-(slots<3?50:0);};
+  w.bot=createCallers({state:w.state,wallets:W,rpc:w.ask,socket:w.make,now:()=>w.now,on:()=>true,random:()=>0,buys:()=>false});
+  await w.sec(40);assert.equal(w.B().open.length,0);assert.ok(w.B().bets[0].r<-.5,'sold at '+w.B().bets[0].r);
+});
+test('C70. the card when it is off: it says what it would do, not that it does it; stopped as well, it does not promise a sale',()=>{
+  const st={callers:{since:1,n:20,net:-3},crowd:{since:1,n:2,net:-1}},bot=createCallers({state:st,wallets:W,more:M,crowd:CROWD,rpc:async()=>null,socket:()=>({}),buys:()=>false});
+  const page=(name,card,f)=>{const body=deskPage.slice(deskPage.indexOf('function '+name+'(f){')),code=body.slice(0,body.indexOf('\n}\n')+2),E={},mk=()=>({textContent:'',append(){},replaceChildren(){}});
+    new Function('$','el','short','when','count2','f',code+';'+name+'(f);')(id=>E[id]??=mk(),mk,x=>x,x=>'then',(n,w)=>n+' '+w+(n===1?'':'s'),f);return E[card].textContent;};
+  for(const [name,card,rule,k] of [['drawTail','tailsay',CALLERS,'callers'],['drawPile','pilesay',CROWD,'crowd']]){
+    const on=page(name,card,callersView(st,true,bot,rule,k)),stopped=page(name,card,callersView(st,false,bot,rule,k));
+    assert.match(on,/When it is on/);assert.doesNotMatch(on,/\. It watches|\. When a second/);assert.match(on,/Open bets are still sold/);assert.doesNotMatch(stopped,/still sold/);assert.match(stopped,/Switched off: it buys nothing new\. To switch it on/);}
 });
