@@ -36,22 +36,24 @@ function world({state={},at=Date.UTC(2027,0,2),more=null}={}){
   w.pool=(n,o={})=>{const p={id:key(100+n),mint:key(150+n),a:key(200+n),b:key(225+n),coins:200e12,sol:200e9,hidden:0,quote:SOL,...o};w.pools.set(p.id,p);return p;};
   const account=p=>{const b=Buffer.alloc(301);b58decode(p.mint).copy(b,43);b58decode(p.quote).copy(b,75);b58decode(p.a).copy(b,139);b58decode(p.b).copy(b,171);b.writeBigInt64LE(BigInt(Math.round(p.hidden)),245);b.writeBigInt64LE(p.hidden<0?-1n:0n,253);return b;};
   const token=n=>{const b=Buffer.alloc(165);b.writeBigUInt64LE(BigInt(Math.round(n)),64);return b;};
-  const slotAt=ms=>Math.floor(ms/400),funds=id=>1e9-5000*(w.txs.get(id)??[]).filter(x=>x.made<=w.now).length;w.looks=[];
+  const slotAt=ms=>Math.floor(ms/400),funds=(id,at=w.now)=>1e12-(w.txs.get(id)??[]).filter(x=>x.made<=at).reduce((n,x)=>n+x.cost,0),around=x=>{const l=w.txs.get(x.who),i=l.indexOf(x),post=1e12-l.slice(i).reduce((n,y)=>n+y.cost,0);return [post+x.cost,post];};w.looks=[];w.lag=0;
   const rpc=async(m,[ids,o])=>{w.asked++;if(w.down)throw Error('down');
     if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.before?l.findIndex(x=>x.signature===o.before)+1:0;return l.slice(i).slice(0,o.limit).map(({signature,blockTime,err,slot})=>({signature,blockTime,err,slot}));}
-    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{slot:x.slot,blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[9e9],postBalances:[x.gets?7e9:9e9-5000],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
-    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now)},value:ids.map(id=>({lamports:funds(id),data:['','base64'],owner:'x'}))};}return {context:{slot:w.behind?slotAt(w.now-20000):slotAt(w.now)+1},value:ids.map(id=>{for(const q of w.pools.values()){const p=w.behind?{...q,...w.behind}:q;if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
+    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{slot:x.slot,blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[around(x)[0]],postBalances:[around(x)[1]],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
+    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now-w.lag)},value:ids.map(id=>({lamports:funds(id,w.now-w.lag),data:['','base64'],owner:'x'}))};}return {context:{slot:w.behind?slotAt(w.now-(w.behindBy??20000)):slotAt(w.now)+1},value:ids.map(id=>{for(const q of w.pools.values()){const p=w.behind?{...q,...w.behind}:q;if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
   class Sock{constructor(){w.socks.push(this);this.sent=[];this.subs=new Map();this.readyState=0;}
     open(){this.readyState=1;this.onopen?.();}send(s){const d=JSON.parse(s);this.sent.push(d);if(d.method==='accountSubscribe'){const id=this.sent.length*7;this.subs.set(d.params[0],id);this.say({id:d.id,result:id});}else this.say({id:d.id,error:{message:'?'}});}
     say(d){this.onmessage?.({data:JSON.stringify(d)});}close(){if(this.readyState===3)return;this.readyState=3;this.onclose?.({});}}
   w.make=()=>new Sock();w.ask=(m,p)=>w.wrap?w.wrap(rpc)(m,p):rpc(m,p);
   w.bot=createCallers({state,wallets:w.wallets??W,...(w.more?{more:w.more,crowd:CROWD}:{}),rpc:(m,p)=>w.wrap?w.wrap(rpc)(m,p):rpc(m,p),socket:w.make,now:()=>w.now,on:()=>w.on,save:()=>{w.saved=true;},random:()=>w.draw,...(w.wait?{wait:w.wait}:{})});
   // a caller buys `sol` in this pool: the trade as the chain prints it, by PumpSwap itself unless `by` says otherwise
-  let n=0;w.says=(who,p,sol=1,{buy=true,by=SWAP,sig='s'+ ++n,fee=.012,err=null,lag=0,ago=0,late=0,timeless=false,gets=null}={})=>{
+  let n=0;w.says=(who,p,sol=1,{buy=true,by=SWAP,sig='s'+ ++n,fee=.012,err=null,lag=0,late=0,timeless=false,gets=null}={})=>{
     const b=Buffer.alloc(buy?497:449),u=(o,v)=>b.writeBigUInt64LE(BigInt(Math.round(v)),o);Buffer.from(buy?'67f4521f2cf57777':'3e2f370aa503dc2a','hex').copy(b);const at=p.sol+p.hidden,x=sol*1e9,net=buy?x/(1+fee):x,coins=p.coins*net/(at+(buy?net:-net));
     u(16,coins);u(48,p.coins);u(56,p.sol);u(64,x);u(112,buy?net:x*(1-fee));b58decode(p.id).copy(b,120);b58decode(who).copy(b,152);b.writeBigInt64LE(BigInt(Math.round(p.hidden)),b.length-57);b.writeBigInt64LE(p.hidden<0?-1n:0n,b.length-49);
-    const l=w.txs.get(who)??[];if(l.some(x=>x.signature===sig))return;w.txs.set(who,[{signature:sig,blockTime:timeless?null:Math.floor((w.now-ago)/1000),real:timeless==='both'?null:Math.floor((w.now-ago)/1000),err,shown:w.now+lag,told:w.now+late,who,gets,made:w.now,slot:slotAt(w.now-ago)+1,logs:['Program '+by+' invoke [1]','Program data: '+b.toString('base64'),'Program '+by+' success']},...l]);
+    const l=w.txs.get(who)??[];if(l.some(x=>x.signature===sig))return;w.txs.set(who,[{signature:sig,blockTime:timeless?null:Math.floor(w.now/1000),real:timeless==='both'?null:Math.floor(w.now/1000),err,cost:gets?2e9:5000,shown:w.now+lag,told:w.now+late,who,gets,made:w.now,slot:slotAt(w.now)+1,logs:['Program '+by+' invoke [1]','Program data: '+b.toString('base64'),'Program '+by+' success']},...l]);
     if(!w.deaf)for(const s of w.socks)if(s.readyState===1&&s.subs.has(who))s.say({method:'accountNotification',params:{subscription:s.subs.get(who),result:{context:{slot:slotAt(w.now)+1},value:{lamports:funds(who)}}}});};
+  // somebody else's transaction that only names this wallet: it is on the wallet's list, and moves nothing of his
+  w.names=(who,o={})=>{const l=w.txs.get(who)??[];w.txs.set(who,[{signature:'n'+ ++n,blockTime:Math.floor(w.now/1000),real:Math.floor(w.now/1000),err:null,cost:0,made:w.now,slot:slotAt(w.now)+1,shown:w.now,told:w.now,who,logs:[],...o},...l]);};
   w.tick=async(ms=0)=>{w.now+=ms;await w.bot.tick();};
   w.sec=async n=>{for(let i=0;i<n;i++)await w.tick(1000);};
   w.go=async ms=>{for(let t=0;t<ms;t+=10000)await w.tick(10000);};
@@ -185,9 +187,10 @@ test('C28. the worker also ends when the server never answers the close of a con
 });
 test('C29. a connection that is open and says nothing: the regular look at every wallet finds the trade, and the card tells how many were seen in time',async()=>{
   const w=await world().start();w.deaf=true;w.says(W[1],w.pool(1),2);await w.sec(8);assert.equal(w.B().open.length,1,'found without the connection, within 8 seconds');
-  await w.go(2*MIN);w.says(W[2],w.pool(2),2,{ago:60000});await w.sec(20);assert.equal(w.B().open.length,1,'a minute old: too late to follow');assert.equal(w.B().skipped,1);
-  assert.deepEqual([w.B().heard.n,w.B().heard.late],[2,1]);assert.equal(callersView({callers:{...w.B(),heard:{n:200,late:10}}},true).covered,95);assert.equal(callersView(w.state,true).covered,null,'two trades say nothing yet');
-  const old=await world().start();old.now+=5*MIN;old.says(W[0],old.pool(1),2,{ago:30*MIN});await old.sec(30);assert.equal(old.B().skipped,0,'from before it was started');
+  assert.deepEqual([w.B().heard.n,w.B().heard.late],[1,0]);
+  const x=world();x.lag=70000;await x.start();await x.go(2*MIN);x.deaf=true;x.says(W[2],x.pool(2),2);await x.sec(100);assert.equal(x.B().open.length,0,'over a minute old: too late to follow');assert.equal(x.B().skipped,1);
+  assert.deepEqual([x.B().heard.n,x.B().heard.late],[1,1]);assert.equal(callersView({callers:{...x.B(),heard:{n:200,late:10}}},true).covered,95);assert.equal(callersView(x.state,true).covered,null,'one trade says nothing yet');
+  const old=world();old.says(W[0],old.pool(1),2);old.now+=30*MIN;await old.start();await old.sec(30);assert.equal(old.B()?.skipped??0,0,'from before it was started');assert.equal(old.B()?.heard,undefined);
 });
 test('C30. the server says that a wallet changed before it can tell what it did: asked again within seconds; a transaction is read once',async()=>{
   const w=await world().start();w.says(W[0],w.pool(1),2,{lag:3000});for(let s=0;s<8;s++)await w.tick(1000);assert.equal(w.B().open.length,1);
@@ -198,7 +201,7 @@ test('C31. a stop forgets what was under way; after the next start nothing from 
   w.says(W[0],w.pool(2),2);await w.tick(1000);assert.equal(w.B().open.length,1);
 });
 test('C32. two buyers of one coin: the one who bought first is the sign, in whatever order they are read',async()=>{
-  const w=await world().start(),p=w.pool(1);w.deaf=true;w.says(W[0],p,2,{ago:2000});w.says(W[1],p,2,{ago:9000});await w.sec(20);assert.equal(w.B().open[0].who,W[1]);
+  const w=await world().start(),p=w.pool(1);w.deaf=true;await w.sec(3);w.says(W[1],p,2);w.now+=900;w.says(W[0],p,2);await w.sec(20);assert.equal(w.B().open[0].who,W[1]);
 });
 test('C33. the card shows the practice wallet and opens a coin on pump.fun, where its calls are',()=>{
   assert.match(deskPage,/https:\/\/pump\.fun\/coin\//);assert.match(deskPage,/[Pp]ractice wallet/);const v=callersView({callers:{since:1,n:1,net:-.5,open:[{mint:'A',who:'w',at:1,r:.1},{mint:'B',who:'w',at:1,r:null}]}},true);assert.equal(v.wallet,9.5);assert.equal(v.inCoins,2);
@@ -250,8 +253,8 @@ test('C39. away for 12 minutes: what happened then is counted as missed, and the
   w.says(W[1],p,2);await w.go(20000);assert.equal(w.B().open.length,0);
 });
 test('C40. the list does not say when a trade was: the trade itself does; if that does not either, it is not followed',async()=>{
-  const w=await world().start();await w.go(3*MIN);w.deaf=true;w.says(W[0],w.pool(1),2,{ago:70000,timeless:true});await w.sec(20);assert.equal(w.B().open.length,0);assert.equal(w.B().skipped,1);
-  w.says(W[0],w.pool(2),2,{ago:3000,timeless:true});await w.sec(12);assert.equal(w.B().open.length,1);w.says(W[1],w.pool(3),2,{timeless:'both'});await w.go(10000);assert.equal(w.B().open.length,1);assert.equal(w.B().heard.late,2);
+  const x=world();x.lag=70000;await x.start();await x.go(3*MIN);x.deaf=true;x.says(W[0],x.pool(1),2,{timeless:true});await x.sec(100);assert.equal(x.B().open.length,0);assert.equal(x.B().skipped,1);
+  const w=await world().start();w.says(W[0],w.pool(2),2,{timeless:true});await w.sec(12);assert.equal(w.B().open.length,1);w.says(W[1],w.pool(3),2,{timeless:'both'});await w.sec(10);assert.equal(w.B().open.length,1);assert.equal(w.B().heard.late,1);
 });
 test('C41. a wallet of a machine is found out without the live connection too, and leaves the time to the others',async()=>{
   const w=await world().start();w.deaf=true;for(let m=0;m<14;m++){for(let k=0;k<3;k++){for(let i=0;i<5;i++)w.says(W[2],w.pool(5),.01);await w.go(20000);}}
@@ -282,9 +285,9 @@ test('C45. Pile-in: the second caller within 30 minutes sets it off, whoever the
   const q=w.pool(2);w.says(M[0],q,2);await w.go(31*MIN);w.says(M[1],q,2);await w.tick(1000);assert.equal(P().open.length,0,'31 minutes apart');w.says(W[1],q,2);await w.tick(1000);assert.equal(P().open.length,1,'now two within 30');
 });
 test('C46. no pile-in: the same caller twice, a tiny buy, a sale, a coin of the wrong size, a second buy found too late',async()=>{
-  const w=await world({more:M}).start(),P=()=>w.state.crowd,a=w.pool(1),b=w.pool(2),c=w.pool(3),d=w.pool(4,{sol:40e9}),e=w.pool(5);
+  const w=await world({more:M}).start(),P=()=>w.state.crowd,a=w.pool(1),b=w.pool(2),c=w.pool(3),d=w.pool(4,{sol:40e9});
   w.says(M[0],a,2);await w.tick(1000);w.says(M[0],a,2);w.says(M[0],b,2);await w.tick(1000);w.says(M[1],b,.05);w.says(M[0],c,2);await w.tick(1000);w.says(M[1],c,2,{buy:false});w.says(M[0],d,2);w.says(M[1],d,2);await w.sec(15);assert.equal(P().open.length,0);
-  await w.go(2*MIN);w.says(M[0],e,2);await w.tick(1000);w.deaf=true;w.says(M[1],e,2,{ago:50000});await w.sec(20);assert.equal(P().open.length,0);assert.equal(P().skipped,1);
+  const x=world({more:M});x.lag=50000;await x.start();await x.go(2*MIN);const q=x.pool(5);x.says(M[0],q,2);await x.sec(5);x.deaf=true;x.says(M[1],q,2);await x.sec(70);assert.equal(x.state.crowd.open.length,0);assert.equal(x.state.crowd.skipped,1);
 });
 test('C47. Pile-in has its own wallet and its own test of 200 bets by 20 callers; the rest is the same rule',()=>{
   const {need,callers,...rest}=CROWD,{need:n,callers:c,...same}=CALLERS;assert.deepEqual([need,callers,CROWD.people,CROWD.withinMs],[200,20,2,30*MIN]);delete rest.people;delete rest.withinMs;assert.deepEqual(rest,same);assert.equal(n,300);assert.equal(c,30);
@@ -317,9 +320,49 @@ test('C52. a caller who trades 80 times while the server is away: also his first
 });
 test('C53. Pile-in remembers over a restart who bought in the last 30 minutes',async()=>{
   const w=await world({more:M}).start(),p=w.pool(1);w.says(M[0],p,2);await w.sec(5);await w.go(5*MIN);again(w);await w.sec(5);w.says(M[1],p,2);await w.sec(8);assert.equal(w.state.crowd.open.length,1);assert.equal(w.state.crowd.open[0].who,M[1]);
-  await w.go(40*MIN);assert.deepEqual(Object.keys(w.state.crowd.bought),[],'and forgets after that');
+  await w.go(3*3600000);assert.deepEqual(Object.keys(w.state.crowd.bought),[],'and forgets after that');
 });
 test('C54. what the callers bought while the server restarted is counted as missed, and the next buyer is not taken for the first; after Stop and Start it is not',async()=>{
   const w=await world({more:M}).start(),p=w.pool(1);await w.sec(10);w.says(W[0],p,2);again(w,60000);await w.sec(20);assert.equal(w.B().skipped,1);assert.ok(w.B().heard.late>=1);w.says(W[1],p,2);await w.sec(8);assert.equal(w.B().open.length,0);
   const x=await world({more:M}).start(),q=x.pool(1);await x.sec(10);x.on=false;await x.tick(1000);x.says(W[0],q,2);x.on=true;again(x,60000);await x.sec(20);assert.equal(x.B().skipped,0);
+});
+test('C55. a stranger names the caller just before he buys, and the list is behind: the buy is still found; so is the second of two quick trades',async()=>{
+  const w=await world().start();w.names(W[0]);w.now+=400;w.says(W[0],w.pool(1),2,{lag:3000});await w.sec(20);assert.equal(w.B().open.length,1);assert.deepEqual(w.B().heard,{n:1,late:0},'the stranger is not one of his');
+  const x=await world().start();x.says(W[0],x.pool(1),2,{buy:false});x.now+=500;x.says(W[0],x.pool(2),2,{lag:3000});await x.sec(20);assert.equal(x.B().open.length,1);assert.equal(x.B().heard.n,2);
+  const y=await world().start();await y.sec(3);y.deaf=true;y.says(W[0],y.pool(1),2);y.now+=2000;y.deaf=false;y.says(W[0],y.pool(2),2,{buy:false});await y.sec(12);assert.equal(y.B().open.length,1,'the first was not told by the connection');
+});
+test('C56. a restart in the middle: a balance had moved, but the trade was not read yet',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);w.says(W[0],p,2,{lag:20000});await w.sec(4);again(w);await w.sec(30);assert.equal(w.B().skipped,1);w.says(W[1],p,2);await w.sec(8);assert.equal(w.B().open.length,0);
+  const x=world({more:M});x.lag=5000;await x.start();await x.sec(10);const q=x.pool(1);x.deaf=true;x.says(W[0],q,2);await x.sec(2);again(x);await x.sec(30);assert.equal(x.B().skipped,1,'the last look did not show it yet');
+});
+test('C57. one minute away: a buy, then eleven small trades, and strangers who name him: the buy is found',async()=>{
+  for(const noise of [0,40]){const w=await world().start(),p=w.pool(1),z=w.pool(2,{sol:60e9});w.down=true;w.says(W[0],p,2);for(let i=0;i<11;i++){w.now+=4000;w.says(W[0],z,.01);for(let k=0;k<noise/10;k++)w.names(W[0]);}w.down=false;
+    await w.sec(90);assert.equal(w.B().skipped,1,noise+' strangers');assert.equal(w.B().heard.n,12);w.says(W[1],p,2);await w.sec(8);assert.equal(w.B().open.length,0);}
+});
+test('C58. a wallet that strangers name all day is no machine, and their transactions are hardly ever read',async()=>{
+  const w=await world().start();let reads=0;w.wrap=f=>(m,p)=>{if(m==='getTransaction')reads++;return f(m,p);};w.down=true;for(let i=0;i<144;i++){w.now+=5000;w.names(W[0]);if(i===70)w.says(W[0],w.pool(2),2,{buy:false});}w.down=false;
+  await w.sec(90);assert.equal(w.bot.aside(),0);assert.deepEqual(w.B().heard,{n:1,late:1});assert.ok(reads<=12,reads+' of 145 read: halving finds it');w.says(W[0],w.pool(1),2);await w.sec(8);assert.equal(w.B().open.length,1);
+});
+test('C59. Pile-in is set off by the later of the two, whichever is read first',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);w.says(M[0],p,2,{late:6000});await w.sec(2);w.says(M[1],p,2);await w.sec(12);assert.equal(w.state.crowd.open[0].who,M[1]);
+  const x=await world({more:M}).start(),q=x.pool(1);x.says(M[0],q,2,{late:31000});await x.sec(20);x.says(M[1],q,2);await x.sec(20);assert.equal(x.state.crowd.open.length,1,'the pile-in itself is only seconds old');assert.equal(x.state.crowd.open[0].who,M[1]);
+});
+test('C60. the price is the one of now: an answer that is some seconds behind is asked again',async()=>{
+  const w=await world().start(),p=w.pool(1);w.says(W[0],p,2,{late:8000});await w.sec(6);const then={sol:p.sol,coins:p.coins};p.sol*=1.1;p.coins/=1.1;w.behind=then;w.behindBy=4000;await w.sec(4);assert.equal(w.B().open.length,0);w.behind=null;await w.sec(3);near(w.B().open[0].coins,coinsFor(1e9,{coins:p.coins,sol:p.sol,hidden:0,fee:.012}));
+});
+test('C61. a strange piece in the saved state is thrown out, and the open bets are still sold',async()=>{
+  for(const bought of [{p:null},{p:{w:5}},{p:{w:[5,null]}},5]){const w=await world({more:M,state:{crowd:{since:1,bought,open:[null],side:[null],heat:5},callers:{since:1,heat:{a:null},look:{at:5,funds:{[W[0]]:null}},open:[null]}}}).start(),p=w.pool(1);w.says(M[0],p,2);w.says(M[1],p,2);await w.sec(8);assert.equal(w.state.crowd.open.length,1,JSON.stringify(bought));await w.go(17*MIN);assert.equal(w.state.crowd.n,1);assert.ok(callersView(w.state,true,w.bot));}
+});
+test('C62. two trades within a second, and a server whose slot numbers are a little ahead of its balances: both are found',async()=>{
+  const w=await world().start();await w.sec(3);w.says(W[0],w.pool(1),2,{buy:false});const s=w.socks[0];s.say({method:'accountNotification',params:{subscription:s.subs.get(W[0]),result:{context:{slot:Math.floor(w.now/400)+3},value:{lamports:1e12-5000}}}});await w.sec(1);
+  const p=w.pool(2);w.now-=500;w.says(W[0],p,2);w.now+=500;await w.sec(12);assert.equal(w.B().open.length,1);assert.equal(w.B().heard.n,2);
+});
+test('C63. never a bet more than 30 seconds after the buy, also when the price took its time: it is counted as missed',async()=>{
+  const w=await world().start();let hold=0;w.wrap=f=>async(m,p)=>{if(m==='getMultipleAccounts'&&!p[1].dataSlice&&hold){w.now+=hold;hold=0;}return f(m,p);};w.says(W[0],w.pool(1),2,{late:22000});await w.sec(21);hold=9000;await w.sec(4);assert.equal(w.B().open.length,0);assert.equal(w.B().skipped,1);
+});
+test('C64. what Pile-in keeps stays small: 1,000 pools in two hours fit in 200 kB',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);w.says(M[0],p,2);await w.sec(5);const one=JSON.stringify(w.state.crowd.bought).length;assert.ok(one<200,one+' letters for one buy');
+});
+test('C65. the server counts each kind of question by itself: a refused look at the balances does not hold up the reading of trades',async()=>{
+  const w=await world().start();let no=false;w.wrap=f=>async(m,p)=>{if(no&&m==='getMultipleAccounts'&&p[1].dataSlice)throw Object.assign(Error('no answer'),{status:429});return f(m,p);};no=true;await w.sec(12);w.says(W[0],w.pool(1),2);await w.sec(3);assert.equal(w.B().open.length,1);
 });
