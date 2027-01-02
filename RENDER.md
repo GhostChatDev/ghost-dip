@@ -2,7 +2,7 @@
 
 The desk is `node runner.mjs --desk`. Render keeps it running all the time.
 
-1. In the Render dashboard choose **New > Blueprint** and pick this repository. Render reads `render.yaml`. The service is called **ghost-dip**; if that address is taken, Render adds some letters to it. Render asks for the secrets only this once; later ones are added under **Environment**.
+1. In the Render dashboard choose **New > Blueprint** and pick this repository. Render reads `render.yaml`. The service is called **ghost-dip-desk**; if that address is taken, Render adds some letters to it. Render asks for the secrets only this once; later ones are added under **Environment**.
 2. Set the secrets **only in the Render dashboard**, never in the repository. Enough to begin: `OWNER_WALLET` (your public address) and `DESK_PASSWORD`. `GHOST_ADMIN_KEY` (24 characters or more; letters and digits are safest) makes a private link besides. The other names are listed in `render.yaml`.
 3. Deploy. `/health` answers `ok`, and the desk is at `/`.
 
@@ -27,7 +27,7 @@ Leaving the page, and restarts:
 - Real money is different: after a restart nothing real is bought or sold until you press Start yourself, also when a real coin is still held.
 - Only an AI key typed on the desk is not saved: it works, but a restart of the server forgets it. Put it in Render as `OPENROUTER_API_KEY` once and it stays. Quotes or spaces around it do no harm.
 
-**The AI is off for practice trades** since 31 December 2026 (`AI_PAPER` is `off` in `render.yaml`): the rules decide alone and no AI is asked, so it costs nothing. Real money, which is off, would still ask it (`GHOST_AI`). To switch the AI team back on: Render, **ghost-dip**, **Environment**, `AI_PAPER`, type `team`, save.
+**The AI is off for practice trades** since 31 December 2026 (`AI_PAPER` is `off` in `render.yaml`): the rules decide alone and no AI is asked, so it costs nothing. Real money, which is off, would still ask it (`GHOST_AI`). To switch the AI team back on: Render, **ghost-dip-desk**, **Environment**, `AI_PAPER`, type `team`, save.
 
 The AI team (with `AI_PAPER=team`), paper trades only:
 - A buy waits 15 seconds at most for the Trader (below), and not at all when the AI key is missing or the day's money is used up. Take the setting out and the old way is back: every buy waits for five AI answers.
@@ -39,7 +39,7 @@ Ghost Dip is one agent with one practice account (paper only). It buys coins wit
 
 The callout practice stands apart from it: practice accounts that buy coins people call out on GMGN, and one that buys uncalled coins to compare. It starts when `GMGN_API_KEY` is set in the Render dashboard. Make that key on GMGN with trading switched off. Practice money only.
 
-**New small-coin buys are on** (`SMALL_BUYS` is `on` in `render.yaml`) since 2 January 2027, the owner's choice, with practice money only. Every small-coin rule tested on past prices lost money, so look at the card **Who is winning?** before believing a run of wins. To stop the buying: Render, **ghost-dip**, **Environment**, `SMALL_BUYS`, type `off`, save. Coins it still holds are then sold by the rules.
+**New small-coin buys are on** (`SMALL_BUYS` is `on` in `render.yaml`) since 2 January 2027, the owner's choice, with practice money only. Every small-coin rule tested on past prices lost money, so look at the card **Who is winning?** before believing a run of wins. To stop the buying: Render, **ghost-dip-desk**, **Environment**, `SMALL_BUYS`, type `off`, save. Coins it still holds are then sold by the rules.
 
 Two practices bet on falls on futures markets, each with its own practice money. **New coins** bets 30 days after a listing, since 27 December with 2 times leverage and a tenth of its account in each bet; the exchange would close such a bet at 49% up, and that tenth is lost. **Volume crash** bets within seconds after an hour in which a coin fell 3% or more with 20 times its usual trading. Neither is proven, and neither can be done with real money by this bot. A third, **Follow the buyers** (`flow.mjs`, since 31 December), is on trial: each day it bets that the fifth of the 100 most traded futures with the most buying rises and the fifth with the least falls. It failed the luck check on past prices and is judged after 180 days (journal test 62). It reads Binance's public daily files, so it runs a day behind; after the first start it needs about two hours to catch up, and keeps its past prices in `flow.json` on the disk. A fourth, **Follow the callers** (`callers.mjs`), is on trial too: it watches the wallets of 133 people who call out coins on pump.fun and buys 1 SOL of a mid-size coin as soon as the first of them does, for 15 minutes. Its math is written in Rust (`rust/ghostmath`) and ships ready to run as `ghostmath.wasm`, so Render needs no Rust and no new setting. It is judged after 300 bets (journal test 67). Beside it, **Pile-in** watches 108 more callers and buys when a second of them buys the same mid-size coin within 30 minutes; it has a practice wallet of its own and is judged after 200 bets (journal test 68). The card **Who is winning?** lists every practice and says if its result is more than luck.
 

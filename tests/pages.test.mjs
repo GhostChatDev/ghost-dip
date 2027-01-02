@@ -33,7 +33,7 @@ function publish(t){
 test('the github.io home page is the simple page with one button to the Desk',t=>{
   const home=publish(t).read('index.html');
   assert.equal(home,repo('desk-link.html'));
-  assert.deepEqual(home.match(/<a [^>]*href="[^"]*"/g),['<a href="https://ghost-dip.onrender.com"']);
+  assert.deepEqual(home.match(/<a [^>]*href="[^"]*"/g),['<a href="https://ghost-dip-desk.onrender.com"']);
 });
 
 test('the old launch terminal is published as launch.html',t=>{
