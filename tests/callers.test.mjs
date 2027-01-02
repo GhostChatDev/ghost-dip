@@ -38,9 +38,9 @@ function world({state={},at=Date.UTC(2027,0,2),more=null}={}){
   const token=n=>{const b=Buffer.alloc(165);b.writeBigUInt64LE(BigInt(Math.round(n)),64);return b;};
   const slotAt=ms=>Math.floor(ms/400),funds=id=>1e9-5000*(w.txs.get(id)??[]).filter(x=>x.made<=w.now).length;w.looks=[];
   const rpc=async(m,[ids,o])=>{w.asked++;if(w.down)throw Error('down');
-    if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.until?l.findIndex(x=>x.signature===o.until):-1;return (i<0?l:l.slice(0,i)).slice(0,o.limit).map(({signature,blockTime,err,slot})=>({signature,blockTime,err,slot}));}
-    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[9e9],postBalances:[x.gets?7e9:9e9-5000],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
-    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now)},value:ids.map(id=>({lamports:funds(id),data:['','base64'],owner:'x'}))};}return {value:ids.map(id=>{for(const p of w.pools.values()){if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
+    if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.before?l.findIndex(x=>x.signature===o.before)+1:0;return l.slice(i).slice(0,o.limit).map(({signature,blockTime,err,slot})=>({signature,blockTime,err,slot}));}
+    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{slot:x.slot,blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[9e9],postBalances:[x.gets?7e9:9e9-5000],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
+    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now)},value:ids.map(id=>({lamports:funds(id),data:['','base64'],owner:'x'}))};}return {context:{slot:w.behind?slotAt(w.now-20000):slotAt(w.now)+1},value:ids.map(id=>{for(const q of w.pools.values()){const p=w.behind?{...q,...w.behind}:q;if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
   class Sock{constructor(){w.socks.push(this);this.sent=[];this.subs=new Map();this.readyState=0;}
     open(){this.readyState=1;this.onopen?.();}send(s){const d=JSON.parse(s);this.sent.push(d);if(d.method==='accountSubscribe'){const id=this.sent.length*7;this.subs.set(d.params[0],id);this.say({id:d.id,result:id});}else this.say({id:d.id,error:{message:'?'}});}
     say(d){this.onmessage?.({data:JSON.stringify(d)});}close(){if(this.readyState===3)return;this.readyState=3;this.onclose?.({});}}
@@ -301,4 +301,25 @@ test('C49. the list of callers, the worker, the page and a visitor know of it',(
   const r=String(src('runner.mjs'));assert.match(r,/more:\w+\.more,crowd:CROWD/);assert.match(r,/crowd:live\|\|botOn\?null:callersView\(state,running,callers,CROWD,'crowd'\)/);
   assert.match(deskPage,/id="pilecard"/);assert.match(deskPage,/drawPile\(s\.crowd\)/);assert.match(deskPage,/id="tailcoins"/);assert.match(deskPage,/'Pile-in'/);
   const seen=watchView({mode:'paper',running:true,callers:{n:1,coins:[{mint:'A',callers:2,sol:1,at:1,x:5}]},crowd:{n:2,secret:1,open:[{mint:'A',who:'abcdefgh'}],done:[]}});assert.equal(seen.crowd.n,2);assert.equal(seen.crowd.secret,undefined);assert.equal(seen.crowd.open[0].who,'abcd');assert.deepEqual(seen.callers.coins,[{mint:'A',callers:2,sol:1,at:1}]);
+});
+const again=(w,ms=45000)=>{w.socks.forEach(s=>s.close());w.now+=ms;const state=JSON.parse(JSON.stringify(w.state));w.state=state;w.bot=createCallers({state,wallets:W,more:M,crowd:CROWD,rpc:(m,p)=>w.ask(m,p),socket:w.make,now:()=>w.now,on:()=>w.on,random:()=>0});w.B=()=>state.callers;};
+test('C50. one refused question costs a second, not five; refused again and again it rests longer',async()=>{
+  const w=await world().start();let no=1,n=0;w.wrap=f=>async(m,p)=>{n++;if(no>0){no--;throw Object.assign(Error('no answer'),{status:429});}return f(m,p);};w.says(W[0],w.pool(1),2);await w.sec(4);assert.equal(w.B().open.length,1);
+  no=1e9;await w.sec(20);n=0;await w.sec(20);assert.ok(n<=12,n+' questions in 20 seconds of refusals');
+});
+test('C51. an answer about the pool from before the caller\'s own buy is not a price: it is asked again',async()=>{
+  const w=await world().start(),p=w.pool(1),before={sol:p.sol,coins:p.coins};p.sol*=1.08;p.coins/=1.08;w.behind=before;w.says(W[0],p,16);await w.sec(4);assert.equal(w.B().open.length,0,'that price is gone');
+  w.behind=null;await w.sec(3);const b=w.B().open[0];near(b.coins,coinsFor(1e9,{coins:p.coins,sol:p.sol,hidden:0,fee:.012}));
+});
+test('C52. a caller who trades 80 times while the server is away: also his first buy is found, and the next buyer is not taken for the first',async()=>{
+  const w=await world().start(),p=w.pool(1);w.down=true;w.says(W[0],p,2);for(let i=0;i<79;i++){w.now+=10000;w.says(W[0],w.pool(2,{sol:60e9}),.01);}await w.tick(1000);w.down=false;
+  await w.sec(240);assert.equal(w.B().heard.n,80);assert.equal(w.B().skipped,1);w.says(W[1],p,2);await w.sec(8);assert.equal(w.B().open.length,0);
+});
+test('C53. Pile-in remembers over a restart who bought in the last 30 minutes',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);w.says(M[0],p,2);await w.sec(5);await w.go(5*MIN);again(w);await w.sec(5);w.says(M[1],p,2);await w.sec(8);assert.equal(w.state.crowd.open.length,1);assert.equal(w.state.crowd.open[0].who,M[1]);
+  await w.go(40*MIN);assert.deepEqual(Object.keys(w.state.crowd.bought),[],'and forgets after that');
+});
+test('C54. what the callers bought while the server restarted is counted as missed, and the next buyer is not taken for the first; after Stop and Start it is not',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);await w.sec(10);w.says(W[0],p,2);again(w,60000);await w.sec(20);assert.equal(w.B().skipped,1);assert.ok(w.B().heard.late>=1);w.says(W[1],p,2);await w.sec(8);assert.equal(w.B().open.length,0);
+  const x=await world({more:M}).start(),q=x.pool(1);await x.sec(10);x.on=false;await x.tick(1000);x.says(W[0],q,2);x.on=true;again(x,60000);await x.sec(20);assert.equal(x.B().skipped,0);
 });

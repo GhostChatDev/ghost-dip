@@ -13,11 +13,11 @@ function daysLeft(times,left,now){
 // oldest first. open = the lock on real money is open. lowered = the owner's own number of trades (BOT_MIN_CLOSES), or null.
 // aiWhy, aiStatus = why the AI cannot be asked now, as on the Set-up card. real = 'usdc' or 'sol' while real money is on. fits = real money trades by the rules that were tested. armed = the server
 // has all that real money needs. A step that was reached carries its time (at): the page writes the day by the owner's own clock.
-export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,asked,closes,net,times,open=false,lowered=null,real=null,armed=false,fits=true,now=Date.now()}){
+export function goalsView({running,aiFrom,aiWhy='',aiStatus=null,aiUsed=true,asked,closes,net,times,open=false,lowered=null,real=null,armed=false,fits=true,small=true,now=Date.now()}){
   const n=Math.max(0,num(closes)),sum=num(net),at=(Array.isArray(times)?times:[]).filter(Number.isFinite),passed=n>=GOAL&&sum>0;
   // The real USDC bot does not ask the AI. A refused key and no credit need the owner; the day limit and a busy AI end by themselves.
   const needs=aiUsed&&real!=='usdc',stuck=!needs?'':!aiFrom?'It needs an AI key: see the Set-up card.':aiWhy&&[401,402,403].includes(aiStatus)?aiWhy+'. See the Set-up card.':'';
-  const idle=real?' While real money is on, no new paper trades are made.':!running?' The bot is stopped, so nothing is added now.':stuck?' Nothing is added until the AI works.':'';
+  const idle=real?' While real money is on, no new paper trades are made.':!running?' The bot is stopped, so nothing is added now.':stuck?' Nothing is added until the AI works.':!small?' New small-coin buys are switched off (SMALL_BUYS in Render), so nothing is added now.':'';
   const days=idle?null:daysLeft(at,GOAL-n,now),goal='The goal stays '+GOAL+' trades with a profit.',lose=' You can lose all of it.';
   const list=[
     ['ready','The bot is ready',!!running&&!stuck,'It runs on the server'+(needs&&aiWhy?'. '+aiWhy+'.':' and has what it needs.'),!running?'Press the round button to start it.':stuck],

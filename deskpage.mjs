@@ -255,7 +255,7 @@ const svcCard=(k,hl,detail,cls,pill,on)=>{const [,name,desc]=SVC.find(x=>x[0]===
 let last=null,seq=0,started=null,botPrev=null,watchOnly=false;
 // Hosted desk without a login (or a login that ended): the layout and the card titles stay, every number, coin and trade goes.
 function drawPrivate(s){
-  const canStop=!!(s.real&&s.running),say=s.real?'Real money is on: sign in with the owner wallet':'Private desk: open your private link';
+  const canStop=!!(s.real&&s.running),say=s.real?'Real money is on: sign in with the owner wallet':s.link===false?'Private desk: sign in with your wallet'+(s.pw?' and your password':''):'Private desk: open your private link';
   last=s;started=null;botPrev=null;wgLast=null;++wgSeq;
   if(document.body){document.body.classList.toggle('real',false);document.body.classList.toggle('watching',false);}
   watchSeen='';askPw(s);

@@ -10,6 +10,8 @@ import {flowView} from '../flow.mjs';
 import {callersView} from '../callers.mjs';
 import {deskPage} from '../deskpage.mjs';
 import {watchView} from '../watch.mjs';
+import {goalsView} from '../goals.mjs';
+import {desk} from '../desk.mjs';
 const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),near=(a,b,e)=>assert.ok(Math.abs(a-b)<=e,a+' is not '+b);
 
 test('B1. seven trades, five won, +3.4% on average: that can still be luck; fewer than five results say nothing',()=>{
@@ -48,4 +50,12 @@ test('B6. small-coin buys are on again in the settings of the server: the owner\
 });
 test('B7. a visitor does not get the card, and no model name or code word is in it',()=>{
   assert.match(deskPage,/id="boardcard" hidden/);assert.doesNotMatch(/body\.watching[^{]*:not\(#watchcard\)[^{]*/.exec(deskPage)[0],/boardcard/);assert.equal(watchView({mode:'paper',running:true,wide:{now:{}}}).wide,undefined);
+});
+test('B8. the Goal card says why nothing is added while small-coin buys are off',()=>{
+  const g=o=>goalsView({running:true,aiFrom:'server',aiUsed:false,asked:0,closes:0,net:0,times:[],...o});assert.match(g({small:false}).say,/small-coin buys are switched off/i);assert.doesNotMatch(g({small:true}).say+g({}).say,/switched off/);assert.match(src('runner.mjs'),/goalsView\(\{[^\n]*small:!smallOff/);
+});
+test('B9. without a private link the page does not send the owner looking for one',async t=>{
+  const ask=async o=>{const {server,url}=await desk(0,()=>({}),()=>{},{hosted:true,...o});t.after(()=>server.close());return (await fetch(new URL('/status',url),{method:'POST'})).json();};
+  assert.equal((await ask({})).link,false);assert.equal('link' in await ask({adminKey:'test-admin-key-0123456789abcdef'}),false);
+  assert.match(deskPage,/s\.link===false\?'Private desk: sign in with your wallet'\+\(s\.pw\?' and your password':''\)/);
 });
