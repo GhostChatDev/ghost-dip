@@ -1,0 +1,85 @@
+namespace ghostcheck
+
+// The money math of the bot a second time, written in Blood from the rules and not from the Rust code (rust/ghostmath).
+// It checks; it does not trade and the bot does not load it. Two programs that agree on thousands of made-up pools are seldom both wrong.
+// Run: blood test --release         SOL and coins as the chain counts them (SOL x 1e9, coins x 1e6)
+
+pub struct Pool {
+    pub coins: f64
+    pub sol: f64
+    pub hidden: f64
+}
+
+pub fn depth(p: Pool) -> f64 {
+    p.sol + p.hidden
+}
+
+// A buy of `paid` SOL: the fee comes on top of what reaches the pool, and coins x SOL stays the same.
+pub fn coins_for(paid: f64, p: Pool, fee: f64) -> f64 {
+    let goes_in = paid / (1.0 + fee)
+    p.coins - p.coins * depth(p) / (depth(p) + goes_in)
+}
+
+// What a sale of `coins` into a pool brings, fee off, never more than the pool holds.
+pub fn sale(coins: f64, p: Pool, fee: f64) -> f64 {
+    let out = depth(p) - depth(p) * p.coins / (p.coins + coins)
+    let most = if out < p.sol { out } else { p.sol }
+    most * (1.0 - fee)
+}
+
+// The pool as it would be had our buy really been in it, when the others then bought with the same SOL.
+pub fn had_we_bought(p: Pool, ours: f64) -> Pool {
+    let k = p.coins * depth(p)
+    Pool { coins: k / (depth(p) + ours), sol: p.sol + ours, hidden: p.hidden }
+}
+
+// The same when the others sold the same coins as without us.
+pub fn had_we_held(p: Pool, held: f64) -> Pool {
+    let k = p.coins * depth(p)
+    let coins = p.coins - held
+    Pool { coins: coins, sol: k / coins - p.hidden, hidden: p.hidden }
+}
+
+// What our practice sale is worth: the worse of the two.
+pub fn worth(held: f64, p: Pool, fee: f64, ours: f64) -> f64 {
+    let a = sale(held, had_we_bought(p, ours), fee)
+    if held >= p.coins { a } else {
+        let b = sale(held, had_we_held(p, held), fee)
+        if a < b { a } else { b }
+    }
+}
+
+// Works the cases of a file out again: each line holds what went in and what the Rust program said. Use: blood run main.blood -- FILE
+fn num(s: str) -> f64 {
+    std.num.parse_f64(s) ?? 0.0
+}
+
+fn apart(a: f64, b: f64) -> f64 {
+    let d = if a > b { a - b } else { b - a }
+    let size = if b > 1.0 { b } else { 1.0 }
+    d / size
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text(std.os.args()[0]) ?? ""
+        let cases: u64 = 0
+        let bad: u64 = 0
+        for line in text.lines() {
+            let x = line.split(" ")
+            if x.len() == 10 {
+                cases += 1
+                let p = Pool { coins: num(x[0]), sol: num(x[1]), hidden: num(x[2]) }
+                let q = Pool { coins: num(x[6]), sol: num(x[7]), hidden: num(x[2]) }
+                let fee = num(x[3])
+                let held = coins_for(num(x[4]), p, fee)
+                let back = worth(held, q, fee, num(x[8]))
+                if apart(held, num(x[5])) > 0.00000001 || apart(back, num(x[9])) > 0.00000001 {
+                    bad += 1
+                }
+            }
+        }
+        std.sys.Stdio.eprintln("cases $cases, different $bad")
+        if bad == 0 && cases > 0 { 0 } else { 1 }
+    }
+}

@@ -1,0 +1,6 @@
+Package {
+    name: "ghostcheck"
+    version: "0.1.0"
+    entry: "ghostcheck.main"
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

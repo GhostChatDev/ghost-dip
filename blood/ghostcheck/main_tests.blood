@@ -1,0 +1,86 @@
+namespace ghostcheck.main_tests
+
+pub fn between(mut t: std.Tape, lo: f64, hi: f64) -> f64 {
+    lo + (hi - lo) * t.uint_span(0, 1000000).to_f64() / 1000000.0
+}
+
+pub fn some_pool(mut t: std.Tape) -> ghostcheck.Pool {
+    let sol = between(mut t, 1.0, 20000.0) * 1000000000.0
+    ghostcheck.Pool { coins: between(mut t, 1.0, 900.0) * 1000000000000.0, sol: sol, hidden: sol * between(mut t, -0.5, 3.0) }
+}
+
+pub fn about(a: f64, b: f64) -> bool {
+    let d = if a > b { a - b } else { b - a }
+    let size = if b > 0.0 { b } else { 0.0 - b }
+    d <= 0.000000001 * (size + 1.0)
+}
+
+test "buying and selling at once costs the two fees, never less" {
+    verify.property(seed: 1, trials: 3000) { mut t =>
+        let p = some_pool(mut t)
+        let fee = between(mut t, 0.0, 0.05)
+        let paid = between(mut t, 0.01, 50.0) * 1000000000.0
+        let held = ghostcheck.coins_for(paid, p, fee)
+        let back = ghostcheck.worth(held, p, fee, paid / (1.0 + fee))
+        about(back, paid * (1.0 - fee) / (1.0 + fee)) || back < paid * (1.0 - fee) / (1.0 + fee)
+    }
+}
+
+test "a buy gets fewer coins than the price says, and never all of them" {
+    verify.property(seed: 2, trials: 3000) { mut t =>
+        let p = some_pool(mut t)
+        let paid = between(mut t, 0.01, 500.0) * 1000000000.0
+        let held = ghostcheck.coins_for(paid, p, 0.0)
+        held > 0.0 && held < p.coins && held <= paid * p.coins / ghostcheck.depth(p) * 1.000000001
+    }
+}
+
+test "a sale never brings more than the pool and our own SOL hold" {
+    verify.property(seed: 3, trials: 3000) { mut t =>
+        let p = some_pool(mut t)
+        let held = p.coins * between(mut t, 0.0001, 5.0)
+        let ours = between(mut t, 0.0, 5.0) * 1000000000.0
+        let got = ghostcheck.worth(held, p, 0.0, ours)
+        got >= 0.0 && got <= (p.sol + ours) * 1.000000001
+    }
+}
+
+test "more coins never bring less, and a higher price never brings less" {
+    verify.property(seed: 4, trials: 3000) { mut t =>
+        let p = some_pool(mut t)
+        let held = p.coins * between(mut t, 0.0001, 0.3)
+        let more = held * between(mut t, 1.0, 3.0)
+        let up = between(mut t, 1.0, 3.0)
+        let q = ghostcheck.Pool { coins: p.coins / up, sol: p.sol * up + p.hidden * (up - 1.0), hidden: p.hidden }
+        ghostcheck.sale(more, p, 0.01) >= ghostcheck.sale(held, p, 0.01) * 0.999999999 && ghostcheck.sale(held, q, 0.01) >= ghostcheck.sale(held, p, 0.01) * 0.999999999
+    }
+}
+
+test "what we book is never better than what really would have happened" {
+    verify.property(seed: 5, trials: 5000) { mut t =>
+        let p = some_pool(mut t)
+        let paid = 1000000000.0
+        let held = ghostcheck.coins_for(paid, p, 0.0)
+        // the others buy with some SOL, or sell some coins, after us
+        let buys = t.uint_span(0, 1) == 0
+        let k = p.coins * ghostcheck.depth(p)
+        let amount = between(mut t, 0.0, 2.0)
+        let without = if buys {
+            let d = ghostcheck.depth(p) * (1.0 + amount)
+            ghostcheck.Pool { coins: k / d, sol: d - p.hidden, hidden: p.hidden }
+        } else {
+            let c = p.coins * (1.0 + amount)
+            ghostcheck.Pool { coins: c, sol: k / c - p.hidden, hidden: p.hidden }
+        }
+        let with_us = if buys {
+            let d = ghostcheck.depth(p) * (1.0 + amount) + paid
+            ghostcheck.Pool { coins: k / d, sol: d - p.hidden, hidden: p.hidden }
+        } else {
+            let c = p.coins * (1.0 + amount) - held
+            ghostcheck.Pool { coins: c, sol: k / c - p.hidden, hidden: p.hidden }
+        }
+        if without.sol <= 0.0 { true } else {
+            ghostcheck.worth(held, without, 0.0, paid) <= ghostcheck.sale(held, with_us, 0.0) * 1.000000001
+        }
+    }
+}
