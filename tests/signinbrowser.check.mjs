@@ -276,6 +276,13 @@ test('S24. the smart-wallet switch: refused without a wallet, then add, on, remo
   await page.locator('#signout').tap();await said(page,/signed out/i);assert.equal(await page.locator('#smartcard').isVisible(),false,'a visitor does not see it');await page.context().close();
   const link=await open(ANDROID,{site:d,hash:'#'+KEY,tap:false});assert.equal(await link.locator('#smartsw').isDisabled(),true,'the shared link can only look');await link.context().close();
 });
+test('S24b. the switch moves together with the words, also when the next refresh of the page is slow',async t=>{
+  const {d}=await smartDesk(t),page=await open(ANDROID,{at:'phantom',site:d,before:p=>smartHttps(p,d)});await said(page,/^signed in/);
+  const msg=re=>page.waitForFunction(r=>new RegExp(r,'i').test(document.getElementById('smartmsg').textContent),re,{timeout:4000}),sw=page.locator('#smartsw');
+  await page.locator('#smartadr').fill(W);await page.locator('#smartadd').tap();await msg('wallet added');
+  await page.evaluate(()=>{const f=window.fetch;window.fetch=async(u,o)=>{if(String(u).includes('/status'))await new Promise(r=>setTimeout(r,800));return f(u,o);};});
+  await sw.tap();await msg('^on:');assert.equal(await sw.getAttribute('aria-checked'),'true');await page.context().close();
+});
 test('S25. the live chart: a pasted coin or link opens GMGN in a closed frame, only after a tap',async t=>{
   const {d}=await smartDesk(t),page=await open(ANDROID,{at:'phantom',site:d,before:p=>p.route('https://www.gmgn.cc/**',r=>r.fulfill({contentType:'text/html',body:'<h1>chart</h1><script>try{top.document.title="x"}catch(e){document.title="shut"}</script>'}))});
   await said(page,/^signed in/);const asked=[];page.on('request',r=>{if(r.url().includes('gmgn'))asked.push(r.url());});

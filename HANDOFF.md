@@ -66,6 +66,7 @@ Pull request 81 (https://github.com/GhostChatDev/ghost-dip/pull/81) was merged o
 29. **1 January:** "Follow the call out on pump fun". Tested on a public dataset (test 66): callouts in general lose 8% to 20%. One lead, frozen in `research/pump-callouts/README.md`, needs callouts of after 30 November 2026: pump.fun's Developer API has them ($10 a month and an identity check, the owner decides).
 30. **1 January:** the owner asked to watch the callers' data and to build it in Rust with math. That is the practice Follow the callers (test 67), judged after 300 bets. Do not change its settings or its list of wallets before that. pump.fun's paid feed is not an option for following chosen callers: its terms (8.3d, 8.4) forbid tracking or targeting persons.
 31. **1 January:** the owner sets the Desk up again on Render, as a new service with a new address. It is called `ghost-dip` in `render.yaml` (was `ghost-dip-desk`). The new address is https://ghost-dip.onrender.com (up since 23:02 UTC that day, started from an empty disk); `desk-link.html` links to it.
+32. **2 January:** the owner: "turn it all on", "keep improving", "he see all call outs", "learn from lose and tweak it". Small-coin buys are on in `render.yaml` (practice). New: Pile-in (test 68), the list of what the callers buy, the card Who is winning? (`luck.mjs`). The lessons from the small coins' own trades failed (test 69): do not change that rule on a few trades. `research/pump-callouts/crowd.py` shows a gain that is not real; read test 68 before using it.
 
 ## What the owner wants
 
