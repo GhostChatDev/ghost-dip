@@ -695,6 +695,15 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** FAILED, all of them. The small-coin rule was not changed
 - **Weak points:** Old recordings (25 and 26 December); few jumps with very many buys or very large rises
 
+### 70. The rule of Follow the callers on what the callers really did in the last days
+
+- **Tested:** The owner reports that it loses. The rule of test 67, unchanged, on the callers' own trades read back from the chain: every buy they made, called out or not, all of it after the callers were picked (their record ends on 30 November 2026). This is the fair test the dataset of test 66 could not give. `research/pump-callouts/december.mjs`, `december.py`
+- **Data:** All transactions of those of the 133 wallets that strangers do not flood (300 a day or fewer on their list), whole days, the newest first, as many as the public server lets be read; prices of each coin by the minute from GeckoTerminal
+- **Settings tried:** One: the rule of test 67. Costs as in the live practice: the coin's own fee on both sides and the size of 1 SOL in the pool. Bought at the end of the minute after the caller's buy, sold 15 minutes later
+- **Pass mark set before:** At least 150 bets by 20 callers; average above 0 by more than twice its noise (counted by caller); above 0 without the best 1%. If instead the average is below 0 by more than twice its noise, the live practice is taken to lose, and the owner is told to switch it off
+- **Other questions, to describe only:** holding 2 to 60 minutes, coin sizes, the second caller (Pile-in), what the callers themselves make with these buys
+- **Result:** Not read yet
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
