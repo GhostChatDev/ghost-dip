@@ -41,7 +41,7 @@ import {createCrash,crashView,crashSources} from './crash.mjs';
 import {createFlow,flowView,flowFiles} from './flow.mjs';
 import {createCallouts,calloutsView,gmgnSource} from './callouts.mjs';
 import {createFollow} from './follow.mjs';
-import {createCallers,callersView} from './callers.mjs';
+import {createCallers,callersView,CALLERS,CROWD} from './callers.mjs';
 import {createTeam,teamView,teamBill} from './team.mjs';
 import {aiRoom,aiState,aiToday,aiTotal,aiStartLimit,aiBill} from './roles.mjs';
 
@@ -111,8 +111,9 @@ const crashTimer=setInterval(()=>{void crash.tick();},5000);
 const flowFile=join(dir,'flow.json');let flowData={};try{const x=JSON.parse(fs.readFileSync(flowFile,'utf8'));if(x&&typeof x==='object')flowData=x;}catch{/* none yet */}
 const flow=createFlow({data:flowData,...flowFiles(),on:()=>running&&!live&&!botOn,save:()=>{fs.writeFileSync(flowFile+'.new',JSON.stringify(flowData),{mode:0o600,flush:true});fs.renameSync(flowFile+'.new',flowFile);}});
 const flowTimer=setInterval(()=>{void flow.tick();},60000);
-// Follow the callers (callers.mjs), on trial: what 133 callers of pump.fun coins buy, seen live on the chain. The math is in Rust (ghostmath.wasm). Paper only.
-const callers=createCallers({state,wallets:JSON.parse(fs.readFileSync(new URL('./callers.json',import.meta.url),'utf8')).wallets,rpc:solanaRpc,socket:()=>new WebSocket(URLS.rpcWs),on:()=>running&&!live&&!botOn,save:()=>save()});
+// Follow the callers and Pile-in (callers.mjs), both on trial: what 241 callers of pump.fun coins buy, seen live on the chain. The math is in Rust (ghostmath.wasm). Paper only.
+const callerList=JSON.parse(fs.readFileSync(new URL('./callers.json',import.meta.url),'utf8'));
+const callers=createCallers({state,wallets:callerList.wallets,more:callerList.more,crowd:CROWD,rule:{...CALLERS,group:20},rpc:solanaRpc,socket:()=>new WebSocket(URLS.rpcWs),on:()=>running&&!live&&!botOn,save:()=>save()});
 const callersTimer=setInterval(()=>{void callers.tick().catch(()=>{});},1000);
 // The accounts that began with less get the difference once, as money paid in.
 if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
@@ -378,7 +379,7 @@ if(dashboard){
   const local=await desk(Number(env.PORT??3000),()=>({
     ...report({...viewBook(live,state),mode:live?'live':'paper',liveGate:pageGate(state,aiTotal(state.ai)),paperLog:state.paper.log,paperPos:heldOf(state.paper),rules:live||botOn?RULES:WIDE},sample,(live||botOn?feed?.status():{...market.status(),idle:!running,noSol:!feed?.status().solUsd})??null,lastDecision,feed?feed.coins():[],smartList(state.smart),recorder?.info()??null,state.ai.log??[],state.rules??null,paid&&!state.ai.off&&!aiQuiet(),{spent:aiToday(state.ai),limit:state.ai.limit,why:paid&&!besideNow()?whyNoAi():'',on:paid&&hosted&&!!aiKey()&&!aiQuiet()}),at,message,running,busy,...(live||botOn||!state.paper.pos?{}:{spark:market.line(state.paper.pos.mint)}),ai:aiCost(state.ai),aiLimit:state.ai.limit,aiWhy:!besideNow()&&(paid||env.GHOST_AI==='on')?whyNoAi():'',aiOn:paid&&hosted&&!!aiKey()&&!aiQuiet(),balanceSol:live?balance:null,portfolio:portfolio(state.live),
     bot:botView(freshBot(state.bot),{on:botOn,armed:botArmed,address:botKey?.address,funds:botFundsLast,gate:botGate(realGate(state,aiTotal(state.ai)),env)}),
-    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),flow:live||botOn?null:flowView(flowData,running),callers:live||botOn?null:callersView(state,running,callers),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
+    botWallet:walletSeries(state.bot),botBooks:booksLine(booksBot(state.bot)),testBooks:booksTable(state,aiTotal(state.ai)),learn:learnView(state),wide:live||botOn?null:wideView(state),small:!smallOff,pools:live||botOn?null:poolsView(state,running),falls:live||botOn?null:fallsView(state,running),falls2:live||botOn?null:fallsView(state,running,'falls2'),flow:live||botOn?null:flowView(flowData,running),callers:live||botOn?null:callersView(state,running,callers),crowd:live||botOn?null:callersView(state,running,callers,CROWD,'crowd'),newcoins:live||botOn?null:newCoinsView(state,running,NEWC2),callouts:live||botOn?null:calloutsView(state,running),crash:live||botOn?null:crashView(state,running),brain:live||botOn||!teamOn?null:brainView(state),market:live||botOn?null:{...market.view(WIDE,TRADERS),idle:!running,wallets:state.smart?.list?.length??0},
     goals:goalsView({running,aiFrom:aiFrom(),aiWhy:whyNoAi(),aiStatus:state.ai.wait?.status,aiUsed:paid&&!besideNow(),asked:(state.ai.log??[]).length,closes:paperGate().closes,net:paperGate().net,times:closedTrades(sinceMove(state)).map(t=>t.out),open:botGate(realGate(state,aiTotal(state.ai)),env).ok,fits:!paperGate().other,lowered:botMin(env),real:botOn?'usdc':live?'sol':null,armed:botArmed}),
     aiOff:aiQuiet(),team:teamOn&&besideNow()?teamView(state.team??{},{ai:state.ai,why:aiSays()}):null,
     practice:gatherLine(recorder?state.gather??{}:null),paperSafetyActive:!live&&!botOn,safety:live||botOn?null:lastSafety,

@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {readSwap,poolHidden,coinsFor,solFor,judge,sourceSum} from '../ghostmath.mjs';
-import {CALLERS,createCallers,callersView} from '../callers.mjs';
+import {CALLERS,CROWD,createCallers,callersView} from '../callers.mjs';
 import {b58decode,b58encode} from '../pumplogs.mjs';
 import {watchView} from '../watch.mjs';
 import {deskPage} from '../deskpage.mjs';
@@ -31,27 +31,29 @@ test('C4. the verdict: one caller with many bets counts as one; no bets, no verd
 });
 
 // A made-up chain: pools with coins and SOL, accounts as Solana prints them, and sockets that say what the callers buy.
-function world({state={},at=Date.UTC(2027,0,2)}={}){
-  const w={state,now:at,pools:new Map(),socks:[],asked:0,down:false,on:true,draw:0,txs:new Map(),deaf:false,asks:[]};
+function world({state={},at=Date.UTC(2027,0,2),more=null}={}){
+  const w={state,more,now:at,pools:new Map(),socks:[],asked:0,down:false,on:true,draw:0,txs:new Map(),deaf:false,asks:[]};
   w.pool=(n,o={})=>{const p={id:key(100+n),mint:key(150+n),a:key(200+n),b:key(225+n),coins:200e12,sol:200e9,hidden:0,quote:SOL,...o};w.pools.set(p.id,p);return p;};
   const account=p=>{const b=Buffer.alloc(301);b58decode(p.mint).copy(b,43);b58decode(p.quote).copy(b,75);b58decode(p.a).copy(b,139);b58decode(p.b).copy(b,171);b.writeBigInt64LE(BigInt(Math.round(p.hidden)),245);b.writeBigInt64LE(p.hidden<0?-1n:0n,253);return b;};
   const token=n=>{const b=Buffer.alloc(165);b.writeBigUInt64LE(BigInt(Math.round(n)),64);return b;};
+  const slotAt=ms=>Math.floor(ms/400),funds=id=>1e9-5000*(w.txs.get(id)??[]).filter(x=>x.made<=w.now).length;w.looks=[];
   const rpc=async(m,[ids,o])=>{w.asked++;if(w.down)throw Error('down');
-    if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.until?l.findIndex(x=>x.signature===o.until):-1;return (i<0?l:l.slice(0,i)).slice(0,o.limit).map(({signature,blockTime,err})=>({signature,blockTime,err}));}
-    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{blockTime:x.real,meta:{err:x.err,logMessages:x.logs}}:null;}
-    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);return {value:ids.map(id=>{for(const p of w.pools.values()){if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
+    if(m==='getSignaturesForAddress'){w.asks.push([w.now,ids]);const l=(w.txs.get(ids)??[]).filter(x=>x.shown<=w.now),i=o.until?l.findIndex(x=>x.signature===o.until):-1;return (i<0?l:l.slice(0,i)).slice(0,o.limit).map(({signature,blockTime,err,slot})=>({signature,blockTime,err,slot}));}
+    if(m==='getTransaction'){const x=[...w.txs.values()].flat().find(x=>x.signature===ids);return x&&w.now>=(x.told??0)?{blockTime:x.real,transaction:{message:{accountKeys:[x.who]}},meta:{err:x.err,logMessages:x.logs,preBalances:[9e9],postBalances:[x.gets?7e9:9e9-5000],preTokenBalances:[],postTokenBalances:x.gets?[{owner:x.who,mint:x.gets,uiTokenAmount:{uiAmount:5}}]:[]}}:null;}
+    assert.equal(m,'getMultipleAccounts');assert.ok(ids.length<=100);if(o.dataSlice){w.looks.push(...ids);return {context:{slot:slotAt(w.now)},value:ids.map(id=>({lamports:funds(id),data:['','base64'],owner:'x'}))};}return {value:ids.map(id=>{for(const p of w.pools.values()){if(p.gone)continue;const b=p.id===id?account(p):p.a===id?token(p.coins):p.b===id?token(p.sol):p.mint===id?Buffer.alloc(82,p.digits??6):null;if(b)return {data:[b.toString('base64'),'base64'],owner:p.id===id?SWAP:'x'};}return null;})};};
   class Sock{constructor(){w.socks.push(this);this.sent=[];this.subs=new Map();this.readyState=0;}
     open(){this.readyState=1;this.onopen?.();}send(s){const d=JSON.parse(s);this.sent.push(d);if(d.method==='accountSubscribe'){const id=this.sent.length*7;this.subs.set(d.params[0],id);this.say({id:d.id,result:id});}else this.say({id:d.id,error:{message:'?'}});}
     say(d){this.onmessage?.({data:JSON.stringify(d)});}close(){if(this.readyState===3)return;this.readyState=3;this.onclose?.({});}}
   w.make=()=>new Sock();w.ask=(m,p)=>w.wrap?w.wrap(rpc)(m,p):rpc(m,p);
-  w.bot=createCallers({state,wallets:w.wallets??W,rpc:(m,p)=>w.wrap?w.wrap(rpc)(m,p):rpc(m,p),socket:w.make,now:()=>w.now,on:()=>w.on,save:()=>{w.saved=true;},random:()=>w.draw,...(w.wait?{wait:w.wait}:{})});
+  w.bot=createCallers({state,wallets:w.wallets??W,...(w.more?{more:w.more,crowd:CROWD}:{}),rpc:(m,p)=>w.wrap?w.wrap(rpc)(m,p):rpc(m,p),socket:w.make,now:()=>w.now,on:()=>w.on,save:()=>{w.saved=true;},random:()=>w.draw,...(w.wait?{wait:w.wait}:{})});
   // a caller buys `sol` in this pool: the trade as the chain prints it, by PumpSwap itself unless `by` says otherwise
-  let n=0;w.says=(who,p,sol=1,{buy=true,by=SWAP,sig='s'+ ++n,fee=.012,err=null,lag=0,ago=0,late=0,timeless=false}={})=>{
+  let n=0;w.says=(who,p,sol=1,{buy=true,by=SWAP,sig='s'+ ++n,fee=.012,err=null,lag=0,ago=0,late=0,timeless=false,gets=null}={})=>{
     const b=Buffer.alloc(buy?497:449),u=(o,v)=>b.writeBigUInt64LE(BigInt(Math.round(v)),o);Buffer.from(buy?'67f4521f2cf57777':'3e2f370aa503dc2a','hex').copy(b);const at=p.sol+p.hidden,x=sol*1e9,net=buy?x/(1+fee):x,coins=p.coins*net/(at+(buy?net:-net));
     u(16,coins);u(48,p.coins);u(56,p.sol);u(64,x);u(112,buy?net:x*(1-fee));b58decode(p.id).copy(b,120);b58decode(who).copy(b,152);b.writeBigInt64LE(BigInt(Math.round(p.hidden)),b.length-57);b.writeBigInt64LE(p.hidden<0?-1n:0n,b.length-49);
-    const l=w.txs.get(who)??[];if(l.some(x=>x.signature===sig))return;w.txs.set(who,[{signature:sig,blockTime:timeless?null:Math.floor((w.now-ago)/1000),real:timeless==='both'?null:Math.floor((w.now-ago)/1000),err,shown:w.now+lag,told:w.now+late,logs:['Program '+by+' invoke [1]','Program data: '+b.toString('base64'),'Program '+by+' success']},...l]);
-    if(!w.deaf)for(const s of w.socks)if(s.readyState===1&&s.subs.has(who))s.say({method:'accountNotification',params:{subscription:s.subs.get(who),result:{context:{slot:1},value:{lamports:5}}}});};
+    const l=w.txs.get(who)??[];if(l.some(x=>x.signature===sig))return;w.txs.set(who,[{signature:sig,blockTime:timeless?null:Math.floor((w.now-ago)/1000),real:timeless==='both'?null:Math.floor((w.now-ago)/1000),err,shown:w.now+lag,told:w.now+late,who,gets,made:w.now,slot:slotAt(w.now-ago)+1,logs:['Program '+by+' invoke [1]','Program data: '+b.toString('base64'),'Program '+by+' success']},...l]);
+    if(!w.deaf)for(const s of w.socks)if(s.readyState===1&&s.subs.has(who))s.say({method:'accountNotification',params:{subscription:s.subs.get(who),result:{context:{slot:slotAt(w.now)+1},value:{lamports:funds(who)}}}});};
   w.tick=async(ms=0)=>{w.now+=ms;await w.bot.tick();};
+  w.sec=async n=>{for(let i=0;i<n;i++)await w.tick(1000);};
   w.go=async ms=>{for(let t=0;t<ms;t+=10000)await w.tick(10000);};
   w.start=async()=>{await w.tick();for(const s of w.socks)if(!s.readyState)s.open();await w.go(20000);return w;};w.B=()=>state.callers;
   return w;
@@ -69,12 +71,12 @@ test('C6. the first caller who buys a mid-size coin is followed within seconds; 
 test('C7. not followed: too small or too big, a tiny buy, a sale, a failed or made-up trade, somebody else, not priced in SOL, a coin of the last 24 hours',async()=>{
   const w=await world().start(),ok=w.pool(1);
   w.says(W[0],w.pool(2,{sol:60e9}),2);w.says(W[0],w.pool(3,{sol:4000e9}),2);w.says(W[0],w.pool(4),.05);w.says(W[0],w.pool(5),2,{buy:false});w.says(W[0],w.pool(6),2,{err:{}});w.says(W[0],w.pool(7),2,{by:key(9)});w.says(W[0],w.pool(8,{quote:key(77)}),2);w.says(W[0],w.pool(9,{digits:9}),2);
-  await w.tick(1000);assert.equal(w.B().open.length,0);
-  w.says(W[0],ok,2,{sig:'x'});w.says(W[0],ok,2,{sig:'x'});w.says(W[1],ok,2);await w.tick(1000);assert.equal(w.B().open.length,1,'once, for the first');await w.go(16*MIN);w.says(W[2],ok,2);await w.tick(1000);assert.equal(w.B().open.length,0,'not again within a day');
+  await w.sec(20);assert.equal(w.B().open.length,0);
+  w.says(W[0],ok,2,{sig:'x'});w.says(W[0],ok,2,{sig:'x'});w.says(W[1],ok,2);await w.sec(5);assert.equal(w.B().open.length,1,'once, for the first');await w.go(16*MIN);w.says(W[2],ok,2);await w.tick(1000);assert.equal(w.B().open.length,0,'not again within a day');
   w.now+=24*60*MIN;w.says(W[2],ok,2);await w.tick(1000);assert.equal(w.B().open.length,1);
 });
 test('C8. nine at a time; a sign that could not be priced within 30 seconds is let go',async()=>{
-  const w=await world().start();for(let i=1;i<=11;i++)w.says(W[i%3],w.pool(i),1);await w.tick(1000);assert.equal(w.B().open.length,9);assert.equal(w.B().skipped,2);
+  const w=await world().start();for(let i=1;i<=11;i++)w.says(W[i%3],w.pool(i),1);await w.sec(20);assert.equal(w.B().open.length,9);assert.equal(w.B().skipped,2);
   const x=await world().start();x.down=true;x.says(W[0],x.pool(1),1);await x.go(40000);x.down=false;await x.go(10000);assert.equal(x.B().open.length,0);assert.equal(x.B().skipped,1);
 });
 test('C9. beside each bet a copy buys a minute later and a twin at a later moment of the hour; they cost no practice money and go into the verdict',async()=>{
@@ -123,7 +125,7 @@ test('C18. the owner of a pool takes the money out: our SOL leaves with it, it i
   const w=await world().start(),p=w.pool(1);w.says(W[0],p,2);await w.tick(1000);p.sol/=1000;p.coins/=1000;await w.go(16*MIN);const r=w.B().done[0].r;assert.ok(r<-.8&&r>-1,'got '+r);
 });
 test('C19. only the first buyer counts: when his buy found no free place, the next buyer of that coin is not followed, and the card says how many were missed',async()=>{
-  const w=await world().start();for(let i=1;i<=10;i++)w.says(W[0],w.pool(i),1);await w.tick(1000);assert.equal(w.B().open.length,9);await w.go(16*MIN);w.says(W[1],w.pools.get(key(110)),1);await w.tick(1000);assert.equal(w.B().open.length,0);
+  const w=await world().start();for(let i=1;i<=10;i++)w.says(W[0],w.pool(i),1);await w.sec(20);assert.equal(w.B().open.length,9);await w.go(16*MIN);w.says(W[1],w.pools.get(key(110)),1);await w.tick(1000);assert.equal(w.B().open.length,0);
   const x=await world().start();x.down=true;x.says(W[0],x.pool(1),1);await x.go(40000);x.down=false;x.says(W[1],x.pools.get(key(101)),1);await x.tick(1000);await x.tick(4000);assert.equal(x.B().open.length,0);assert.equal(x.B().skipped,1);
   assert.match(deskPage,/f\.skipped/);
 });
@@ -131,7 +133,7 @@ test('C20. one empty answer about a new pool is not the end of it',async()=>{
   const w=await world().start(),p=w.pool(1);p.gone=true;w.says(W[0],p,1);await w.tick(1000);p.gone=false;await w.tick(4000);assert.equal(w.B().open.length,1);
   const x=await world().start(),q=x.pool(1);q.gone=true;x.says(W[0],q,1);await x.go(50000);assert.equal(x.B().skipped,1);
 });
-const many=(n,o={})=>{const w=world();w.wallets=Array.from({length:n},(_,i)=>key(30+i));const s={};w.state=s;w.calls=[];w.bot=createCallers({state:s,wallets:w.wallets,rpc:async m=>{w.calls.push(w.now);return m==='getSignaturesForAddress'?[]:{value:[]};},socket:o.socket??w.make,now:()=>w.now,on:()=>w.on,random:()=>.5});w.view=()=>callersView(s,true,w.bot);return w;};
+const many=(n,o={})=>{const w=world();w.wallets=Array.from({length:n},(_,i)=>key(30+i));const s={};w.state=s;w.calls=[];w.bot=createCallers({state:s,wallets:w.wallets,rpc:async(m,[ids])=>{w.calls.push(w.now);return m==='getSignaturesForAddress'?[]:{context:{slot:1},value:ids.map(()=>({lamports:1}))};},socket:o.socket??w.make,now:()=>w.now,on:()=>w.on,random:()=>.5});w.view=()=>callersView(s,true,w.bot);return w;};
 test('C21. the public server cuts a connection that worked every few minutes: it is back within seconds, every time; one that never works waits longer and longer',async()=>{
   const w=many(10);await w.tick();let watched=0,n=0;
   for(let s=0;s<3600;s+=5){const k=w.socks.at(-1);if(k.readyState===0)k.open();await w.tick(5000);watched+=w.bot.watching();n++;if(s%100===95)w.socks.at(-1).close();}
@@ -139,7 +141,7 @@ test('C21. the public server cuts a connection that worked every few minutes: it
   const x=many(10);await x.tick();for(let s=0;s<3600;s+=10){x.socks.at(-1).close();await x.tick(10000);}assert.ok(x.socks.length<15,x.socks.length+' tries');
 });
 test('C22. a refused wallet is asked for again; starting all 133 never asks for more than 55 things in 10 seconds; a loud one comes back after its day',async()=>{
-  let no=6;const w=many(23);const make=w.make;w.bot=createCallers({state:w.state,wallets:w.wallets,rpc:async()=>({value:[]}),socket:()=>{const k=make(),send=k.send.bind(k);k.send=s=>{const d=JSON.parse(s);if(d.method==='accountSubscribe'&&no>0){no--;k.sent.push(d);k.say({id:d.id,error:{message:'slow down'}});}else send(s);};return k;},now:()=>w.now,on:()=>w.on,random:()=>.5});
+  let no=6;const w=many(23);const make=w.make;w.bot=createCallers({state:w.state,wallets:w.wallets,rpc:async(m,[ids])=>m==='getSignaturesForAddress'?[]:{context:{slot:1},value:ids.map(()=>({lamports:1}))},socket:()=>{const k=make(),send=k.send.bind(k);k.send=s=>{const d=JSON.parse(s);if(d.method==='accountSubscribe'&&no>0){no--;k.sent.push(d);k.say({id:d.id,error:{message:'slow down'}});}else send(s);};return k;},now:()=>w.now,on:()=>w.on,random:()=>.5});
   for(let s=0;s<60;s++){await w.tick(1000);w.socks.forEach(k=>k.readyState===0&&k.open());}assert.equal(w.bot.watching(),23);
   // All 133 at once, the hard case: the public server takes 100 questions in 10 seconds from one address, and the bot needs most of those itself.
   const all=many(133),sent=[];for(let s=0;s<90;s++){await all.tick(1000);all.socks.forEach(k=>k.readyState===0&&k.open());sent.push(all.socks.reduce((a,k)=>a+1+k.sent.length,0));}
@@ -182,10 +184,10 @@ test('C28. the worker also ends when the server never answers the close of a con
   const ended=new Promise(r=>child.on('exit',()=>r('ended')));child.kill('SIGTERM');assert.equal(await Promise.race([ended,new Promise(r=>setTimeout(()=>r('still running'),9000))]),'ended');
 });
 test('C29. a connection that is open and says nothing: the regular look at every wallet finds the trade, and the card tells how many were seen in time',async()=>{
-  const w=await world().start();w.deaf=true;w.says(W[1],w.pool(1),2);await w.go(20000);assert.equal(w.B().open.length,1,'found without the connection');
-  await w.go(2*MIN);w.says(W[2],w.pool(2),2,{ago:60000});await w.go(20000);assert.equal(w.B().open.length,1,'a minute old: too late to follow');assert.equal(w.B().skipped,1);
+  const w=await world().start();w.deaf=true;w.says(W[1],w.pool(1),2);await w.sec(8);assert.equal(w.B().open.length,1,'found without the connection, within 8 seconds');
+  await w.go(2*MIN);w.says(W[2],w.pool(2),2,{ago:60000});await w.sec(20);assert.equal(w.B().open.length,1,'a minute old: too late to follow');assert.equal(w.B().skipped,1);
   assert.deepEqual([w.B().heard.n,w.B().heard.late],[2,1]);assert.equal(callersView({callers:{...w.B(),heard:{n:200,late:10}}},true).covered,95);assert.equal(callersView(w.state,true).covered,null,'two trades say nothing yet');
-  const old=await world().start();old.now+=5*MIN;old.says(W[0],old.pool(1),2,{ago:30*MIN});await old.go(30000);assert.equal(old.B().skipped,0,'from before it was started');
+  const old=await world().start();old.now+=5*MIN;old.says(W[0],old.pool(1),2,{ago:30*MIN});await old.sec(30);assert.equal(old.B().skipped,0,'from before it was started');
 });
 test('C30. the server says that a wallet changed before it can tell what it did: asked again within seconds; a transaction is read once',async()=>{
   const w=await world().start();w.says(W[0],w.pool(1),2,{lag:3000});for(let s=0;s<8;s++)await w.tick(1000);assert.equal(w.B().open.length,1);
@@ -196,7 +198,7 @@ test('C31. a stop forgets what was under way; after the next start nothing from 
   w.says(W[0],w.pool(2),2);await w.tick(1000);assert.equal(w.B().open.length,1);
 });
 test('C32. two buyers of one coin: the one who bought first is the sign, in whatever order they are read',async()=>{
-  const w=await world().start(),p=w.pool(1);w.deaf=true;w.says(W[0],p,2,{ago:2000});w.says(W[1],p,2,{ago:9000});await w.go(20000);assert.equal(w.B().open[0].who,W[1]);
+  const w=await world().start(),p=w.pool(1);w.deaf=true;w.says(W[0],p,2,{ago:2000});w.says(W[1],p,2,{ago:9000});await w.sec(20);assert.equal(w.B().open[0].who,W[1]);
 });
 test('C33. the card shows the practice wallet and opens a coin on pump.fun, where its calls are',()=>{
   assert.match(deskPage,/https:\/\/pump\.fun\/coin\//);assert.match(deskPage,/[Pp]ractice wallet/);const v=callersView({callers:{since:1,n:1,net:-.5,open:[{mint:'A',who:'w',at:1,r:.1},{mint:'B',who:'w',at:1,r:null}]}},true);assert.equal(v.wallet,9.5);assert.equal(v.inCoins,2);
@@ -210,10 +212,10 @@ test('C36. an answer that hangs is asked for a second time beside it, once, and 
   const b=world(),never=[];b.bot=createCallers({state:b.state,wallets:[W[0]],rpc:(m,p)=>{never.push(p[0]);return new Promise(()=>{});},socket:b.make,now:()=>b.now,on:()=>true,random:()=>0,wait:()=>Promise.resolve()});
   for(let i=0;i<20;i++){b.now+=1000;void b.bot.tick();await settle();}assert.equal(never.length,2,'twice, never more at once');
 });
-test('C35. quiet hours ask little: under 1 question a second for 133 wallets, every wallet is still looked at within 6 minutes, and a wallet that changed goes before all others',async()=>{
-  const w=world();w.wallets=Array.from({length:133},(_,i)=>key(30+i));const s={},asks=[];w.bot=createCallers({state:s,wallets:w.wallets,rpc:async(m,[id])=>{if(m==='getSignaturesForAddress'){asks.push([w.now,id]);return [];}return {value:[]};},socket:w.make,now:()=>w.now,on:()=>true,random:()=>0});
-  for(let i=0;i<180;i++){await w.tick(1000);w.socks.forEach(k=>k.readyState===0&&k.open());}asks.length=0;const from=w.now;for(let i=0;i<360;i++)await w.tick(1000);
-  assert.ok(asks.length<360,asks.length+' in 6 minutes');assert.equal(new Set(asks.map(x=>x[1])).size,133);assert.ok(asks.every(x=>x[0]>from));
+test('C35. quiet hours ask little: under 1 question a second for 133 wallets, every wallet is still looked at every 4 seconds, and a wallet that changed goes before all others',async()=>{
+  const w=world();w.wallets=Array.from({length:133},(_,i)=>key(30+i));const s={},asks=[],looks=[];let questions=0;w.bot=createCallers({state:s,wallets:w.wallets,rpc:async(m,[id])=>{if(m==='getSignaturesForAddress'){asks.push([w.now,id]);return [];}looks.push(...id.map(x=>[w.now,x]));questions++;return {context:{slot:1},value:id.map(()=>({lamports:1}))};},socket:w.make,now:()=>w.now,on:()=>true,random:()=>0});
+  for(let i=0;i<180;i++){await w.tick(1000);w.socks.forEach(k=>k.readyState===0&&k.open());}asks.length=0;looks.length=0;questions=0;const from=w.now;for(let i=0;i<360;i++)await w.tick(1000);
+  assert.ok(asks.length+questions<360,asks.length+questions+' in 6 minutes');assert.ok(looks.every(x=>x[0]>from));for(const k of w.wallets){const l=looks.filter(x=>x[1]===k).map(x=>x[0]);assert.ok(l.length>100&&Math.max(...l.slice(1).map((x,i)=>x-l[i]))<=4000,'each wallet every 4 seconds at least');}
   asks.length=0;const k=w.socks.find(k=>k.subs.has(key(77)));for(const g of w.socks)if(g!==k)g.close();k.say({method:'accountNotification',params:{subscription:k.subs.get(key(77)),result:{value:{}}}});await w.tick(1000);assert.equal(asks[0][1],key(77));
   // a connection that worked is back at once, and its wallets are asked what happened in between
   for(let i=0;i<30;i++){await w.tick(1000);w.socks.forEach(k=>k.readyState===0&&k.open());}assert.ok(w.bot.watching()>=100,w.bot.watching()+' after 30 seconds');
@@ -248,22 +250,22 @@ test('C39. away for 12 minutes: what happened then is counted as missed, and the
   w.says(W[1],p,2);await w.go(20000);assert.equal(w.B().open.length,0);
 });
 test('C40. the list does not say when a trade was: the trade itself does; if that does not either, it is not followed',async()=>{
-  const w=await world().start();await w.go(3*MIN);w.deaf=true;w.says(W[0],w.pool(1),2,{ago:70000,timeless:true});await w.go(20000);assert.equal(w.B().open.length,0);assert.equal(w.B().skipped,1);
-  w.says(W[0],w.pool(2),2,{ago:3000,timeless:true});await w.go(10000);assert.equal(w.B().open.length,1);w.says(W[1],w.pool(3),2,{timeless:'both'});await w.go(10000);assert.equal(w.B().open.length,1);assert.equal(w.B().heard.late,2);
+  const w=await world().start();await w.go(3*MIN);w.deaf=true;w.says(W[0],w.pool(1),2,{ago:70000,timeless:true});await w.sec(20);assert.equal(w.B().open.length,0);assert.equal(w.B().skipped,1);
+  w.says(W[0],w.pool(2),2,{ago:3000,timeless:true});await w.sec(12);assert.equal(w.B().open.length,1);w.says(W[1],w.pool(3),2,{timeless:'both'});await w.go(10000);assert.equal(w.B().open.length,1);assert.equal(w.B().heard.late,2);
 });
 test('C41. a wallet of a machine is found out without the live connection too, and leaves the time to the others',async()=>{
   const w=await world().start();w.deaf=true;for(let m=0;m<14;m++){for(let k=0;k<3;k++){for(let i=0;i<5;i++)w.says(W[2],w.pool(5),.01);await w.go(20000);}}
   assert.equal(w.bot.aside(),1);const n=w.asks.filter(x=>x[1]===W[2]).length;w.deaf=false;w.says(W[0],w.pool(1),2);await w.go(20000);assert.equal(w.B().open.length,1);await w.go(MIN);assert.equal(w.asks.filter(x=>x[1]===W[2]).length,n);
 });
 test('C42. an hour without the server: it asks little, and within 2 minutes of its return all wallets are connected again',async()=>{
-  const w=many(133);let down=false,n=0;w.bot=createCallers({state:w.state,wallets:w.wallets,rpc:async m=>{n++;if(down)throw Error('no answer');return m==='getSignaturesForAddress'?[]:{value:[]};},socket:w.make,now:()=>w.now,on:()=>true,random:()=>.5});
+  const w=many(133);let down=false,n=0;w.bot=createCallers({state:w.state,wallets:w.wallets,rpc:async(m,[ids])=>{n++;if(down)throw Error('no answer');return m==='getSignaturesForAddress'?[]:{context:{slot:1},value:ids.map(()=>({lamports:1}))};},socket:w.make,now:()=>w.now,on:()=>true,random:()=>.5});
   const run=async s=>{for(let i=0;i<s;i++){await w.tick(1000);w.socks.forEach(k=>{if(k.readyState===0)down?k.close():k.open();});}};
   await run(90);assert.equal(w.bot.watching(),133);down=true;w.socks.forEach(k=>k.close());n=0;await run(3600);assert.ok(n<900,n+' questions in the hour');down=false;await run(120);assert.equal(w.bot.watching(),133);
 });
 test('C43. the card says only what can be: a used-up practice wallet, and a hit-rate of all transactions, also of those never read',()=>{
   const body=deskPage.slice(deskPage.indexOf('function drawTail(f){')),code=body.slice(0,body.indexOf('\n}\n')+2),page=f=>{const E={};const mk=()=>({textContent:'',append(){},replaceChildren(){}});
     new Function('$','el','short','when','count2','f',code+';drawTail(f);')(id=>E[id]??=mk(),mk,x=>x,x=>'then',(n,w)=>n+' '+w+(n===1?'':'s'),f);return E.tailsay.textContent;};
-  const say=(net,open=0)=>page(callersView({callers:{since:1,n:20,net,open:Array.from({length:open},()=>({mint:'A',who:'w',at:1,r:0})),heard:{n:100,late:10}}},true,{watching:()=>133,of:133,aside:()=>0}));
+  const say=(net,open=0)=>page(callersView({callers:{since:1,n:20,net,open:Array.from({length:open},()=>({mint:'A',who:'w',at:1,r:0})),heard:{n:100,late:10}}},true,{watching:()=>133,of:133,aside:()=>0,now:Date.now}));
   assert.match(say(0),/Practice wallet: 10\.00 SOL\. /);assert.match(say(-.5,3),/Practice wallet: 9\.50 SOL \(3 of it in coins now\)/);for(const t of [say(-9.4,9),say(-12)]){assert.doesNotMatch(t,/wallet: -|of it in coins/);assert.match(t,/used up/);}
   assert.match(say(0),/90% of their transactions within 30 seconds/);
 });
@@ -271,4 +273,32 @@ test('C44. a connection that died without a word is noticed and replaced within 
   const w=await world().start(),s=w.socks[0];for(let i=0;i<120;i++)await w.tick(1000);assert.equal(w.socks.length,1,'quiet, but alive');
   const pings=s.sent.filter(x=>x.method!=='accountSubscribe').length;assert.ok(pings<=14,pings+' questions whether it lives, in over 2 minutes');
   s.say=()=>{};let n=0;while(w.socks.length<2&&n<100){await w.tick(1000);n++;}assert.ok(n<=27,'noticed after '+n+' seconds');
+});
+const M=[key(11),key(12)];
+test('C45. Pile-in: the second caller within 30 minutes sets it off, whoever the first was; the first practice still follows only its own 133',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1),P=()=>w.state.crowd;w.says(M[0],p,2);await w.tick(1000);assert.equal(w.B().open.length,0,'not one of the 133');assert.equal(P().open.length,0,'one alone');
+  await w.go(20*MIN);w.says(W[0],p,2);await w.tick(1000);assert.equal(w.B().open.length,1);assert.equal(P().open.length,1);assert.equal(P().open[0].who,W[0]);
+  await w.go(16*MIN);assert.equal(P().n,1);assert.equal(P().bets.length,1);assert.equal(w.B().n,1);w.says(M[1],p,2);await w.tick(1000);assert.equal(P().open.length,0,'once a day');
+  const q=w.pool(2);w.says(M[0],q,2);await w.go(31*MIN);w.says(M[1],q,2);await w.tick(1000);assert.equal(P().open.length,0,'31 minutes apart');w.says(W[1],q,2);await w.tick(1000);assert.equal(P().open.length,1,'now two within 30');
+});
+test('C46. no pile-in: the same caller twice, a tiny buy, a sale, a coin of the wrong size, a second buy found too late',async()=>{
+  const w=await world({more:M}).start(),P=()=>w.state.crowd,a=w.pool(1),b=w.pool(2),c=w.pool(3),d=w.pool(4,{sol:40e9}),e=w.pool(5);
+  w.says(M[0],a,2);await w.tick(1000);w.says(M[0],a,2);w.says(M[0],b,2);await w.tick(1000);w.says(M[1],b,.05);w.says(M[0],c,2);await w.tick(1000);w.says(M[1],c,2,{buy:false});w.says(M[0],d,2);w.says(M[1],d,2);await w.sec(15);assert.equal(P().open.length,0);
+  await w.go(2*MIN);w.says(M[0],e,2);await w.tick(1000);w.deaf=true;w.says(M[1],e,2,{ago:50000});await w.sec(20);assert.equal(P().open.length,0);assert.equal(P().skipped,1);
+});
+test('C47. Pile-in has its own wallet and its own test of 200 bets by 20 callers; the rest is the same rule',()=>{
+  const {need,callers,...rest}=CROWD,{need:n,callers:c,...same}=CALLERS;assert.deepEqual([need,callers,CROWD.people,CROWD.withinMs],[200,20,2,30*MIN]);delete rest.people;delete rest.withinMs;assert.deepEqual(rest,same);assert.equal(n,300);assert.equal(c,30);
+  const st={callers:{since:1,n:1,net:5},crowd:{since:1,n:200,net:-1,bets:Array.from({length:200},(_,i)=>({id:'b'+i,who:'w'+i%25,r:.1+(i%3-1)*.01,late:.05,twin:-.1}))}};const v=callersView(st,true,null,CROWD,'crowd');assert.equal(v.verdict,'passing');assert.equal(v.wallet,9);assert.equal(callersView(st,true).wallet,15);assert.equal(callersView({callers:{}},true,null,CROWD,'crowd'),null);
+});
+test('C48. everything they buy is shown, on every exchange and the launch curve too: how many callers, how much, the most wanted first',async()=>{
+  const w=await world({more:M}).start(),A=key(201),B=key(202),other={by:key(9)};
+  w.says(W[0],w.pool(1),2,{...other,gets:A});await w.tick(1000);w.says(M[0],w.pool(2),2,{...other,gets:B});await w.tick(1000);w.says(M[1],w.pool(2),2,{...other,gets:B});await w.tick(1000);w.says(M[1],w.pool(2),2,{...other,gets:B});await w.tick(1000);
+  const v=callersView(w.state,true,w.bot);assert.deepEqual(v.coins.map(x=>[x.mint,x.callers,x.sol]),[[B,2,6],[A,1,2]]);assert.equal(v.coins[1].at>0,true);assert.equal(w.B().open.length,0,'seen is not followed');
+  await w.go(7*3600000);assert.equal(callersView(w.state,true,w.bot).coins.length,0,'6 hours');
+});
+test('C49. the list of callers, the worker, the page and a visitor know of it',()=>{
+  const l=JSON.parse(src('callers.json'));assert.equal(l.more.length,108);assert.equal(new Set([...l.wallets,...l.more]).size,241);assert.ok(l.more.every(a=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)));
+  const r=String(src('runner.mjs'));assert.match(r,/more:\w+\.more,crowd:CROWD/);assert.match(r,/crowd:live\|\|botOn\?null:callersView\(state,running,callers,CROWD,'crowd'\)/);
+  assert.match(deskPage,/id="pilecard"/);assert.match(deskPage,/drawPile\(s\.crowd\)/);assert.match(deskPage,/id="tailcoins"/);assert.match(deskPage,/'Pile-in'/);
+  const seen=watchView({mode:'paper',running:true,callers:{n:1,coins:[{mint:'A',callers:2,sol:1,at:1,x:5}]},crowd:{n:2,secret:1,open:[{mint:'A',who:'abcdefgh'}],done:[]}});assert.equal(seen.crowd.n,2);assert.equal(seen.crowd.secret,undefined);assert.equal(seen.crowd.open[0].who,'abcd');assert.deepEqual(seen.callers.coins,[{mint:'A',callers:2,sol:1,at:1}]);
 });
