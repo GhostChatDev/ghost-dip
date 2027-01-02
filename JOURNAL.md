@@ -689,7 +689,10 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Data:** The three price recordings of tests 51 and 63, every jump in them, bought and sold as the practice does, costs of 5.3% up to $60k and 3% above
 - **Settings tried:** One for each lesson, half way between winners and losers, fixed before the run: older than 6 hours; 430 buys or more in 5 minutes; a rise of under 150% in 5 minutes. And all three together
 - **Pass mark set before:** At least 30 trades on 15 coins; average above 0 after costs, also without the 3 best; above 0 in at least two of the three recordings; better than the jumps it leaves out by more than twice the noise
-- **Result:** Not run yet
+- **Result:** 177 jumps on 78 coins, all of them: -6.00% a trade. Older than 6 hours: 111 trades, -6.33%, worse than the younger ones by 0.88 (noise 2.91). Rise under 150%: 170 trades, -5.78%; only 7 were left out, too few to tell. 430 buys or more in 5 minutes: 1 trade. All three: none
+- **Seen afterwards:** Before costs the jumps make about nothing (-0.2% at $5k to $20k, -1.6% at $20k to $60k, -1.2% at $60k to $250k, -3.9% above, on few). The loss is the price of buying and selling, 3% to 5.3% a trade. No way of choosing among these jumps makes up for that; a run of wins or losses on the Desk is chance around it
+- **Verdict:** FAILED, all of them. The small-coin rule was not changed
+- **Weak points:** Old recordings (25 and 26 December); few jumps with very many buys or very large rises
 
 ## What was built and changed
 

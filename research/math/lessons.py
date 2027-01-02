@@ -25,3 +25,7 @@ show('every jump', lambda t: True); show('older than 6 hours', old); show('430 b
 print('described only, after the marks:')
 for lo, hi in ((0, .5), (.5, 2), (2, 6), (6, 24), (24, 168), (168, 1e9)): show(f'age {lo} to {hi:g} hours', lambda t: lo <= t[3] < hi)
 for lo, hi in ((-1e9, 30), (30, 75), (75, 150), (150, 300), (300, 1e9)): show(f'rise {lo:g} to {hi:g}%', lambda t: lo <= t[5] < hi)
+print('by size, before and after what it costs to buy and sell:')
+for lo, hi in ((5e3, 2e4), (2e4, 6e4), (6e4, 2.5e5), (2.5e5, 1e6)):
+    r = np.array([t[2] for t in T if lo <= t[6] < hi])
+    if len(r) > 4: print(f'  ${lo / 1e3:.0f}k to ${hi / 1e3:.0f}k: {len(r):4} trades, {np.mean(r + (5.3 if hi <= 6e4 else 3)):+.2f}% before costs, {r.mean():+.2f}% after')
