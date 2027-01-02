@@ -366,3 +366,29 @@ test('C64. what Pile-in keeps stays small: 1,000 pools in two hours fit in 200 k
 test('C65. the server counts each kind of question by itself: a refused look at the balances does not hold up the reading of trades',async()=>{
   const w=await world().start();let no=false;w.wrap=f=>async(m,p)=>{if(no&&m==='getMultipleAccounts'&&p[1].dataSlice)throw Object.assign(Error('no answer'),{status:429});return f(m,p);};no=true;await w.sec(12);w.says(W[0],w.pool(1),2);await w.sec(3);assert.equal(w.B().open.length,1);
 });
+// The owner's switch (Render, CALLER_BUYS).
+test('C66. switched off: nothing new is bought, no connection and no question to the server; on again it goes on as after a Stop',async()=>{
+  const w=await world({more:M}).start(),p=w.pool(1);let buys=true;
+  const bot=()=>createCallers({state:w.state,wallets:W,more:M,crowd:CROWD,rpc:w.ask,socket:w.make,now:()=>w.now,on:()=>true,random:()=>0,buys:()=>buys});
+  buys=false;w.bot.stop();w.bot=bot();const socks=w.socks.length,asked=w.asked;w.says(W[0],p,2);w.says(W[1],p,2);await w.go(5*MIN);
+  assert.equal(w.B().open.length+w.state.crowd.open.length,0);assert.equal(w.socks.length,socks);assert.equal(w.asked,asked,'not one question');assert.equal(w.B().skipped,0,'not counted as missed');assert.equal(w.bot.watching(),0);
+  buys=true;await w.start();assert.equal(w.B().open.length,0,'what they did while it was off is not its business');assert.equal(w.B().skipped,0);const q=w.pool(2);w.says(W[2],q,2);await w.tick(1000);assert.equal(w.B().open[0]?.mint,q.mint);
+});
+test('C67. switched off with bets open: they are sold after their 15 minutes and their comparisons end, then it is quiet',async()=>{
+  const w=await world().start(),p=w.pool(1);w.says(W[0],p,2);await w.tick(1000);assert.equal(w.B().open.length,1);w.bot.stop();
+  w.bot=createCallers({state:w.state,wallets:W,rpc:w.ask,socket:w.make,now:()=>w.now,on:()=>true,random:()=>0,buys:()=>false});const socks=w.socks.length;
+  await w.go(14*MIN);assert.equal(w.B().open.length,1);await w.go(2*MIN);assert.equal(w.B().open.length,0);assert.equal(w.B().n,1);await w.go(40*MIN);assert.equal(w.B().side.length,0);assert.ok(w.B().bets[0].late!=null&&w.B().bets[0].twin!=null);
+  assert.equal(w.socks.length,socks,'no connection for a sale');const asked=w.asked;await w.go(5*MIN);assert.equal(w.asked,asked);
+});
+test('C68. the cards, the list of all practices and the visitors say that it is switched off, and where; the worker reads the setting',()=>{
+  const st={callers:{since:1,n:20,net:-3},crowd:{since:1,n:2,net:-1}},bot=off=>({watching:()=>0,of:241,main:133,aside:()=>0,now:Date.now,off:()=>off}),v=(off,rule,k)=>callersView(st,true,bot(off),rule,k);
+  assert.equal(v(true).off,true);assert.equal(v(true,CROWD,'crowd').off,true);assert.ok(!('off' in v(false)));assert.ok(!('off' in callersView(st,true)));
+  const page=(name,card,f)=>{const body=deskPage.slice(deskPage.indexOf('function '+name+'(f){')),code=body.slice(0,body.indexOf('\n}\n')+2),E={},mk=()=>({textContent:'',append(){},replaceChildren(){}});
+    new Function('$','el','short','when','count2','f',code+';'+name+'(f);')(id=>E[id]??=mk(),mk,x=>x,x=>'then',(n,w)=>n+' '+w+(n===1?'':'s'),f);return E[card].textContent;};
+  for(const [name,card,rule,k] of [['drawTail','tailsay',CALLERS,'callers'],['drawPile','pilesay',CROWD,'crowd']]){
+    assert.match(page(name,card,v(true,rule,k)),/^Switched off: it buys nothing new\. Open bets are still sold\. To switch it on: Render, ghost-dip-desk, Environment, CALLER_BUYS, on\. /);assert.doesNotMatch(page(name,card,v(true,rule,k)),/connected now/);assert.doesNotMatch(page(name,card,v(false,rule,k)),/Switched off/);}
+  assert.match(deskPage,/x\.off\?'Switched off\. ':''/);
+  const seen=watchView({mode:'paper',running:true,callers:v(true),crowd:v(true,CROWD,'crowd')});assert.deepEqual([seen.callers.off,seen.crowd.off],[true,true]);
+  const r=String(src('runner.mjs'));assert.match(r,/buys:\(\)=>env\.CALLER_BUYS!=='off'/);assert.match(String(src('render.yaml')),/- key: CALLER_BUYS\s+value: "on"/);assert.match(String(src('RENDER.md')),/CALLER_BUYS/);
+  for(const f of ['usdcbot.mjs','lock.mjs','wallet.mjs'])assert.doesNotMatch(String(src(f)),/CALLER_BUYS/);
+});

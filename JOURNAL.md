@@ -704,6 +704,23 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Other questions, to describe only:** holding 2 to 60 minutes, coin sizes, the second caller (Pile-in), what the callers themselves make with these buys
 - **Result:** Not read yet
 
+**Early look at test 70, by mistake:** at 65 bets I wanted to see only the number of bets, and the average was printed too (-13.6%). The test goes on to 150 bets as written down, whatever that number was.
+
+### 71. A brake for practices that are surely losing (2 January 2027)
+
+**Why:** the owner wrote "still losing, improve it". Every practice already says when it is "losing, and not by bad luck", but goes on betting.
+
+**The idea:** a practice opens no new bet once its average is so far below zero that bad luck does not explain it. Bets that are open run to their end. It is worked out again from the finished bets each time, so nothing extra is saved.
+
+**Pass mark, written down before the run** (`research/brake.mjs`, made-up results, no trades): looked at after every bet from the 30th on, up to 1,000 bets.
+1. A practice that truly makes nothing (average 0) is stopped by mistake at most 1 time in 20, also when most bets lose a little and a few win a lot, as with small coins.
+2. One that truly makes +5% a bet is stopped at most 1 time in 100.
+3. One that truly loses 6% a bet (what the small coins lose) is stopped within 300 bets at least 8 times in 10.
+The mildest brake (1, 1.25, 1.5, 1.75 or 2 times the range shown on the page) that meets 1 and 2 is taken, and 3 then says if it is of use.
+
+**Result: it does not pass, so it is not built.** 4,000 made-up practices of each kind. At 1.5 times the range a practice that makes nothing is stopped by mistake in 2.5% of cases, but in 5.3% when results look like those of small coins; at 1.75 times it is 0.8% and 2.3%. When all the profit comes from rare big wins (1 bet in 50) no setting meets mark 1: 33% are stopped by mistake at 1.75 times and 25% at 2 times. Mark 2 holds from 1.5 times on. Mark 3 fails at 1.75 times: a rule that loses 6% a bet is stopped within 300 bets in 84% of cases with even results, but only in 48% with results like those of small coins. So a practice's own bets show too slowly that it loses. Holding the rule against many past trades (test 70) and a switch for the owner do it better.
+
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.

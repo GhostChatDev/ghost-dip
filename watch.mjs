@@ -26,7 +26,7 @@ const crash=f=>({...pick(f,['since','account','stake','running','n','wins','net'
 const flow=f=>({...pick(f,['since','day','running','days','net','account','need','reading','verdict']),up:list(f.up).map(x=>pick(x,['coin','usd'])),down:list(f.down).map(x=>pick(x,['coin','usd'])),recent:list(f.recent).map(x=>pick(x,['at','usd','pct']))});
 
 // The follow-the-callers practice (callers.mjs). The callers' wallets are public; only the start of an address is shown.
-const callers=f=>{const w=x=>({...x,who:typeof x.who==='string'?x.who.slice(0,4):null});return {...pick(f,['since','running','start','stake','n','net','judged','won','avg','noise','avgWoBest','late','beats','who','need','callers','verdict','skipped','covered','wallet','inCoins','watching','of','main','aside']),...(f.coins?{coins:list(f.coins).map(x=>pick(x,['mint','callers','sol','at']))}:{}),
+const callers=f=>{const w=x=>({...x,who:typeof x.who==='string'?x.who.slice(0,4):null});return {...pick(f,['since','running','off','start','stake','n','net','judged','won','avg','noise','avgWoBest','late','beats','who','need','callers','verdict','skipped','covered','wallet','inCoins','watching','of','main','aside']),...(f.coins?{coins:list(f.coins).map(x=>pick(x,['mint','callers','sol','at']))}:{}),
   open:list(f.open).map(x=>w(pick(x,['mint','who','at','pct']))),done:list(f.done).map(x=>w(pick(x,['mint','who','out','pct','sol','tardy']))),feed:list(f.feed).map(x=>w(pick(x,['at','who','mint','buy','sol','why'])))};};
 
 export function watchView(s,{wallet=null}={}){

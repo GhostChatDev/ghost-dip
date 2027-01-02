@@ -32,8 +32,9 @@ export function swapsIn(logs){
   return out;
 }
 
+// buys() = false: the owner switched new bets off. Nothing is listened to; open bets are still sold and compared.
 // state.callers and state.crowd are the saved parts, one for each practice. wallets = the callers of the first one, more = those that only Pile-in looks at. rpc(method, params) = one question to a Solana server; socket() = a new live connection to one.
-export function createCallers({state,wallets:main,more=[],crowd=null,rpc,socket,rule=CALLERS,now=Date.now,on=()=>true,save=()=>{},random=Math.random,wait=ms=>new Promise(r=>{setTimeout(r,ms).unref?.();})}){
+export function createCallers({state,wallets:main,more=[],crowd=null,rpc,socket,rule=CALLERS,now=Date.now,on=()=>true,buys=()=>true,save=()=>{},random=Math.random,wait=ms=>new Promise(r=>{setTimeout(r,ms).unref?.();})}){
   const wallets=[...main,...more.filter(w=>!main.includes(w))],own=new Set(main);
   const books=[{key:'callers',rule,signs:[],rest:0,markAt:0},...(crowd?[{key:'crowd',rule:crowd,signs:[],rest:0,markAt:0}]:[])];
   const aside=new Map(),pools=new Map(),groups=[];let busy=false,budget=0,budgetAt=0;
@@ -314,11 +315,12 @@ export function createCallers({state,wallets:main,more=[],crowd=null,rpc,socket,
   function watching(){return groups.reduce((n,g)=>n+(g.ws&&g.open?g.subs.size:0),0);}
   function halt(forget){if(forget&&state.callers)delete state.callers.look;for(const b of books)b.signs=[];todo=[];hot.clear();funds.clear();seen.clear();busyness.clear();began=null;lookAt=-Infinity;bad=0;quiet=0;for(const k of Object.values(kinds))Object.assign(k,{until:0,n:0});for(const g of groups){const ws=g.ws;Object.assign(g,{ws:null,backAt:0,fails:0});if(ws)try{ws.close();}catch{/* closed already */}}}
   return {
-    watching,stop:()=>halt(false),now,of:wallets.length,main:main.length,aside:()=>aside.size,
+    watching,stop:()=>halt(false),now,of:wallets.length,main:main.length,aside:()=>aside.size,off:()=>!buys(),
     // Once a second. Stopped: every connection is closed and nothing is asked.
     async tick(){
       if(!on())return halt(true); // stopped by the owner: what happens until the next Start is not its business
-      link();await listen();if(busy||!on())return;busy=true;try{for(const b of books)await work(b);}finally{busy=false;}
+      if(buys()){link();await listen();}else halt(true);
+      if(busy||!on())return;busy=true;try{for(const b of books)await work(b);}finally{busy=false;}
     }
   };
 }
@@ -331,7 +333,7 @@ function verdictOf(bets,rule){
 export function callersView(state,running,bot=null,rule=CALLERS,key='callers'){
   const c=state[key];if(!c)return null;
   const l=k=>Array.isArray(c[k])?c[k]:[],ids=new Set(l('bets').map(b=>b.id)),v=verdictOf(l('bets'),rule),waits=v.verdict!=='too few'&&l('side').some(s=>ids.has(s.bet)),pc=x=>Number.isFinite(x)?x*100:null;
-  return {since:c.since,running:!!running,start:rule.start,stake:rule.stake,n:c.n??0,net:c.net??0,judged:v.n,won:pc(v.won),avg:pc(v.mean),noise:pc(v.noise),avgWoBest:pc(v.withoutBest),late:pc(v.late),beats:pc(v.beats),who:v.callers??0,
+  return {since:c.since,running:!!running,...(bot?.off?.()?{off:true}:{}),start:rule.start,stake:rule.stake,n:c.n??0,net:c.net??0,judged:v.n,won:pc(v.won),avg:pc(v.mean),noise:pc(v.noise),avgWoBest:pc(v.withoutBest),late:pc(v.late),beats:pc(v.beats),who:v.callers??0,
     need:rule.need,callers:rule.callers,verdict:waits?'waiting':v.verdict,sure:sureOf(pc(v.mean),pc(v.noise),v.callers??0),skipped:c.skipped??0,covered:c.heard?.n>=rule.enough?(1-c.heard.late/c.heard.n)*100:null,wallet:rule.start+(c.net??0),inCoins:l('open').length*rule.stake,watching:bot?.watching()??0,of:bot?.of??0,main:bot?.main??0,aside:bot?.aside()??0,
     coins:Object.entries(c.heat??{}).filter(x=>x[1]&&Array.isArray(x[1].who)&&(bot?.now()??Date.now())-x[1].at<=HEAT_MS).map(([mint,h])=>({mint,callers:h.who.length,sol:h.sol,at:h.at})).sort((a,b)=>b.callers-a.callers||b.at-a.at).slice(0,12),
     open:l('open').map(b=>({mint:b.mint,who:b.who,at:b.at,pct:pc(b.r)})),done:l('done').slice(0,8).map(b=>({mint:b.mint,who:b.who,out:b.out,pct:pc(b.r),sol:b.r*rule.stake,tardy:!!b.tardy})),feed:l('feed').slice(0,12)};

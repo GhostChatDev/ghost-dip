@@ -111,9 +111,9 @@ const crashTimer=setInterval(()=>{void crash.tick();},5000);
 const flowFile=join(dir,'flow.json');let flowData={};try{const x=JSON.parse(fs.readFileSync(flowFile,'utf8'));if(x&&typeof x==='object')flowData=x;}catch{/* none yet */}
 const flow=createFlow({data:flowData,...flowFiles(),on:()=>running&&!live&&!botOn,save:()=>{fs.writeFileSync(flowFile+'.new',JSON.stringify(flowData),{mode:0o600,flush:true});fs.renameSync(flowFile+'.new',flowFile);}});
 const flowTimer=setInterval(()=>{void flow.tick();},60000);
-// Follow the callers and Pile-in (callers.mjs), both on trial: what 241 callers of pump.fun coins buy, seen live on the chain. The math is in Rust (ghostmath.wasm). Paper only.
+// Follow the callers and Pile-in (callers.mjs), both on trial: what 241 callers of pump.fun coins buy, seen live on the chain. The math is in Rust (ghostmath.wasm). Paper only. CALLER_BUYS=off (Render) stops new bets of both.
 const callerList=JSON.parse(fs.readFileSync(new URL('./callers.json',import.meta.url),'utf8'));
-const callers=createCallers({state,wallets:callerList.wallets,more:callerList.more,crowd:CROWD,rule:{...CALLERS,group:20},rpc:solanaRpc,socket:()=>new WebSocket(URLS.rpcWs),on:()=>running&&!live&&!botOn,save:()=>save()});
+const callers=createCallers({state,wallets:callerList.wallets,more:callerList.more,crowd:CROWD,rule:{...CALLERS,group:20},rpc:solanaRpc,socket:()=>new WebSocket(URLS.rpcWs),on:()=>running&&!live&&!botOn,buys:()=>env.CALLER_BUYS!=='off',save:()=>save()});
 const callersTimer=setInterval(()=>{void callers.tick().catch(()=>{});},1000);
 // The accounts that began with less get the difference once, as money paid in.
 if(hosted&&[55,100].some(old=>paperMoney(state,initial,old)))console.log('[PAPER USD] The paper account now starts with $'+initial+'.');
