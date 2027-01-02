@@ -1,6 +1,7 @@
 // The rules of every practice account since 2026-12-25: the coins of market.mjs (the owner's choice). They began as a test in a second
 // account; the same day the owner moved their own account to them. The accounts before that stay saved in state.past. Paper only: real money
 // keeps its own rules, so these trades never open its lock (lock.mjs).
+import {sure} from './luck.mjs';
 import {rollover} from './strategy.mjs';
 import {WIDE,GROWN,GROW,TRADERS,JUMP,SIZE_SAY,kM} from './bigrules.mjs';
 import {aiTotal} from './roles.mjs';
@@ -82,7 +83,7 @@ export function wideView(state){
   let say=!b?`Ghost Dip: ${na} of ${GOAL} finished trades with these rules.`+(na<GOAL?' Too early to say if they work.':a.row.net>0?' They made a profit so far.':' They made no profit so far.')
     :`Too early to say which is better: ${na} of ${GOAL} finished trades with your rules, ${nb} of ${GOAL} with the new rules.`;
   if(b&&na>=GOAL&&nb>=GOAL)say=better(a.pct,b.pct,'The new rules')+(b.row.net>0?' They made a profit so far.':' They made no profit so far.');
-  return {since,goal:GOAL,now:a.row,next:b?.row??null,say,rules:{size:SIZE_SAY,hold:WIDE.hold,stake:WIDE.stake,sizes:sizesSay(state),cost:'A coin that loses over '+lost(WIDE.smallFair)+'% when bought and sold straight back is left out if it is worth up to $'+kM(WIDE.splitOver)+', and over '+lost(.97)+'% if it is bigger.',dayLoss:WIDE.dayLossUsd,pause:WIDE.pauseAfterStops,now:'up '+JUMP+'% or more in 2 minutes · '+text(WIDE)+' or after '+WIDE.timeMs/60000+' minutes · '+TRADERS+' different traders · any liquidity'},
+  return {since,goal:GOAL,sure:sure(a.pct),now:a.row,next:b?.row??null,say,rules:{size:SIZE_SAY,hold:WIDE.hold,stake:WIDE.stake,sizes:sizesSay(state),cost:'A coin that loses over '+lost(WIDE.smallFair)+'% when bought and sold straight back is left out if it is worth up to $'+kM(WIDE.splitOver)+', and over '+lost(.97)+'% if it is bigger.',dayLoss:WIDE.dayLossUsd,pause:WIDE.pauseAfterStops,now:'up '+JUMP+'% or more in 2 minutes · '+text(WIDE)+' or after '+WIDE.timeMs/60000+' minutes · '+TRADERS+' different traders · any liquidity'},
     rows:(b??a).list.slice(-5).reverse().map(t=>({mint:t.mint,out:t.out,pct:r2(t.pct),net:r2(t.net),why:t.why}))};
 }
 const text=r=>SIZE_SAY+' · up to $'+kM(r.splitOver)+' sell all at +'+r.takeProfitPct+'% · bigger: TP1 half at +'+r.takeProfitPct+'%, TP2 the rest at +'+r.tp2Pct+'% or back at the buy price · stop -'+r.stopLossPct+'%';

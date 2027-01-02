@@ -3,6 +3,7 @@
 // test 60) it made money over 2021 to 2026, but it FAILED the luck check, so this is a test on new days (test 62), not a winner.
 // It reads the public files the rule was tested on: a day's file is there the next morning. So it trades at the closing price of the day, with what was
 // known the day before. Funding is not counted. Paper only: nothing is signed or sent, and it holds no account anywhere.
+import {sure} from './luck.mjs';
 import {PRACTICE_USD} from './bigrules.mjs';
 import {bytes,unzip,dayFiles} from './newcoins.mjs';
 
@@ -157,6 +158,6 @@ export function flowView(data,running,rule=FLOW){
   const held=Object.entries(data.pos??{}).map(([c,p])=>({coin:c.replace(/USDT$/,''),usd:p.usd}));
   return {since:data.since*DAY,day:n?days[n-1][0]*DAY:null,running:!!running,days:n,net,account:rule.start+net,need:rule.need,reading:data.past!==true,
     up:held.filter(x=>x.usd>0).sort((a,b)=>b.usd-a.usd),down:held.filter(x=>x.usd<0).sort((a,b)=>a.usd-b.usd),
-    recent:days.slice(-7).reverse().map(([d,usd,r])=>({at:d*DAY,usd,pct:r*100})),
+    sure:sure(days.map(x=>x[2]*100)),recent:days.slice(-7).reverse().map(([d,usd,r])=>({at:d*DAY,usd,pct:r*100})),
     verdict:n<rule.need?'too few':net>0&&net-best>0?'passing':'failing'};
 }

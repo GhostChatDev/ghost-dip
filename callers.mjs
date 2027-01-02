@@ -3,6 +3,7 @@
 // 15 minutes later. The callers were picked on July to November 2026 (JOURNAL.md test 66); the rule and its pass mark were written down before the first bet (test 67).
 // Prices come from what the pool holds at that moment, with its hidden SOL, the coin's fee and our own size in them: ghostmath.mjs, written in Rust.
 // Paper only: it reads the chain. Nothing is signed or sent.
+import {sureOf} from './luck.mjs';
 import {readSwap,poolHidden,coinsFor,solFor,normalFee,stillThere,judge} from './ghostmath.mjs';
 import {b58encode} from './pumplogs.mjs';
 
@@ -249,6 +250,6 @@ export function callersView(state,running,bot=null,rule=CALLERS){
   const c=state.callers;if(!c)return null;
   const l=k=>Array.isArray(c[k])?c[k]:[],ids=new Set(l('bets').map(b=>b.id)),v=verdictOf(l('bets'),rule),waits=v.verdict!=='too few'&&l('side').some(s=>ids.has(s.bet)),pc=x=>Number.isFinite(x)?x*100:null;
   return {since:c.since,running:!!running,start:rule.start,stake:rule.stake,n:c.n??0,net:c.net??0,judged:v.n,won:pc(v.won),avg:pc(v.mean),noise:pc(v.noise),avgWoBest:pc(v.withoutBest),late:pc(v.late),beats:pc(v.beats),who:v.callers??0,
-    need:rule.need,callers:rule.callers,verdict:waits?'waiting':v.verdict,skipped:c.skipped??0,covered:c.heard?.n>=rule.enough?(1-c.heard.late/c.heard.n)*100:null,wallet:rule.start+(c.net??0),inCoins:l('open').length*rule.stake,watching:bot?.watching()??0,of:bot?.of??0,aside:bot?.aside()??0,
+    need:rule.need,callers:rule.callers,verdict:waits?'waiting':v.verdict,sure:sureOf(pc(v.mean),pc(v.noise),v.callers??0),skipped:c.skipped??0,covered:c.heard?.n>=rule.enough?(1-c.heard.late/c.heard.n)*100:null,wallet:rule.start+(c.net??0),inCoins:l('open').length*rule.stake,watching:bot?.watching()??0,of:bot?.of??0,aside:bot?.aside()??0,
     open:l('open').map(b=>({mint:b.mint,who:b.who,at:b.at,pct:pc(b.r)})),done:l('done').slice(0,8).map(b=>({mint:b.mint,who:b.who,out:b.out,pct:pc(b.r),sol:b.r*rule.stake,tardy:!!b.tardy})),feed:l('feed').slice(0,12)};
 }

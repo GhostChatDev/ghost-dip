@@ -672,6 +672,17 @@ Every trading test, what was built and what was fixed, from the work of 23 to 26
 - **Verdict:** Not yet judged
 - **Weak points:** Most of what they buy is never called out, so this is not the same as following callouts; in the old data (only buys that were called, which is too kind) it was +3.3% (+-3.7) a bet against -2.2% after the callout; a real order can fail or be overtaken; loud wallets are left out
 
+### 68. Pile-in: when callers buy the same coin (looked at on old data, then a live practice; written before its first bet)
+
+- **Tested:** The owner's idea of 2 January 2027: callouts pull more and more money into a coin. First on the dataset of test 66 (`research/pump-callouts/crowd.py`), then live
+- **Old data:** Coins of 400 to 16,000 SOL, bought once 3 callers had BOUGHT within 30 minutes: +16.4% (+-13.6) after 15 minutes, 154 coins, both halves above 0; 2 callers: +8.7% (+-8.9), 350 coins. **Not to be believed:** the data holds only buys that were called out later, and callers call after the coin has risen. Those who waited 5 to 9 minutes before calling were 33% ahead by then. Counted from what is known for sure, the callouts themselves: 3 callers +0.4% (+-10.2), 2 callers +4.7% (+-8.5), a minute later -2.6% and -0.6%
+- **Live practice:** 242 wallets: the 133 of test 67 and 109 more who called the most mid-size coins (`callers.json`, `more`). When a second of them has bought the same coin on PumpSwap within 30 minutes, each for 0.1 SOL or more, and it is worth 400 to 16,000 SOL, the practice buys 1 SOL of it at once and sells 15 minutes later. Every buy of theirs counts, called out later or not, so the fault above cannot happen. One bet a coin in 24 hours, 9 at a time, a practice wallet of its own with 10 SOL. All the rest is as in test 67
+- **Settings tried:** 5 kinds of crowd, 3 sales on old data; the live one was chosen for its number of coins (about 4 a day), not for its result
+- **Pass mark set before:** Judged once, on the first 200 finished bets, by 20 callers or more (the one who made it a pile-in); average above 0 by more than twice its noise (counted by caller); above 0 without the best 1%; above 0 for a copy that buys a minute later; better than the same coins bought at a random later moment in 95 of 100 draws
+- **Result:** Not started
+- **Verdict:** Not yet judged
+- **Weak points:** It is the second test on the same kind of coins, so one of the two can pass by chance a little more easily; some callers may be one person with two wallets; about 50 days to 200 bets
+
 ## What was built and changed
 
 - PR #48 (merged): new home page, private Desk, design; 417 tests.
